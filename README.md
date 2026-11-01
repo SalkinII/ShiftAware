@@ -143,6 +143,8 @@ docker-compose up -d
 
 Admin login: navigate to `/admin` and use `ADMIN_PASSWORD`.
 
+**After deploy, only the global admin can sign in** until festival and trade passwords are set. The global admin sets each festival's admin password; a festival admin, or the global admin, sets the trade admin and member passwords of each trade, on the setup screens. `USER_PASSWORD` and `USER_PASSWORD_HASH` are gone. Sessions from before this version are invalid after deploy, so everyone signs in again.
+
 ---
 
 ## Documentation

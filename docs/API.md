@@ -121,9 +121,8 @@ Login attempts are rate-limited per IP address. After 5 failed attempts within 1
 | POST | `/api/festivals` | global admin | Create a festival (audit-logged) |
 | PUT | `/api/festivals/{id}` | global admin | Edit a festival name and dates (audit-logged) |
 | GET | `/api/festivals/{id}/attribute-definitions` | any signed-in user | Festival question library with usage and answer counts |
-| POST | `/api/festivals/{id}/attribute-definitions` | global admin | Add a question to the festival library |
 
-`GET /api/members/{id}/joinable-environments` lists the environments a member has not joined, with the number of questions each still needs. Environment question requirements live at `/api/environments/{id}/attribute-requirements` (GET; POST and DELETE for global admins).
+Environment question requirements live at `/api/environments/{id}/attribute-requirements` (GET for members; POST and DELETE for trade admins). A member joins another trade with its password at `POST /api/auth/grants`, sending `password` and the profile's `memberId`.
 
 > **Environment scope header.** Member lists scoped to an environment (`GET /api/members?environmentId=…`) accept an `X-Member-Id` request header. An environment admin (registration role `ADMIN`) who sends their own member id receives only that environment's registrants, without answer values. This is a UX affordance, not an access control. The header is a client claim, not authentication: the sign-in model is the shared password plus the member picker, so a caller can omit the header or name another member.
 >

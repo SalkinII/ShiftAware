@@ -22,7 +22,7 @@
          ▼                           ▼
 ┌──────────────────────────────────────────────────────────────────────┐
 │                      API ROUTES (/api/*)                              │
-│  withAuth + withErrorHandling HOFs | Zod validation | audit          │
+│  withAccess + withErrorHandling HOFs | Zod validation | audit        │
 │  members | events | shifts | templates | preferences | assignments   │
 └──────────────────────────────────────────────────────────────────────┘
          │
@@ -60,7 +60,7 @@ As of v2.5 Sub-project A, the old `lib/services/` layer is gone. Routes are thin
 ┌─────────────────────────────────────────────────────────────┐
 │  ROUTE LAYER (app/api/*)                                    │
 │  ─────────────────────────                                  │
-│  • Wrapped: withAuth(withErrorHandling(...))                │
+│  • Wrapped: withAccess(scope, role, handler)                │
 │  • Input validation (Zod schemas)                           │
 │  • Response formatting                                      │
 │  • Audit logging (createAuditLog from lib/utils/audit)      │
@@ -74,7 +74,7 @@ As of v2.5 Sub-project A, the old `lib/services/` layer is gone. Routes are thin
 
 ### Authentication & Session Security
 
-ShiftAware uses a shared-password model with two roles (admin, user). The auth system has three layers of protection:
+ShiftAware uses role passwords: one global admin password, plus an admin and a member password for each festival and trade. The auth system has three layers of protection:
 
 **Signed session cookies.** All session cookies (`authenticated`, `user_role`) are HMAC-SHA256 signed using `SESSION_SECRET`. The middleware verifies signatures on every request — forged cookies are rejected. The client reads the role payload (before the `.` separator) for UI purposes only; the server is the sole authority.
 
@@ -118,7 +118,7 @@ Prisma → Database
 
 ```typescript
 // 1. ROUTE: app/api/members/route.ts
-export const POST = withAuth(withErrorHandling(async (request: Request) => {
+export const POST = withAccess("member", environmentFromBody, async (request: Request) => {
   const validated = teamMemberSchema.parse(await request.json());
 
   const existing = await prisma.teamMember.findUnique({
@@ -501,7 +501,7 @@ lib/
 │   ├── validator.ts           # Constraint validation functions
 │   └── rule-validator.ts      # Attribute-based rule enforcement
 ├── api/                       # Route HOF wrappers (v2.5-A)
-│   ├── withAuth.ts
+│   ├── withAccess.ts
 │   └── withErrorHandling.ts
 ├── domain/                    # Orchestration & guards (v2.5-A; replaced services)
 │   ├── event-status.ts        # assertEventStatusAllows, canMutateShifts, canRunAlgorithm, …
@@ -539,7 +539,7 @@ lib/
 tests/
 ├── unit/
 │   ├── algorithm/             # scorer, validator, optimizer, rule-validator tests
-│   ├── api/                   # withAuth / withErrorHandling tests
+│   ├── api/                   # withAccess / withErrorHandling tests
 │   ├── domain/                # domain function unit tests
 │   └── repositories/          # Repository unit tests (mock Prisma)
 └── integration.test.ts
@@ -574,7 +574,7 @@ async findById(id: string) {
 }
 
 // Routes use withErrorHandling HOF — maps RepositoryError / StatusGuardError / ZodError
-export const GET = withAuth(withErrorHandling(async (_req, ctx) => {
+export const GET = withAccess("any", () => "session", async (_req, ctx) => {
   const member = await memberRepo.findById(ctx.params.id);
   return createSuccessResponse(member);
 }));
@@ -629,7 +629,7 @@ Layers:
 
 - Repository tests: mock Prisma client via vi.mock('@/lib/db')
 - Domain tests: mock repositories / pure domain logic
-- API wrapper tests: withAuth / withErrorHandling
+- API wrapper tests: withAccess / withErrorHandling
 - Algorithm tests: pure function tests in tests/unit/algorithm/ — no mocking needed
 
 Run tests: `npm test` | `npx vitest run --reporter=verbose` | `npx vitest run tests/unit/algorithm/`
