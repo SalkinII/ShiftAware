@@ -1,12 +1,11 @@
-import { withAuth } from "@/lib/api/withAuth";
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { createSuccessResponse } from "@/lib/api-errors";
 import { prisma } from "@/lib/db";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 
 const environmentRepo = new EnvironmentRepository();
 
-export const GET = withAuth(withErrorHandling(async (
+export const GET = withAccess("envAdmin", byEnvironmentPath, async (
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) => {
@@ -58,4 +57,4 @@ export const GET = withAuth(withErrorHandling(async (
   });
 
   return createSuccessResponse({ members, environmentId });
-}));
+});

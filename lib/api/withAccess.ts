@@ -20,6 +20,15 @@ export function withPublic(handler: AnyHandler): AnyHandler {
   return withErrorHandling(handler);
 }
 
+// Scope resolvers for the two route shapes that take their id from the path.
+export async function byEnvironmentPath(_request: Request, ctx: RouteContext) {
+  return { environmentId: (await ctx.params).id };
+}
+
+export async function byFestivalPath(_request: Request, ctx: RouteContext) {
+  return { festivalId: (await ctx.params).id };
+}
+
 export function requireEnvironmentIdQuery(request: Request): string {
   const environmentId = new URL(request.url).searchParams.get("environmentId");
   if (!environmentId) throw new BadRequestError("environmentId is required");

@@ -1,9 +1,6 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
-import { isAdmin } from "@/lib/auth";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import {
   createSuccessResponse,
-  createForbiddenResponse,
 } from "@/lib/api-errors";
 import { reorderTemplatesSchema } from "@/lib/validations/event-template";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
@@ -11,11 +8,8 @@ import { EnvironmentMetadataRepository } from "@/lib/repositories/environment-me
 const environmentRepo = new EnvironmentRepository();
 const metadataRepo = new EnvironmentMetadataRepository();
 
-export const PATCH = withAuth(withErrorHandling(async (request: Request,
+export const PATCH = withAccess("envAdmin", byEnvironmentPath, async (request: Request,
   { params }: { params: Promise<{ id: string }> },) => {
-
-  const admin = await isAdmin();
-  if (!admin) return createForbiddenResponse("Admin access required");
 
   const { id: environmentId } = await params;
 
@@ -27,4 +21,4 @@ export const PATCH = withAuth(withErrorHandling(async (request: Request,
   await metadataRepo.reorderEventTemplates(environmentId, validated.order);
 
   return createSuccessResponse({ success: true });
-}));
+});

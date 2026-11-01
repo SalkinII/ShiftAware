@@ -1,5 +1,4 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import {
   eventTransitionSchema,
@@ -15,7 +14,7 @@ import type { Prisma } from "@prisma/client";
 
 const environmentRepo = new EnvironmentRepository();
 
-export const POST = withAuth(withErrorHandling(async (request: Request,
+export const POST = withAccess("envAdmin", byEnvironmentPath, async (request: Request,
   { params }: { params: Promise<{ id: string }> },) => {
   const { id: environmentId } = await params;
   const body = await request.json();
@@ -65,4 +64,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request,
   });
 
   return createSuccessResponse(updated);
-}));
+});

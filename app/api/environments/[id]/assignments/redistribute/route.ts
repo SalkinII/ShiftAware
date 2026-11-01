@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { withAuth } from "@/lib/api/withAuth";
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { createSuccessResponse } from "@/lib/api-errors";
 import { redistributeScoped } from "@/lib/domain/allocation";
 
@@ -12,7 +11,7 @@ const schema = z.object({
   dryRun: z.boolean().optional().default(false),
 });
 
-export const POST = withAuth(withErrorHandling(async (
+export const POST = withAccess("envAdmin", byEnvironmentPath, async (
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) => {
@@ -20,4 +19,4 @@ export const POST = withAuth(withErrorHandling(async (
   const body = schema.parse(await req.json());
   const result = await redistributeScoped(environmentId, body.scope, body.dryRun);
   return createSuccessResponse(result);
-}));
+});

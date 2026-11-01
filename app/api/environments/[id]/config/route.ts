@@ -1,11 +1,8 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { NextRequest } from "next/server";
-import { isAdmin } from "@/lib/auth";
 import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
-  createErrorResponse,
   createSuccessResponse,
 } from "@/lib/api-errors";
 import { z } from "zod";
@@ -15,7 +12,7 @@ import { EnvironmentConfigRepository } from "@/lib/repositories/environment-conf
 const environmentRepo = new EnvironmentRepository();
 const configRepo = new EnvironmentConfigRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: NextRequest,
+export const GET = withAccess("member", byEnvironmentPath, async (request: NextRequest,
   { params }: { params: Promise<{ id: string }> },) => {
   const { id } = await params;
 
@@ -38,19 +35,10 @@ export const GET = withAuth(withErrorHandling(async (request: NextRequest,
   }
 
   return createSuccessResponse(config);
-}));
+});
 
-export const PUT = withAuth(withErrorHandling(async (request: NextRequest,
+export const PUT = withAccess("envAdmin", byEnvironmentPath, async (request: NextRequest,
   { params }: { params: Promise<{ id: string }> },) => {
-  const admin = await isAdmin();
-  if (!admin) {
-    return createErrorResponse(
-      new Error("Forbidden"),
-      "Admin access required",
-      403,
-    );
-  }
-
   const { id } = await params;
   const body = await request.json();
   const validated = eventConfigSchema.parse(body);
@@ -76,4 +64,4 @@ export const PUT = withAuth(withErrorHandling(async (request: NextRequest,
   }
 
   return createSuccessResponse(config);
-}));
+});

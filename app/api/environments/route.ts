@@ -1,16 +1,20 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
 import { withAccess } from "@/lib/api/withAccess";
-import { isAdmin } from "@/lib/auth";
+import { BadRequestError } from "@/lib/auth/access";
 import { prisma } from "@/lib/db";
 import {
   createErrorResponse,
   createSuccessResponse,
-  createForbiddenResponse,
 } from "@/lib/api-errors";
 import { createEnvironmentSchema } from "@/lib/validations/environment";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import { FestivalRepository } from "@/lib/repositories/festival.repository";
+
+// Creating a trade needs the festival admin of the festival named in the body.
+async function festivalFromBody(request: Request) {
+  const body = await request.clone().json().catch(() => ({}));
+  if (typeof body.festivalId !== "string") throw new BadRequestError("Festival is required");
+  return { festivalId: body.festivalId };
+}
 
 export const GET = withAccess("any", () => "session", async (_request, _ctx, access) => {
   const environmentRepo = new EnvironmentRepository();
@@ -19,12 +23,7 @@ export const GET = withAccess("any", () => "session", async (_request, _ctx, acc
   return createSuccessResponse(events);
 });
 
-export const POST = withAuth(withErrorHandling(async (request: Request) => {
-  const admin = await isAdmin();
-  if (!admin) {
-    return createForbiddenResponse("Only admins can create events");
-  }
-
+export const POST = withAccess("festivalAdmin", festivalFromBody, async (request: Request) => {
   const body = await request.json();
   const validation = createEnvironmentSchema.safeParse(body);
 
@@ -84,14 +83,6 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
     },
   });
 
-  // Fetch the complete event with config and count
-  const fullEvent = await prisma.environment.findUnique({
-    where: { id: event.id },
-    include: {
-      config: true,
-      _count: { select: { shifts: true } },
-    },
-  });
-
-  return createSuccessResponse(fullEvent, 201);
-}));
+  // The repository record carries config and the password flags, never the hashes; a new trade has no shifts yet
+  return createSuccessResponse({ ...event, _count: { shifts: 0 } }, 201);
+});

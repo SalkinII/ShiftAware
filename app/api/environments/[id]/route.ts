@@ -1,7 +1,4 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAccess } from "@/lib/api/withAccess";
-import { withAuth } from "@/lib/api/withAuth";
-import { isAdmin } from "@/lib/auth";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { assertPasswordAvailable, hashPassword } from "@/lib/auth/passwords";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import { assertEventStatusAllows } from "@/lib/domain/event-status";
@@ -9,7 +6,6 @@ import {
   createErrorResponse,
   createSuccessResponse,
   createForbiddenResponse,
-  createUnauthorizedResponse,
   createNotFoundResponse,
 } from "@/lib/api-errors";
 import { createAuditLog } from "@/lib/utils/audit";
@@ -17,17 +13,17 @@ import { AuditAction, EntityType } from "@prisma/client";
 import { updateEnvironmentSchema } from "@/lib/validations/environment";
 const environmentRepo = new EnvironmentRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request,
+export const GET = withAccess("member", byEnvironmentPath, async (request: Request,
   { params }: { params: Promise<{ id: string }> },) => {
 
   const { id } = await params;
   const event = await environmentRepo.findById(id);
   return createSuccessResponse(event);
-}));
+});
 
 export const PUT = withAccess(
   "envAdmin",
-  async (_request, ctx) => ({ environmentId: (await ctx.params).id }),
+  byEnvironmentPath,
   async (request: Request, routeCtx: { params: Promise<{ id: string }> }, access) => {
     const { id } = await routeCtx.params;
     const body = await request.json();
@@ -94,11 +90,8 @@ export const PUT = withAccess(
   },
 );
 
-export const DELETE = withAuth(withErrorHandling(async (request: Request,
+export const DELETE = withAccess("festivalAdmin", byEnvironmentPath, async (request: Request,
   { params }: { params: Promise<{ id: string }> },) => {
-  if (!(await isAdmin())) {
-    return createUnauthorizedResponse();
-  }
 
   const { id } = await params;
 
@@ -119,4 +112,4 @@ export const DELETE = withAuth(withErrorHandling(async (request: Request,
   });
 
   return createSuccessResponse({ success: true });
-}));
+});

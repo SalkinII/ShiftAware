@@ -1,5 +1,4 @@
-import { withAuth } from "@/lib/api/withAuth";
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { createSuccessResponse } from "@/lib/api-errors";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
@@ -17,7 +16,7 @@ const registrationRepo = new EnvironmentRegistrationRepository();
 const preferenceRepo = new PreferenceRepository();
 const attributeDefinitionRepo = new AttributeDefinitionRepository();
 
-export const GET = withAuth(withErrorHandling(async (
+export const GET = withAccess("envAdmin", byEnvironmentPath, async (
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) => {
@@ -68,4 +67,4 @@ export const GET = withAuth(withErrorHandling(async (
     crossEventAssignments: crossEventRows.map((r) => ({ memberId: r.teamMemberId, shift: r.shift })),
     attributeDefinitions,
   });
-}));
+});

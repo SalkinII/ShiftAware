@@ -18,6 +18,18 @@ vi.mock("@/lib/auth", () => ({
   isAdmin: auth.isAdmin,
 }));
 vi.mock("@/lib/db", () => db);
+const access = vi.hoisted(() => ({
+  requireAccess: vi.fn(async () => ({
+    grants: [],
+    accessibleEnvironmentIds: "all",
+    accessibleFestivalIds: "all",
+    roleIn: () => "festivalAdmin",
+  })),
+}));
+vi.mock("@/lib/auth/access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/access")>()),
+  requireAccess: access.requireAccess,
+}));
 vi.mock("@/lib/repositories/environment.repository", () => ({
   EnvironmentRepository: class {
     createWithConfig = envRepo.createWithConfig;

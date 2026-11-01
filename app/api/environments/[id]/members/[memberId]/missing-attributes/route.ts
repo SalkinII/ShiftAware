@@ -1,12 +1,11 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { createSuccessResponse } from "@/lib/api-errors";
 import { resolveMissingAttributesForEnvironment } from "@/lib/domain/attribute-requirements";
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
 
 const memberRepo = new TeamMemberRepository();
 
-export const GET = withAuth(withErrorHandling(async (
+export const GET = withAccess("member", byEnvironmentPath, async (
   _request: Request,
   { params }: { params: Promise<{ id: string; memberId: string }> },
 ) => {
@@ -16,4 +15,4 @@ export const GET = withAuth(withErrorHandling(async (
   const answers = await memberRepo.getAttributes(memberId, environmentId);
 
   return createSuccessResponse({ missing, answers });
-}));
+});
