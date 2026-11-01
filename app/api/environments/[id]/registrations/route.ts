@@ -1,11 +1,11 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
-// app/api/environments/[id]/registrations/route.ts
-import { isAdmin } from "@/lib/auth";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
+import { prisma } from "@/lib/db";
 import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
+// app/api/environments/[id]/registrations/route.ts
 import {
   createErrorResponse,
+  createForbiddenResponse,
   createSuccessResponse,
 } from "@/lib/api-errors";
 import { createRegistrationSchema } from "@/lib/validations/event-registration";
@@ -14,8 +14,8 @@ import { EnvironmentRegistrationRepository } from "@/lib/repositories/environmen
 const environmentRepo = new EnvironmentRepository();
 const registrationRepo = new EnvironmentRegistrationRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+export const GET = withAccess("member", byEnvironmentPath, async (request: Request,
+  { params }: { params: Promise<{ id: string }> }) => {
 
   const { id: environmentId } = await params;
 
@@ -24,10 +24,10 @@ export const GET = withAuth(withErrorHandling(async (request: Request,
   const registrations = await registrationRepo.listRegistrations(environmentId);
 
   return createSuccessResponse(registrations);
-}));
+});
 
-export const POST = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+export const POST = withAccess("member", byEnvironmentPath, async (request: Request,
+  { params }: { params: Promise<{ id: string }> }, access) => {
 
   const { id: environmentId } = await params;
 
@@ -37,12 +37,14 @@ export const POST = withAuth(withErrorHandling(async (request: Request,
   const body = await request.json();
   const validated = createRegistrationSchema.parse(body);
 
-  // Non-admin users can only register themselves (by their own memberId)
-  // Admin users can register anyone
-  const admin = await isAdmin();
-  if (!admin) {
-    // For non-admin: allow self-registration
-    // (In this prototype, we trust the memberId from the client)
+  // A member grant registers only a profile that has no registration yet; a trade admin registers anyone
+  if (access.roleIn({ environmentId }) === "member") {
+    const registrationCount = await prisma.environmentRegistration.count({
+      where: { memberId: validated.memberId },
+    });
+    if (registrationCount > 0) {
+      return createForbiddenResponse("Only a profile without a trade can be registered by a member");
+    }
   }
 
   // Check not already registered
@@ -81,4 +83,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request,
   }
 
   return createSuccessResponse(registration, 201);
-}));
+});

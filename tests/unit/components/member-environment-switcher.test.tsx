@@ -49,13 +49,6 @@ const fetchMock = vi.fn(async (url: string) => {
       },
     });
   }
-  if (url === "/api/members/m1/joinable-environments") {
-    return json({
-      data: [
-        { id: "env-gate", name: "Gate", festivalId: "fest-1", status: "PLANNING", missingQuestionCount: 1 },
-      ],
-    });
-  }
   if (url === "/api/festivals") return json({ data: [{ id: "fest-1", name: "Starlight" }] });
   if (url === "/api/environments/env-gate/registrations") return json({ data: { id: "reg-1" } });
   if (url.endsWith("/members/m1/missing-attributes")) {
@@ -93,39 +86,6 @@ describe("MemberEnvironmentSwitcher", () => {
 
     expect(screen.getByRole("button", { name: /○ Gate/ })).toBeTruthy();
     expect(screen.queryByText("Join Another")).toBeNull();
-  });
-
-  it("joining asks the questions the switcher advertised before switching in", async () => {
-    ctx.missingEnvironments = ["env-gate"];
-    render(<MemberEnvironmentSwitcher />);
-    await settle();
-
-    fireEvent.click(screen.getByRole("button", { name: "Starlight › Bar" }));
-    fireEvent.click(screen.getByRole("button", { name: /\+ Gate/ }));
-
-    expect(await screen.findByRole("heading", { name: "Complete Your Profile" })).toBeTruthy();
-    expect(ctx.setSelectedEnvironmentId).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-
-    await waitFor(() => expect(ctx.setSelectedEnvironmentId).toHaveBeenCalledWith("env-gate"));
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/members/m1/attributes",
-      expect.objectContaining({ method: "POST" }),
-    );
-  });
-
-  it("does not switch in when the questions cannot be checked", async () => {
-    ctx.missingOk = false;
-    render(<MemberEnvironmentSwitcher />);
-    await settle();
-
-    fireEvent.click(screen.getByRole("button", { name: "Starlight › Bar" }));
-    fireEvent.click(screen.getByRole("button", { name: /\+ Gate/ }));
-
-    await waitFor(() => expect(ctx.toast.error).toHaveBeenCalled());
-    expect(ctx.setSelectedEnvironmentId).not.toHaveBeenCalled();
   });
 
   it("switching to a joined environment with unanswered questions asks them first", async () => {

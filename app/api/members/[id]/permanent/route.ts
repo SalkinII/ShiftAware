@@ -1,12 +1,9 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
-import { isAdmin } from "@/lib/auth";
+import { withAccess } from "@/lib/api/withAccess";
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
 import { permanentDeleteMember } from "@/lib/domain/members";
 import {
   createErrorResponse,
   createSuccessResponse,
-  createUnauthorizedResponse,
   createNotFoundResponse,
 } from "@/lib/api-errors";
 import { createAuditLog } from "@/lib/utils/audit";
@@ -14,14 +11,10 @@ import { AuditAction, EntityType } from "@prisma/client";
 
 const memberRepo = new TeamMemberRepository();
 
-export const DELETE = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) => {
-  if (!(await isAdmin())) {
-    return createUnauthorizedResponse();
-  }
+export const DELETE = withAccess("global", () => "global", async (request: Request,
+  routeCtx: { params: Promise<{ id: string }> }) => {
 
-  const { id } = await params;
+  const { id } = await routeCtx.params;
 
   const member = await memberRepo.findById(id);
   if (!member) {
@@ -50,4 +43,4 @@ export const DELETE = withAuth(withErrorHandling(async (request: Request,
   });
 
   return createSuccessResponse({ success: true });
-}));
+});

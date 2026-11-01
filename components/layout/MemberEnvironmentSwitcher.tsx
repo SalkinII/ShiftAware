@@ -31,21 +31,17 @@ export function MemberEnvironmentSwitcher() {
   const { environments, selectedEnvironment, setSelectedEnvironmentId } = useEnvironmentContext();
   const [festivalNames, setFestivalNames] = useState<Record<string, string>>({});
   const [registeredIds, setRegisteredIds] = useState<string[] | null>(null);
-  const [joinable, setJoinable] = useState<JoinableRow[]>([]);
+  // "Join Another" takes a password now, so no joinable list is loaded
+  const [joinable] = useState<JoinableRow[]>([]);
   const [pendingQuestions, setPendingQuestions] = useState<PendingQuestions | null>(null);
 
   const loadMemberLists = useCallback(async () => {
     if (!selectedMemberId) return;
-    const [memberRes, joinableRes] = await Promise.all([
-      fetch(`/api/members/${selectedMemberId}`),
-      fetch(`/api/members/${selectedMemberId}/joinable-environments`),
-    ]);
+    const memberRes = await fetch(`/api/members/${selectedMemberId}`);
     const memberBody = memberRes.ok ? await memberRes.json() : { data: null };
     const registrations: { environment: { id: string } | null }[] =
       memberBody.data?.environmentRegistrations ?? [];
     setRegisteredIds(registrations.filter((r) => r.environment).map((r) => r.environment!.id));
-    const joinableBody = joinableRes.ok ? await joinableRes.json() : { data: [] };
-    setJoinable(joinableBody.data ?? []);
   }, [selectedMemberId]);
 
   useEffect(() => {

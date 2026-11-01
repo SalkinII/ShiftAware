@@ -16,6 +16,19 @@ vi.mock("@/lib/auth", () => ({
   isAuthenticated: vi.fn().mockResolvedValue(true),
   isAdmin: auth.isAdmin,
 }));
+// The admin flag decides the role: an admin holds the global grant, anyone else only a member grant.
+vi.mock("@/lib/auth/access", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/auth/access")>();
+  const RANK = { member: 1, envAdmin: 2, festivalAdmin: 3, global: 4 } as const;
+  return {
+    ...actual,
+    requireAccess: async (_scope: unknown, minRole: keyof typeof RANK | "any") => {
+      const role = (await auth.isAdmin()) ? "global" : "member";
+      if (minRole !== "any" && RANK[role] < RANK[minRole]) throw new actual.ForbiddenError();
+      return { grants: [], accessibleEnvironmentIds: "all", accessibleFestivalIds: "all", roleIn: () => role };
+    },
+  };
+});
 vi.mock("@/lib/repositories/environment.repository", () => ({
   EnvironmentRepository: class {
     findById = env.findById;

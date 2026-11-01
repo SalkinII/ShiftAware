@@ -1,10 +1,7 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
-import { isAdmin } from "@/lib/auth";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import {
   createErrorResponse,
   createSuccessResponse,
-  createForbiddenResponse,
 } from "@/lib/api-errors";
 import { attributeDefinitionSchema } from "@/lib/validations/attribute";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
@@ -14,8 +11,8 @@ const environmentRepo = new EnvironmentRepository();
 const metadataRepo = new EnvironmentMetadataRepository();
 const definitionRepo = new AttributeDefinitionRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+export const GET = withAccess("member", byEnvironmentPath, async (request: Request,
+  { params }: { params: Promise<{ id: string }> }) => {
   const { id: environmentId } = await params;
 
   await environmentRepo.findById(environmentId);
@@ -23,13 +20,11 @@ export const GET = withAuth(withErrorHandling(async (request: Request,
   const attributes = await metadataRepo.listAttributeRequirements(environmentId);
 
   return createSuccessResponse(attributes);
-}));
+});
 
-export const POST = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
-
-  const admin = await isAdmin();
-  if (!admin) return createForbiddenResponse("Admin access required");
+// Creating a question belongs to the festival admin of the trade's festival
+export const POST = withAccess("festivalAdmin", byEnvironmentPath, async (request: Request,
+  { params }: { params: Promise<{ id: string }> }) => {
 
   const { id: environmentId } = await params;
 
@@ -57,4 +52,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request,
   await metadataRepo.setAttributeRequirement(environmentId, attribute.id, required);
 
   return createSuccessResponse({ ...attribute, required }, 201);
-}));
+});

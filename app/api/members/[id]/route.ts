@@ -1,8 +1,11 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
+import { roleAtLeast } from "@/lib/auth/access";
+import { requireMemberInReach } from "@/lib/domain/member-scope";
+import { prisma } from "@/lib/db";
 import { updateTeamMemberSchema } from "@/lib/validations/team-member";
 import { createAuditLog } from "@/lib/utils/audit";
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
+import { EnvironmentRegistrationRepository } from "@/lib/repositories/environment-registration.repository";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
   createSuccessResponse,
@@ -11,20 +14,23 @@ import {
 } from "@/lib/api-errors";
 
 const memberRepo = new TeamMemberRepository();
+const registrationRepo = new EnvironmentRegistrationRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+export const GET = withAccess("any", () => "session", async (request: Request,
+  routeCtx: { params: Promise<{ id: string }> }, access) => {
 
-  const { id } = await params;
+  const { id } = await routeCtx.params;
+  await requireMemberInReach(id, access, "member");
   const member = await memberRepo.findByIdWithRelations(id);
 
   return createSuccessResponse(member);
-}));
+});
 
-export const PUT = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+export const PUT = withAccess("any", () => "session", async (request: Request,
+  routeCtx: { params: Promise<{ id: string }> }, access) => {
 
-  const { id: memberId } = await params;
+  const { id: memberId } = await routeCtx.params;
+  await requireMemberInReach(memberId, access, "member");
   const body = await request.json();
   const validated = updateTeamMemberSchema.parse({ ...body, id: memberId });
 
@@ -56,12 +62,39 @@ export const PUT = withAuth(withErrorHandling(async (request: Request,
   });
 
   return createSuccessResponse(member);
-}));
+});
 
-export const DELETE = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+// The global admin deactivates the profile. A trade admin only removes it from the trades they administer.
+export const DELETE = withAccess("any", () => "session", async (request: Request,
+  routeCtx: { params: Promise<{ id: string }> }, access) => {
 
-  const { id } = await params;
+  const { id } = await routeCtx.params;
+
+  if (access.roleIn("global") !== "global") {
+    await requireMemberInReach(id, access, "envAdmin");
+    const registrations = await prisma.environmentRegistration.findMany({
+      where: { memberId: id },
+      select: { environmentId: true },
+    });
+    const administered = registrations
+      .map((registration) => registration.environmentId)
+      .filter((environmentId) => {
+        const role = access.roleIn({ environmentId });
+        return role !== null && roleAtLeast(role, "envAdmin");
+      });
+    for (const environmentId of administered) {
+      await registrationRepo.deleteRegistrationWithCleanup(environmentId, id);
+    }
+    await createAuditLog({
+      action: AuditAction.DELETE,
+      entityType: EntityType.TEAM_MEMBER,
+      entityId: id,
+      before: { memberId: id, environmentIds: administered },
+      ipAddress: request.headers.get("x-forwarded-for") || undefined,
+    });
+    return createSuccessResponse({ unregistered: administered.length });
+  }
+
   const member = await memberRepo.findById(id);
 
   // Soft delete by setting isActive to false
@@ -77,4 +110,4 @@ export const DELETE = withAuth(withErrorHandling(async (request: Request,
   });
 
   return createSuccessResponse(deleted);
-}));
+});

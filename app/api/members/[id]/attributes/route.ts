@@ -1,5 +1,6 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
+import { NotFoundError } from "@/lib/auth/access";
+import { requireMemberInReach } from "@/lib/domain/member-scope";
 // app/api/members/[id]/attributes/route.ts
 import {
   createSuccessResponse,
@@ -10,27 +11,32 @@ import { TeamMemberRepository } from "@/lib/repositories/team-member.repository"
 
 const memberRepo = new TeamMemberRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+export const GET = withAccess("any", () => "session", async (request: Request,
+  routeCtx: { params: Promise<{ id: string }> }, access) => {
 
-  const { id: memberId } = await params;
+  const { id: memberId } = await routeCtx.params;
+  await requireMemberInReach(memberId, access, "member");
   const { searchParams } = new URL(request.url);
   const environmentId = searchParams.get("environmentId") || undefined;
 
   const attributes = await memberRepo.getAttributes(memberId, environmentId);
 
   return createSuccessResponse(attributes);
-}));
+});
 
-export const POST = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+export const POST = withAccess("any", () => "session", async (request: Request,
+  routeCtx: { params: Promise<{ id: string }> }, access) => {
 
-  const { id: memberId } = await params;
+  const { id: memberId } = await routeCtx.params;
+  await requireMemberInReach(memberId, access, "member");
 
   await memberRepo.findById(memberId);
 
   const body = await request.json();
   const validated = createAttributeSchema.parse(body);
+
+  // Answers are only taken for questions of a trade the session can reach
+  if (access.roleIn({ environmentId: validated.environmentId }) === null) throw new NotFoundError();
 
   // Find attribute definition
   const definition = await memberRepo.findAttributeDefinition(
@@ -52,4 +58,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request,
   );
 
   return createSuccessResponse(attribute, 201);
-}));
+});

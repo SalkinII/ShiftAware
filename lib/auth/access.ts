@@ -46,6 +46,10 @@ const ROLE_RANK: Record<GrantRole, number> = {
   global: 4,
 };
 
+export function roleAtLeast(role: GrantRole, minRole: GrantRole | "any"): boolean {
+  return minRole === "any" || ROLE_RANK[role] >= ROLE_RANK[minRole];
+}
+
 function bestRole(roles: GrantRole[]): GrantRole | null {
   return roles.reduce<GrantRole | null>(
     (best, role) => (best === null || ROLE_RANK[role] > ROLE_RANK[best] ? role : best),

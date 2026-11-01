@@ -1,9 +1,6 @@
 import { z } from "zod";
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
-import { isAdmin } from "@/lib/auth";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import {
-  createForbiddenResponse,
   createNotFoundResponse,
   createSuccessResponse,
 } from "@/lib/api-errors";
@@ -24,7 +21,7 @@ const removeRequirementSchema = z.object({
   definitionId: z.string(),
 });
 
-export const GET = withAuth(withErrorHandling(async (
+export const GET = withAccess("member", byEnvironmentPath, async (
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) => {
@@ -33,16 +30,12 @@ export const GET = withAuth(withErrorHandling(async (
   const requirements = await metadataRepo.listAttributeRequirements(environmentId);
 
   return createSuccessResponse(requirements);
-}));
+});
 
-export const POST = withAuth(withErrorHandling(async (
+export const POST = withAccess("envAdmin", byEnvironmentPath, async (
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) => {
-  if (!(await isAdmin())) {
-    return createForbiddenResponse("Only admins can set environment attribute requirements");
-  }
-
   const { id: environmentId } = await params;
   const environment = await environmentRepo.findById(environmentId);
 
@@ -55,20 +48,16 @@ export const POST = withAuth(withErrorHandling(async (
   const requirement = await metadataRepo.setAttributeRequirement(environmentId, definitionId, required);
 
   return createSuccessResponse(requirement, 201);
-}));
+});
 
-export const DELETE = withAuth(withErrorHandling(async (
+export const DELETE = withAccess("envAdmin", byEnvironmentPath, async (
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) => {
-  if (!(await isAdmin())) {
-    return createForbiddenResponse("Only admins can remove environment attribute requirements");
-  }
-
   const { id: environmentId } = await params;
   const { definitionId } = removeRequirementSchema.parse(await request.json());
 
   await metadataRepo.removeAttributeRequirement(environmentId, definitionId);
 
   return createSuccessResponse({ removed: true });
-}));
+});

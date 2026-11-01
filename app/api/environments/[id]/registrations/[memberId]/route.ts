@@ -1,20 +1,17 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 // app/api/environments/[id]/registrations/[memberId]/route.ts
-import { isAdmin } from "@/lib/auth";
 import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
   createSuccessResponse,
-  createForbiddenResponse,
   createNotFoundResponse,
 } from "@/lib/api-errors";
 import { updateRegistrationSchema } from "@/lib/validations/event-registration";
 import { EnvironmentRegistrationRepository } from "@/lib/repositories/environment-registration.repository";
 const registrationRepo = new EnvironmentRegistrationRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string; memberId: string }> },) => {
+export const GET = withAccess("member", byEnvironmentPath, async (request: Request,
+  { params }: { params: Promise<{ id: string; memberId: string }> }) => {
 
   const { id: environmentId, memberId } = await params;
 
@@ -23,13 +20,10 @@ export const GET = withAuth(withErrorHandling(async (request: Request,
   if (!registration) return createNotFoundResponse("Registration");
 
   return createSuccessResponse(registration);
-}));
+});
 
-export const PUT = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string; memberId: string }> },) => {
-
-  const admin = await isAdmin();
-  if (!admin) return createForbiddenResponse("Admin access required");
+export const PUT = withAccess("envAdmin", byEnvironmentPath, async (request: Request,
+  { params }: { params: Promise<{ id: string; memberId: string }> }) => {
 
   const { id: environmentId, memberId } = await params;
 
@@ -43,13 +37,10 @@ export const PUT = withAuth(withErrorHandling(async (request: Request,
   );
 
   return createSuccessResponse(updated);
-}));
+});
 
-export const DELETE = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string; memberId: string }> },) => {
-
-  const admin = await isAdmin();
-  if (!admin) return createForbiddenResponse("Admin access required");
+export const DELETE = withAccess("envAdmin", byEnvironmentPath, async (request: Request,
+  { params }: { params: Promise<{ id: string; memberId: string }> }) => {
 
   const { id: environmentId, memberId } = await params;
 
@@ -68,4 +59,4 @@ export const DELETE = withAuth(withErrorHandling(async (request: Request,
   }
 
   return createSuccessResponse({ deleted: true });
-}));
+});

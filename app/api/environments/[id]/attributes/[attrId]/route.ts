@@ -1,10 +1,7 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
-import { isAdmin } from "@/lib/auth";
+import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import {
   createNotFoundResponse,
   createSuccessResponse,
-  createForbiddenResponse,
 } from "@/lib/api-errors";
 import { attributeDefinitionSchema } from "@/lib/validations/attribute";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
@@ -14,11 +11,8 @@ const environmentRepo = new EnvironmentRepository();
 const metadataRepo = new EnvironmentMetadataRepository();
 const definitionRepo = new AttributeDefinitionRepository();
 
-export const PUT = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string; attrId: string }> },) => {
-
-  const admin = await isAdmin();
-  if (!admin) return createForbiddenResponse("Admin access required");
+export const PUT = withAccess("festivalAdmin", byEnvironmentPath, async (request: Request,
+  { params }: { params: Promise<{ id: string; attrId: string }> }) => {
 
   const { id: environmentId, attrId } = await params;
 
@@ -40,17 +34,14 @@ export const PUT = withAuth(withErrorHandling(async (request: Request,
   }
 
   return createSuccessResponse(updated);
-}));
+});
 
-export const DELETE = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string; attrId: string }> },) => {
-
-  const admin = await isAdmin();
-  if (!admin) return createForbiddenResponse("Admin access required");
+export const DELETE = withAccess("festivalAdmin", byEnvironmentPath, async (request: Request,
+  { params }: { params: Promise<{ id: string; attrId: string }> }) => {
 
   const { id: environmentId, attrId } = await params;
 
   await metadataRepo.removeAttributeRequirement(environmentId, attrId);
 
   return createSuccessResponse({ deleted: true });
-}));
+});
