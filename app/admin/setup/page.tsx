@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Settings, Calendar, Users } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
+import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { EnvironmentSettings } from "./components/EnvironmentSettings";
 import { FestivalForm } from "./components/FestivalForm";
 import { TemplateManager } from "./components/TemplateManager";
@@ -14,6 +15,13 @@ type TabType = "event" | "templates" | "attributes";
 export default function SetupPage() {
   const [activeTab, setActiveTab] = useState<TabType>("event");
   const [selectedFestivalId, setSelectedFestivalId] = useState<string | null>(null);
+  const { selectedEnvironment } = useEnvironmentContext();
+  const headerFestivalId = selectedEnvironment?.festivalId;
+
+  // The festival of the environment selected in the header; the dropdown can still pick another
+  useEffect(() => {
+    if (headerFestivalId) setSelectedFestivalId(headerFestivalId);
+  }, [headerFestivalId]);
 
   const tabs = [
     { id: "event" as TabType, label: "Event Settings", icon: Calendar },

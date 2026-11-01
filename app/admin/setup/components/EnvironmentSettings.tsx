@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -19,10 +19,6 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
     refreshEnvironments,
     setSelectedEnvironmentId,
   } = useEnvironmentContext();
-  const environments = useMemo(
-    () => allEnvironments.filter((environment) => environment.festivalId === festivalId),
-    [allEnvironments, festivalId],
-  );
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteEnvironmentDialog, setDeleteEnvironmentDialog] = useState<{
@@ -49,7 +45,7 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
         endDate: "",
       });
     } else {
-      const environment = environments.find((e) => e.id === selectedEnvironmentId);
+      const environment = allEnvironments.find((e) => e.id === selectedEnvironmentId);
       if (environment) {
         setFormData({
           name: environment.name,
@@ -59,7 +55,7 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
         });
       }
     }
-  }, [selectedEnvironmentId, environments, isCreatingNew]);
+  }, [selectedEnvironmentId, allEnvironments, isCreatingNew]);
 
   async function handleSave() {
     if (!formData.name || !formData.startDate || !formData.endDate) {
