@@ -9,18 +9,18 @@ Origin of each finding: **Branch** = introduced by this branch, **Pre-existing**
 
 ## Findings at a glance
 
-| ID | Title | Class | Origin | Decision owner |
-|----|-------|-------|--------|----------------|
-| F1 | Two attribute-question surfaces; the new one breaks create and asks for CSV on time constraints | Refactor | Branch | Decided: reuse existing components, no side route |
-| F2 | Environment switcher: no dismissal, stale festival names, unexplained restriction | Defect | Branch | Implementer; one open question to the user |
-| F3 | `/admin/setup` keeps a festival selection that is not synced to the header environment | Defect | Branch | Implementer |
-| F4 | Member registration lists every environment flat | Gap | Pre-existing, made visible by branch | User (scoping rule) |
-| F5 | "Event" wording, rename to "trade" | Discussion | Mixed | User (which concept, which strings) |
-| F6 | "Daily blackouts" are UTC whole-hour windows with no units | Gap | Pre-existing | User (data shape) |
-| F7 | Seeded shifts do not move on drag; resize works | Defect (cause not established) | Unclear | Implementer, after reproduction |
-| F8 | Dry run discards the proposed assignments | Defect | Pre-existing UI, still present | Implementer |
-| F9 | Cross-environment blocking did not block | Defect (cause not established) | Unclear | Implementer, after reproduction |
-| F10 | No real environment-level admin; no separation of concerns | Gap | Branch scoped it as UX-only; trust gaps pre-existing | Decided: four role passwords; festival and environment admin passwords per scope |
+| ID | Title | Class | Origin | Decision owner | Status (2026-11-01) |
+|----|-------|-------|--------|----------------|---------------------|
+| F1 | Two attribute-question surfaces; the new one breaks create and asks for CSV on time constraints | Refactor | Branch | Decided: reuse existing components, no side route | Fixed in code (setup tab; side route removed). Browser check not run |
+| F2 | Environment switcher: no dismissal, stale festival names, unexplained restriction | Defect | Branch | Implementer; one open question to the user | Partly fixed: dismissal and festival keys. Blank festival heading not reproduced; open question for the user |
+| F3 | `/admin/setup` keeps a festival selection that is not synced to the header environment | Defect | Branch | Implementer | Fixed in code (festival taken from the header environment). Browser check not run |
+| F4 | Member registration lists every environment flat | Gap | Pre-existing, made visible by branch | User (scoping rule) | Fixed in code: profiles register into their trade; join by trade password. Browser check not run |
+| F5 | "Event" wording, rename to "trade" | Discussion | Mixed | User (which concept, which strings) | Open: only the manual lines touched by the role-password work use "trade" |
+| F6 | "Daily blackouts" are UTC whole-hour windows with no units | Gap | Pre-existing | User (data shape) | Open: after merge, user decision |
+| F7 | Seeded shifts do not move on drag; resize works | Defect (cause not established) | Unclear | Implementer, after reproduction | Open: reproduction needs the database (blocked) |
+| F8 | Dry run discards the proposed assignments | Defect | Pre-existing UI, still present | Implementer | Open: blocked on the user's answer about the presentation |
+| F9 | Cross-environment blocking did not block | Defect (cause not established) | Unclear | Implementer, after reproduction | Partly: the cross-trade overlap rule now runs on every assignment write; the original miss is not reproduced (blocked) |
+| F10 | No real environment-level admin; no separation of concerns | Gap | Branch scoped it as UX-only; trust gaps pre-existing | Decided: four role passwords; festival and environment admin passwords per scope | Fixed in code (role passwords, reviewed). Migration not applied; database and browser checks open |
 
 ---
 
