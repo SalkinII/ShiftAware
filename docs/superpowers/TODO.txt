@@ -1,7 +1,25 @@
-Open items for feature/multi-environment-scoping are tracked in:
-  docs/superpowers/reviews/2026-11-01-multi-env-todo-findings.md (F1-F10)
+-- The Environment dates should default to the festival which is selected. why would I pick that again? It should inherit.
 
-Earlier time-constraint UI items (targeted by 2c6afc5c, not yet re-verified in the browser):
-- Availability time selection bleeds out of the modal to the right.
-- Time selection off by 2 hours when clicked; no confirmation on time selection.
-- Blackout up/down fields don't show anything; "Remove" bleeds out. (Blackout redesign: see F6.)
+-- If the password is already set it would make sense to hide the password set text field and offer only a button to reset.
+
+-- I've set up a new festival. And I used the one in there. When I want to define an environment I only get "event not found" and this PUT /api/environments/null 409 in 32ms; PUT /api/environments/null 409 in 24ms
+
+-- Prisma client missing models: shiftTemplate, shiftTemplateRole, scheduledShift. Run 'npm run db:migrate-safe' or 'npx prisma generate' (stop dev server first)
+
+-- So in the team view I see all the members. But in the identity page I don't see anyone. Also if I click create member I don't get to create one. Also I can't enter the password.
+
+-- The Environment Configuration section is complete counter intuitive. so I would need to select the festival in the Setup main page but then would select the environment in the header? What flow is this?
+Also that the Environment Config is empty and throws an error if you enter and update makes no sense at all.
+
+-- Then I logged in ans environment/Trade admin (Btw. why is it called environment and trade?! It is a festival. and that has trades, right? What does Environment add here?). Anyway so while I get the members as a global admin I get this, when I try to look at the members in the trade admin role: Console Error
+Failed to fetch members
+app/admin/team/components/MemberManagement.tsx (63:26) @ MemberManagement.useCache
+
+  61 |     fetchFn: async () => {
+  62 |       const res = await fetch("/api/members?includeInactive=true");
+> 63 |       if (!res.ok) throw new Error("Failed to fetch members");
+     |                          ^
+  64 |       const data = await res.json();
+  65 |       return unwrapApiResponse<TeamMember[]>(data);
+  66 |     }, 
+
