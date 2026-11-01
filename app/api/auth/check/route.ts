@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withPublic } from "@/lib/api/withAccess";
 import { getAccessContext, UnauthorizedError } from "@/lib/auth/access";
 
 const SIGNED_OUT = {
@@ -10,7 +11,7 @@ const SIGNED_OUT = {
 };
 
 // Public. A signed-out visitor gets 200 with authenticated false, so the client always reads a summary.
-export async function GET() {
+export const GET = withPublic(async () => {
   try {
     const access = await getAccessContext();
     const roles = [...new Set(access.grants.map((grant) => grant.role))];
@@ -29,4 +30,4 @@ export async function GET() {
     if (error instanceof UnauthorizedError) return NextResponse.json(SIGNED_OUT);
     throw error;
   }
-}
+});

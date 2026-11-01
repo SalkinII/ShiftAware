@@ -3,7 +3,6 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("@/lib/auth", () => ({ isAuthenticated: vi.fn().mockResolvedValue(true) }));
 vi.mock("@/lib/auth/access", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/auth/access")>();
   return {
@@ -33,8 +32,6 @@ describe("POST /api/markers", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("creates a marker with an empty text value", async () => {
-    const { isAuthenticated } = await import("@/lib/auth");
-    vi.mocked(isAuthenticated).mockResolvedValue(true);
     const { POST } = await import("@/app/api/markers/route");
     const req = new Request("http://localhost/api/markers", {
       method: "POST",
@@ -45,8 +42,6 @@ describe("POST /api/markers", () => {
   });
 
   it("rejects when the event status disallows shift mutation", async () => {
-    const { isAuthenticated } = await import("@/lib/auth");
-    vi.mocked(isAuthenticated).mockResolvedValue(true);
     const { assertEventStatusAllows, StatusGuardError } = await import("@/lib/domain/event-status");
     (assertEventStatusAllows as any).mockRejectedValueOnce(new StatusGuardError("locked"));
     const { POST } = await import("@/app/api/markers/route");
@@ -63,8 +58,6 @@ describe("DELETE /api/markers/[id]", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("deletes an existing marker", async () => {
-    const { isAuthenticated } = await import("@/lib/auth");
-    vi.mocked(isAuthenticated).mockResolvedValue(true);
     const { DELETE } = await import("@/app/api/markers/[id]/route");
     const req = new Request("http://localhost/api/markers/m1", { method: "DELETE" });
     const res = await DELETE(req, { params: Promise.resolve({ id: "m1" }) });

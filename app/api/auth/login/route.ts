@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withPublic } from "@/lib/api/withAccess";
 import { findGrantsForPassword } from "@/lib/auth/passwords";
 import { landingPath } from "@/lib/auth/landing";
 import { writeSession } from "@/lib/auth/session";
@@ -12,7 +13,7 @@ function getClientIp(request: Request): string {
   return "unknown";
 }
 
-export async function POST(request: Request) {
+export const POST = withPublic(async (request: Request) => {
   try {
     const clientIp = getClientIp(request);
     const rateCheck = loginRateLimiter.check(clientIp);
@@ -66,4 +67,4 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
-}
+});

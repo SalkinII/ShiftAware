@@ -12,10 +12,6 @@ const meta = vi.hoisted(() => ({
   removeAttributeRequirement: vi.fn(),
 }));
 
-vi.mock("@/lib/auth", () => ({
-  isAuthenticated: vi.fn().mockResolvedValue(true),
-  isAdmin: auth.isAdmin,
-}));
 // The admin flag decides the role: an admin holds the global grant, anyone else only a member grant.
 vi.mock("@/lib/auth/access", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/auth/access")>();

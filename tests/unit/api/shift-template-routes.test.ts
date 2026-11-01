@@ -11,10 +11,6 @@ const repo = vi.hoisted(() => ({
   updateWithRoles: vi.fn(),
 }));
 
-vi.mock("@/lib/auth", () => ({
-  isAuthenticated: vi.fn().mockResolvedValue(true),
-  isAdmin: vi.fn().mockResolvedValue(true),
-}));
 vi.mock("@/lib/auth/access", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/auth/access")>();
   return {

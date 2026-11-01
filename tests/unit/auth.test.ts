@@ -24,32 +24,6 @@ describe("auth - session wrappers", () => {
     vi.unstubAllEnvs();
   });
 
-  it("isAuthenticated is true for a valid session", async () => {
-    const { writeSession } = await import("@/lib/auth/session");
-    const { isAuthenticated } = await import("@/lib/auth");
-    await writeSession([{ role: "member", scopeId: "env-bar", v: 1 }]);
-
-    expect(await isAuthenticated()).toBe(true);
-  });
-
-  it("isAuthenticated is false for an unsigned session value", async () => {
-    jar.set("session", { value: '{"grants":[],"exp":9999999999999}' });
-    const { isAuthenticated } = await import("@/lib/auth");
-
-    expect(await isAuthenticated()).toBe(false);
-  });
-
-  it("isAdmin is true only for a global grant", async () => {
-    const { writeSession } = await import("@/lib/auth/session");
-    const { isAdmin } = await import("@/lib/auth");
-
-    await writeSession([{ role: "envAdmin", scopeId: "env-bar", v: 1 }]);
-    expect(await isAdmin()).toBe(false);
-
-    await writeSession([{ role: "global", scopeId: null, v: 0 }]);
-    expect(await isAdmin()).toBe(true);
-  });
-
   it("destroySession clears the session", async () => {
     const { writeSession } = await import("@/lib/auth/session");
     const { destroySession } = await import("@/lib/auth");

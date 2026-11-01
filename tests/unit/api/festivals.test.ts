@@ -4,7 +4,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ForbiddenError } from "@/lib/auth/access";
 
-const auth = vi.hoisted(() => ({ isAdmin: vi.fn() }));
 const audit = vi.hoisted(() => ({ createAuditLog: vi.fn() }));
 const repo = vi.hoisted(() => ({
   findAll: vi.fn(),
@@ -13,10 +12,6 @@ const repo = vi.hoisted(() => ({
   update: vi.fn(),
 }));
 
-vi.mock("@/lib/auth", () => ({
-  isAuthenticated: vi.fn().mockResolvedValue(true),
-  isAdmin: auth.isAdmin,
-}));
 const access = vi.hoisted(() => ({
   requireAccess: vi.fn(async () => ({
     grants: [],
@@ -86,7 +81,6 @@ describe("POST /api/festivals", () => {
   });
 
   it("creates the festival and audits it as a global admin", async () => {
-    auth.isAdmin.mockResolvedValue(true);
     repo.create.mockResolvedValue(festival);
     const { POST } = await import("@/app/api/festivals/route");
 
@@ -99,7 +93,6 @@ describe("POST /api/festivals", () => {
   });
 
   it("returns 400 when the end date is before the start date", async () => {
-    auth.isAdmin.mockResolvedValue(true);
     const { POST } = await import("@/app/api/festivals/route");
     const body = JSON.stringify({ name: "Starlight", startDate: "2026-06-20", endDate: "2026-06-19" });
 
@@ -116,7 +109,6 @@ describe("PUT /api/festivals/[id]", () => {
   const context = { params: Promise.resolve({ id: "fest-1" }) };
 
   it("returns 404 for an unknown festival", async () => {
-    auth.isAdmin.mockResolvedValue(true);
     repo.findById.mockResolvedValue(null);
     const { PUT } = await import("@/app/api/festivals/[id]/route");
 
@@ -142,7 +134,6 @@ describe("PUT /api/festivals/[id]", () => {
   });
 
   it("audits the row before and after the update", async () => {
-    auth.isAdmin.mockResolvedValue(true);
     const updated = { ...festival, name: "Starlight Meadow" };
     repo.findById.mockResolvedValue(festival);
     repo.update.mockResolvedValue(updated);

@@ -3,7 +3,6 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const auth = vi.hoisted(() => ({ isAdmin: vi.fn() }));
 const envRepo = vi.hoisted(() => ({ createWithConfig: vi.fn() }));
 const festivalRepo = vi.hoisted(() => ({ findById: vi.fn() }));
 const db = vi.hoisted(() => ({
@@ -13,10 +12,6 @@ const db = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/auth", () => ({
-  isAuthenticated: vi.fn().mockResolvedValue(true),
-  isAdmin: auth.isAdmin,
-}));
 vi.mock("@/lib/db", () => db);
 const access = vi.hoisted(() => ({
   requireAccess: vi.fn(async () => ({
@@ -48,7 +43,6 @@ const valid = { name: "Bar", startDate: "2026-06-20", endDate: "2026-06-24", fes
 describe("POST /api/environments (festival scope)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    auth.isAdmin.mockResolvedValue(true);
     festivalRepo.findById.mockResolvedValue({ id: "fest-1", name: "Starlight" });
     envRepo.createWithConfig.mockResolvedValue({ id: "env-1" });
     db.prisma.environment.findUnique.mockResolvedValue({ id: "env-1" });
