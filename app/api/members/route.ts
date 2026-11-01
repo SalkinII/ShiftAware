@@ -1,5 +1,5 @@
 import { withAccess } from "@/lib/api/withAccess";
-import { BadRequestError, NotFoundError } from "@/lib/auth/access";
+import { BadRequestError, ForbiddenError, NotFoundError, roleAtLeast } from "@/lib/auth/access";
 import { teamMemberSchema } from "@/lib/validations/team-member";
 import { createAuditLog } from "@/lib/utils/audit";
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
@@ -12,19 +12,27 @@ import {
 
 const memberRepo = new TeamMemberRepository();
 const registrationRepo = new EnvironmentRegistrationRepository();
+const POOL_SEARCH_LIMIT = 20;
 
 // Listing the members of one trade needs a role there; listing every member needs the global grant.
 export const GET = withAccess("any", () => "session", async (request: Request, _ctx, access) => {
   const { searchParams } = new URL(request.url);
   const environmentId = searchParams.get("environmentId");
   const search = searchParams.get("search");
-  const includeUnregistered =
-    searchParams.get("includeUnregistered") === "true";
+  const pool = searchParams.get("pool");
 
   let members;
   if (environmentId) {
-    if (access.roleIn({ environmentId }) === null) throw new NotFoundError();
-    members = await memberRepo.findForEnvironment(environmentId, { includeUnregistered, search });
+    const role = access.roleIn({ environmentId });
+    if (role === null) throw new NotFoundError();
+    if (pool !== null) {
+      // Alias search over the whole pool, for pulling a profile into this trade.
+      if (!roleAtLeast(role, "envAdmin")) throw new ForbiddenError();
+      const text = pool.trim();
+      if (text.length < 2) throw new BadRequestError("Search needs at least 2 characters");
+      return createSuccessResponse(await memberRepo.searchPool(text, POOL_SEARCH_LIMIT));
+    }
+    members = await memberRepo.findForEnvironment(environmentId, { search });
   } else {
     if (access.roleIn("global") !== "global") throw new BadRequestError("environmentId is required");
     const includeInactive = searchParams.get("includeInactive") === "true";

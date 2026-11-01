@@ -292,15 +292,13 @@ export class TeamMemberRepository extends BaseRepository {
 
   async findForEnvironment(
     environmentId: string,
-    options: { includeUnregistered: boolean; search: string | null },
+    options: { search: string | null },
   ) {
     const where: Prisma.TeamMemberWhereInput = { isActive: true };
     if (options.search) {
       where.alias = { contains: options.search, mode: "insensitive" };
     }
-    if (!options.includeUnregistered) {
-      where.environmentRegistrations = { some: { environmentId } };
-    }
+    where.environmentRegistrations = { some: { environmentId } };
     const include = {
       environmentRegistrations: { where: { environmentId } },
       attributes: {
@@ -309,6 +307,19 @@ export class TeamMemberRepository extends BaseRepository {
       },
     };
     return this.findAllWithIncludes(where, include);
+  }
+
+  async searchPool(text: string, limit: number): Promise<{ id: string; alias: string }[]> {
+    try {
+      return await prisma.teamMember.findMany({
+        where: { isActive: true, alias: { contains: text, mode: "insensitive" } },
+        select: { id: true, alias: true },
+        orderBy: { alias: "asc" },
+        take: limit,
+      });
+    } catch (error) {
+      throw this.handlePrismaError(error, "Failed to search members");
+    }
   }
 
   async findExistingById(id: string) {

@@ -40,7 +40,7 @@ export function MemberListByEvent({
 }: MemberListByEventProps) {
   const toast = useToast();
   const [members, setMembers] = useState<Member[]>([]);
-  const [allMembers, setAllMembers] = useState<Member[]>([]);
+  const [allMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddPicker, setShowAddPicker] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -84,14 +84,6 @@ export function MemberListByEvent({
           const data = await res.json();
           setMembers(unwrapApiResponse<Member[]>(data) || []);
         }
-        const allRes = await fetch(
-          `/api/members?environmentId=${environmentId}&includeUnregistered=true`,
-        );
-        if (cancelled) return;
-        if (allRes.ok) {
-          const data = await allRes.json();
-          setAllMembers(unwrapApiResponse<Member[]>(data) || []);
-        }
       } catch (error) {
         if (!cancelled) console.error("Failed to load members:", error);
       } finally {
@@ -131,15 +123,6 @@ export function MemberListByEvent({
       if (res.ok) {
         const data = await res.json();
         setMembers(unwrapApiResponse<Member[]>(data) || []);
-      }
-
-      // Load all members for add picker
-      const allRes = await fetch(
-        `/api/members?environmentId=${environmentId}&includeUnregistered=true`,
-      );
-      if (allRes.ok) {
-        const data = await allRes.json();
-        setAllMembers(unwrapApiResponse<Member[]>(data) || []);
       }
     } catch (error) {
       console.error("Failed to load members:", error);

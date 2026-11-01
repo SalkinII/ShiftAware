@@ -22,6 +22,7 @@ const repos = vi.hoisted(() => ({
   createRegistration: vi.fn(),
   findRegistration: vi.fn(),
   findForEnvironment: vi.fn(),
+  searchPool: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/access", async (importOriginal) => ({
@@ -43,6 +44,7 @@ vi.mock("@/lib/repositories/team-member.repository", () => ({
     create = repos.create;
     findExistingById = repos.findExistingById;
     findForEnvironment = repos.findForEnvironment;
+    searchPool = repos.searchPool;
     findById = vi.fn(async () => ({ id: "m-1" }));
     findByIdWithRelations = vi.fn(async () => ({ id: "m-1" }));
     update = vi.fn(async () => ({ id: "m-1" }));
@@ -133,6 +135,9 @@ beforeEach(() => {
   repos.findExistingById.mockResolvedValue({ id: "m-1", alias: "old" });
   repos.createRegistration.mockResolvedValue({ id: "reg-1" });
   repos.findRegistration.mockResolvedValue(null);
+  repos.findForEnvironment.mockResolvedValue([]);
+  repos.searchPool.mockImplementation(async (_text: string, limit: number) =>
+    Array.from({ length: 25 }, (_, i) => ({ id: `m-${i}`, alias: `Max${i}` })).slice(0, limit));
 });
 
 describe("route guard declarations", () => {
@@ -163,6 +168,48 @@ describe("members", () => {
     const res = await GET(new Request("http://localhost/api/members?environmentId=env-other"), undefined);
 
     expect(res.status).toBe(404);
+  });
+
+  it("a member grant cannot list unregistered members", async () => {
+    access.roles = { "env-a": "member" };
+    const { GET } = await import("@/app/api/members/route");
+
+    const res = await GET(new Request("http://localhost/api/members?environmentId=env-a&includeUnregistered=true"), undefined);
+
+    expect(res.status).toBe(200);
+    expect(repos.findForEnvironment).toHaveBeenCalledWith("env-a", { search: null });
+  });
+
+  it("pool search needs an admin role in the trade (403 for a member)", async () => {
+    access.roles = { "env-a": "member" };
+    const { GET } = await import("@/app/api/members/route");
+
+    const res = await GET(new Request("http://localhost/api/members?environmentId=env-a&pool=max"), undefined);
+
+    expect(res.status).toBe(403);
+    expect(repos.searchPool).not.toHaveBeenCalled();
+  });
+
+  it("pool search with one character is 400", async () => {
+    access.roles = { "env-a": "envAdmin" };
+    const { GET } = await import("@/app/api/members/route");
+
+    const res = await GET(new Request("http://localhost/api/members?environmentId=env-a&pool=%20m%20"), undefined);
+
+    expect(res.status).toBe(400);
+    expect(repos.searchPool).not.toHaveBeenCalled();
+  });
+
+  it("pool search returns id and alias only, at most 20", async () => {
+    access.roles = { "env-a": "envAdmin" };
+    const { GET } = await import("@/app/api/members/route");
+
+    const res = await GET(new Request("http://localhost/api/members?environmentId=env-a&pool=max"), undefined);
+    const rows = (await res.json()).data;
+
+    expect(res.status).toBe(200);
+    expect(rows).toHaveLength(20);
+    expect(Object.keys(rows[0])).toEqual(["id", "alias"]);
   });
 
   it("POST /api/members registers the new member in the given trade", async () => {
