@@ -68,11 +68,6 @@ enum EntityType {
   FESTIVAL
 }
 
-enum EnvironmentRole {
-  MEMBER
-  ADMIN
-}
-
 enum AttributeType {
   BOOLEAN
   SELECT
@@ -128,6 +123,9 @@ model Festival {
   startDate DateTime
   endDate   DateTime
 
+  adminPasswordHash String?
+  adminPwVersion    Int     @default(0)
+
   environments         Environment[]
   attributeDefinitions AttributeDefinition[]
   templateLibrary      ShiftTemplate[]       @relation("FestivalTemplateLibrary")
@@ -144,6 +142,11 @@ model Environment {
   startDate  DateTime
   endDate    DateTime
   status     EnvironmentStatus @default(PLANNING)
+
+  adminPasswordHash  String?
+  adminPwVersion     Int     @default(0)
+  memberPasswordHash String?
+  memberPwVersion    Int     @default(0)
 
   shifts                Shift[]
   config                EnvironmentConfig?
@@ -167,7 +170,6 @@ model EnvironmentRegistration {
   environmentId String
   environment   Environment        @relation(fields: [environmentId], references: [id], onDelete: Cascade)
   status        RegistrationStatus @default(REGISTERED)
-  role          EnvironmentRole    @default(MEMBER)
   registeredAt  DateTime           @default(now())
 
   @@unique([memberId, environmentId])

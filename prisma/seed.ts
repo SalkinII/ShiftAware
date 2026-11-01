@@ -357,7 +357,7 @@ async function seedShifts(
   return shifts;
 }
 
-async function seedEnvironmentRegistrations(environmentId: string, adminAlias?: string) {
+async function seedEnvironmentRegistrations(environmentId: string) {
   const members = await prisma.teamMember.findMany();
   for (const member of members) {
     await prisma.environmentRegistration.create({
@@ -365,7 +365,6 @@ async function seedEnvironmentRegistrations(environmentId: string, adminAlias?: 
         environmentId,
         memberId: member.id,
         status: "REGISTERED",
-        role: member.alias === adminAlias ? "ADMIN" : "MEMBER",
       },
     });
   }
@@ -507,7 +506,7 @@ async function main() {
     );
     console.log(`✓ Seeded ${shifts.length} shifts for ${env.name}`);
 
-    await seedEnvironmentRegistrations(env.id, env.name === "Bar" ? "Bunny" : undefined);
+    await seedEnvironmentRegistrations(env.id);
     const regCount = await prisma.environmentRegistration.count({
       where: { environmentId: env.id },
     });

@@ -1,19 +1,11 @@
 import { cookies } from "next/headers";
-import { scryptSync, timingSafeEqual } from "crypto";
 import { signValue, verifyValue } from "@/lib/crypto";
+import { verifyPassword } from "@/lib/auth/passwords";
 
 const AUTH_COOKIE_NAME = "authenticated";
 const ROLE_COOKIE_NAME = "user_role";
 const DEFAULT_TTL_SECONDS =
   Number(process.env.SESSION_TIMEOUT_MINUTES ?? "60") * 60;
-
-function verifyHash(input: string, storedHash: string): boolean {
-  if (!storedHash.includes(":")) return false;
-  const [salt, key] = storedHash.split(":");
-  const hashedInput = scryptSync(input, salt, 64).toString("hex");
-  if (hashedInput.length !== key.length) return false;
-  return timingSafeEqual(Buffer.from(key), Buffer.from(hashedInput));
-}
 
 export async function verifyLogin(
   password: string,
@@ -26,10 +18,10 @@ export async function verifyLogin(
   const useHashed = !!adminHash;
 
   if (useHashed) {
-    if (verifyHash(password, adminHash)) {
+    if (verifyPassword(password, adminHash)) {
       return { valid: true, isAdmin: true };
     }
-    if (userHash && verifyHash(password, userHash)) {
+    if (userHash && verifyPassword(password, userHash)) {
       return { valid: true, isAdmin: false };
     }
     return { valid: false, isAdmin: false };
