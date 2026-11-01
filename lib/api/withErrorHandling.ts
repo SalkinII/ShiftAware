@@ -3,6 +3,8 @@ import {
   createErrorResponse,
   createNotFoundResponse,
   createConflictResponse,
+  createUnauthorizedResponse,
+  createForbiddenResponse,
 } from "@/lib/api-errors";
 import { RepositoryError } from "@/lib/repositories/base.repository";
 
@@ -21,6 +23,19 @@ export function withErrorHandling(handler: AnyHandler): AnyHandler {
       // StatusGuardError — check by name so no circular import needed
       if (error instanceof Error && error.name === "StatusGuardError") {
         return createConflictResponse(error.message);
+      }
+      // Access errors from lib/auth/access, also by name
+      if (error instanceof Error && error.name === "UnauthorizedError") {
+        return createUnauthorizedResponse(error.message);
+      }
+      if (error instanceof Error && error.name === "ForbiddenError") {
+        return createForbiddenResponse(error.message);
+      }
+      if (error instanceof Error && error.name === "NotFoundError") {
+        return createNotFoundResponse();
+      }
+      if (error instanceof Error && error.name === "BadRequestError") {
+        return createErrorResponse(error, error.message, 400);
       }
       if (error instanceof ZodError) {
         return createErrorResponse(error);
