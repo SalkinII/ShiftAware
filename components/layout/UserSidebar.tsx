@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, Settings, UserCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isAdminClient } from "@/lib/auth-client";
+import { useAuthSummary } from "@/lib/auth-client";
 const navItems = [
   { label: "Calendar", href: "/app/calendar", icon: CalendarDays },
   { label: "Switch Identity", href: "/app/identity", icon: UserCircle },
@@ -13,11 +13,7 @@ const navItems = [
 
 export function UserSidebar() {
   const pathname = usePathname();
-  const [isAdmin, setIsAdmin] = useState(false);
-
-  useEffect(() => {
-    setIsAdmin(isAdminClient());
-  }, []);
+  const { isAdmin } = useAuthSummary();
 
   return (
     <nav className="fixed left-0 top-16 bottom-0 w-64 bg-white border-r border-gray-200 overflow-y-auto hidden lg:block scrollbar-hide">

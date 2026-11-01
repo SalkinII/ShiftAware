@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { verifyLogin, createSession } from "@/lib/auth";
+import { findGrantsForPassword } from "@/lib/auth/passwords";
+import { landingPath } from "@/lib/auth/landing";
+import { writeSession } from "@/lib/auth/session";
 import { loginRateLimiter } from "@/lib/rate-limit";
 
 function getClientIp(request: Request): string {
@@ -41,18 +43,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await verifyLogin(password);
+    // findGrantsForPassword orders matches global, festival, trade admin, member; the first one wins.
+    const [grant] = await findGrantsForPassword(password);
 
-    if (!result.valid) {
+    if (!grant) {
       loginRateLimiter.recordFailure(clientIp);
       return NextResponse.json({ error: "Invalid password" }, { status: 401 });
     }
 
     loginRateLimiter.reset(clientIp);
-    await createSession(result.isAdmin);
+    await writeSession([grant]);
     return NextResponse.json({
       success: true,
-      isAdmin: result.isAdmin,
+      landing: landingPath([grant]),
     });
   } catch (error) {
     console.error("Login error:", error);

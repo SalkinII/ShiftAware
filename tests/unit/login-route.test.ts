@@ -15,6 +15,13 @@ vi.mock("next/headers", () => {
   };
 });
 
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    festival: { findMany: vi.fn(async () => []) },
+    environment: { findMany: vi.fn(async () => []) },
+  },
+}));
+
 describe("POST /api/auth/login - rate limiting", () => {
   beforeEach(() => {
     vi.stubEnv("SESSION_SECRET", "d".repeat(64));

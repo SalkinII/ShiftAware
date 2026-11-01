@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { LogOut, Menu, X } from "lucide-react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { isAdminClient } from "@/lib/auth-client";
+import { useAuthSummary } from "@/lib/auth-client";
 import { MemberEnvironmentSwitcher } from "@/components/layout/MemberEnvironmentSwitcher";
 import {
   useEnvironmentContext,
@@ -26,17 +26,13 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const { isAdmin } = useAuthSummary();
 
   const { selectedMember } = useMemberContext();
   const {
     environments,
     loading: eventsLoading,
   } = useEnvironmentContext();
-
-  useEffect(() => {
-    setIsAdmin(isAdminClient());
-  }, []);
 
   // Role-based defaults: Admin=🐻, User=🦥
   const displayAlias = alias ?? (isAdmin ? "Admin" : "Team Member");
@@ -163,13 +159,9 @@ function MobileSidebar({
   environments: any[];
 }) {
   const pathname = usePathname();
-  const [isAdmin, setIsAdmin] = useState(false);
+  const { isAdmin } = useAuthSummary();
   const { selectedEnvironment: event, loading: eventLoading } =
     useEnvironmentContext();
-
-  useEffect(() => {
-    setIsAdmin(isAdminClient());
-  }, []);
 
   // Determine if we're in admin section
   const isInAdminSection = pathname.startsWith("/admin");

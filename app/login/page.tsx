@@ -26,7 +26,7 @@ function LoginForm() {
     return () => clearInterval(timer);
   }, [retryAfter]);
   const searchParams = useSearchParams();
-  const from = searchParams.get("from") || "/app/identity";
+  const from = searchParams.get("from");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,13 +41,9 @@ function LoginForm() {
       });
 
       if (res.ok) {
-        await res.json(); // consume body
-        // If there's a specific redirect, use it; otherwise go to identity selection
-        if (from && from !== "/app/identity") {
-          router.push(from);
-        } else {
-          router.push("/app/identity");
-        }
+        const data = await res.json();
+        // A deep link the middleware allows wins; otherwise the page for the session's grant
+        router.push(from || data.landing);
       } else if (res.status === 429) {
         const data = await res.json();
         setRetryAfter(data.retryAfter || 60);
@@ -88,7 +84,7 @@ function LoginForm() {
               Welcome back
             </h2>
             <p className="text-sm text-gray-400 font-medium mb-8">
-              Please enter the event password to access the system
+              Please enter your password to access the system
             </p>
 
             {error && (
@@ -111,7 +107,7 @@ function LoginForm() {
                   htmlFor="password"
                   className="block text-xs font-bold text-gray-400 uppercase tracking-widest px-1"
                 >
-                  Event Password
+                  Password
                 </label>
                 <div className="relative group">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-300 group-focus-within:text-primary-500 transition-colors" />

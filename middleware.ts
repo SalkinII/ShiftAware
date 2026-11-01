@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { verifyValue } from "@/lib/crypto";
-
-const AUTH_COOKIE = "authenticated";
-const ROLE_COOKIE = "user_role";
+import { parseSession } from "@/lib/auth/session-token";
+import { landingPath } from "@/lib/auth/landing";
 
 function isPublicRoute(pathname: string): boolean {
   return (
@@ -26,22 +24,16 @@ function isAdminRoute(pathname: string): boolean {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const authPayload = await verifyValue(
-    request.cookies.get(AUTH_COOKIE)?.value ?? "",
-  );
-  const authenticated = authPayload === "true";
-  const userRole = await verifyValue(
-    request.cookies.get(ROLE_COOKIE)?.value ?? "",
-  );
+  const session = await parseSession(request.cookies.get("session")?.value);
 
   if (isPublicRoute(pathname)) {
-    if (authenticated && pathname === "/login") {
-      return NextResponse.redirect(new URL("/app/identity", request.url));
+    if (session && pathname === "/login") {
+      return NextResponse.redirect(new URL(landingPath(session.grants), request.url));
     }
     return NextResponse.next();
   }
 
-  if (!authenticated) {
+  if (!session) {
     if (isApiRoute(pathname)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -50,8 +42,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // RBAC: non-admins cannot access /admin/* routes
-  if (isAdminRoute(pathname) && userRole !== "admin") {
+  // Only an admin grant (trade, festival or global) reaches /admin/*
+  const hasAdminGrant = session.grants.some((grant) => grant.role !== "member");
+  if (isAdminRoute(pathname) && !hasAdminGrant) {
     return NextResponse.redirect(new URL("/app/calendar", request.url));
   }
 

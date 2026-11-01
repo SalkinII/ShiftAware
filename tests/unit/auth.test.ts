@@ -1,86 +1,62 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-vi.mock("next/headers", () => {
-  const store = new Map<string, { value: string }>();
-  return {
-    cookies: vi.fn(async () => ({
-      set: vi.fn((name: string, value: string, _opts?: unknown) => {
-        store.set(name, { value });
-      }),
-      get: vi.fn((name: string) => store.get(name) ?? undefined),
-      delete: vi.fn((name: string) => {
-        store.delete(name);
-      }),
-      _store: store,
-    })),
-    __store: store,
-  };
-});
+const jar = vi.hoisted(() => new Map<string, { value: string }>());
 
-describe("auth - signed sessions", () => {
+vi.mock("next/headers", () => ({
+  cookies: vi.fn(async () => ({
+    get: (name: string) => jar.get(name),
+    set: (name: string, value: string) => {
+      jar.set(name, { value });
+    },
+    delete: (name: string) => {
+      jar.delete(name);
+    },
+  })),
+}));
+
+describe("auth - session wrappers", () => {
   beforeEach(() => {
+    jar.clear();
     vi.stubEnv("SESSION_SECRET", "b".repeat(64));
-    vi.stubEnv("ADMIN_PASSWORD", "admin123");
-    vi.stubEnv("USER_PASSWORD", "user123");
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("createSession sets signed auth and role cookies", async () => {
-    const { createSession } = await import("@/lib/auth");
-    const { cookies } = await import("next/headers");
-    await createSession(true);
-    const cookieStore = await cookies();
-    const authCookie = cookieStore.get("authenticated");
-    const roleCookie = cookieStore.get("user_role");
-    expect(authCookie?.value).toContain(".");
-    expect(authCookie?.value.startsWith("true.")).toBe(true);
-    expect(roleCookie?.value.startsWith("admin.")).toBe(true);
-  });
-
-  it("isAuthenticated returns true for valid signed cookie", async () => {
-    const { createSession, isAuthenticated } = await import("@/lib/auth");
-    await createSession(false);
-    const result = await isAuthenticated();
-    expect(result).toBe(true);
-  });
-
-  it("isAuthenticated returns false for unsigned 'true' cookie", async () => {
-    const { cookies } = await import("next/headers");
-    const cookieStore = await cookies();
-    cookieStore.set("authenticated", "true", {});
+  it("isAuthenticated is true for a valid session", async () => {
+    const { writeSession } = await import("@/lib/auth/session");
     const { isAuthenticated } = await import("@/lib/auth");
-    const result = await isAuthenticated();
-    expect(result).toBe(false);
+    await writeSession([{ role: "member", scopeId: "env-bar", v: 1 }]);
+
+    expect(await isAuthenticated()).toBe(true);
   });
 
-  it("isAdmin returns true for signed admin cookie", async () => {
-    const { createSession, isAdmin } = await import("@/lib/auth");
-    await createSession(true);
-    const result = await isAdmin();
-    expect(result).toBe(true);
+  it("isAuthenticated is false for an unsigned session value", async () => {
+    jar.set("session", { value: '{"grants":[],"exp":9999999999999}' });
+    const { isAuthenticated } = await import("@/lib/auth");
+
+    expect(await isAuthenticated()).toBe(false);
   });
 
-  it("isAdmin returns false for forged admin cookie", async () => {
-    const { cookies } = await import("next/headers");
-    const cookieStore = await cookies();
-    cookieStore.set("user_role", "admin", {});
+  it("isAdmin is true only for a global grant", async () => {
+    const { writeSession } = await import("@/lib/auth/session");
     const { isAdmin } = await import("@/lib/auth");
-    const result = await isAdmin();
-    expect(result).toBe(false);
+
+    await writeSession([{ role: "envAdmin", scopeId: "env-bar", v: 1 }]);
+    expect(await isAdmin()).toBe(false);
+
+    await writeSession([{ role: "global", scopeId: null, v: 0 }]);
+    expect(await isAdmin()).toBe(true);
   });
 
-  it("validateSessionCookie rejects unsigned values", async () => {
-    const { validateSessionCookie } = await import("@/lib/auth");
-    expect(await validateSessionCookie("true")).toBe(false);
-  });
+  it("destroySession clears the session", async () => {
+    const { writeSession } = await import("@/lib/auth/session");
+    const { destroySession } = await import("@/lib/auth");
+    await writeSession([{ role: "member", scopeId: "env-bar", v: 1 }]);
 
-  it("validateSessionCookie accepts signed values", async () => {
-    const { signValue } = await import("@/lib/crypto");
-    const { validateSessionCookie } = await import("@/lib/auth");
-    const signed = await signValue("true");
-    expect(await validateSessionCookie(signed)).toBe(true);
+    await destroySession();
+
+    expect(jar.has("session")).toBe(false);
   });
 });

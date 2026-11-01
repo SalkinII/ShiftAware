@@ -38,7 +38,9 @@ export function verifyGlobalAdmin(plain: string): boolean {
   const adminHash = process.env.ADMIN_PASSWORD_HASH?.trim();
   if (adminHash) return verifyPassword(plain, adminHash);
   const adminPassword = process.env.ADMIN_PASSWORD?.trim();
-  return !!adminPassword && plain === adminPassword;
+  if (!adminPassword) return false;
+  console.warn("Using plain-text ADMIN_PASSWORD. Set ADMIN_PASSWORD_HASH for production.");
+  return plain === adminPassword;
 }
 
 export async function assertPasswordAvailable(plain: string, ignore: IgnoredSlot = {}): Promise<void> {

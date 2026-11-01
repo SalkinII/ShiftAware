@@ -1,25 +1,15 @@
 import { cookies } from "next/headers";
-import { signValue, verifyValue } from "@/lib/crypto";
+import { signValue } from "@/lib/crypto";
+import { parseSession, type Session } from "@/lib/auth/session-token";
 import type { Grant } from "@/lib/auth/types";
 
 export type { Grant, GrantRole } from "@/lib/auth/types";
+export { parseSession, type Session } from "@/lib/auth/session-token";
 
 const SESSION_COOKIE_NAME = "session";
 
-export type Session = { grants: Grant[]; exp: number };
-
 function sessionTtlMs(): number {
   return Number(process.env.SESSION_TIMEOUT_MINUTES ?? "60") * 60 * 1000;
-}
-
-// Verifies the signature and the expiry only, so middleware can use it without next/headers.
-export async function parseSession(value: string | undefined): Promise<Session | null> {
-  if (!value) return null;
-  const payload = await verifyValue(value);
-  if (payload === null) return null;
-  const session = JSON.parse(payload) as Session;
-  if (!Array.isArray(session.grants) || session.exp <= Date.now()) return null;
-  return session;
 }
 
 export async function readSession(): Promise<Session | null> {
