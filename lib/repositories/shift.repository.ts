@@ -234,9 +234,10 @@ export class ShiftRepository extends BaseRepository {
     }
   }
 
-  async findAllWithAssignments() {
+  async findAllWithAssignments(environmentId?: string) {
     try {
       return await prisma.shift.findMany({
+        where: environmentId ? { environmentId } : undefined,
         include: {
           assignments: { include: { teamMember: true } },
           requiredRoles: true,

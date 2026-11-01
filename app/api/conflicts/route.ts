@@ -66,19 +66,11 @@ export const GET = withAccess("envAdmin", (request: Request) => ({ environmentId
   const assignmentRepo = new AssignmentRepository();
   const shiftRepo = new ShiftRepository();
 
-  // Fetch the trade's assignments and shifts only; other trades never reach this listing
+  // The trade's assignments, shifts and members, read for that trade in the database: other trades never reach this listing
   const environmentId = requireEnvironmentIdQuery(request);
-  const assignments = (await assignmentRepo.findAllWithShiftAndMember()).filter(
-    (assignment) => assignment.shift.environmentId === environmentId,
-  );
-
-  // Fetch the trade's shifts for overlap checking
-  const shifts = (await shiftRepo.findAllWithAssignments()).filter(
-    (shift) => shift.environmentId === environmentId,
-  );
-
-  // Fetch all members for minimum shifts checking
-  const members = await memberRepo.findActiveWithAssignments();
+  const assignments = await assignmentRepo.findAllWithShiftAndMember(environmentId);
+  const shifts = await shiftRepo.findAllWithAssignments(environmentId);
+  const members = await memberRepo.findActiveWithAssignments(environmentId);
 
   // Build assignment state for validator functions
   const assignmentState: AssignmentState = {

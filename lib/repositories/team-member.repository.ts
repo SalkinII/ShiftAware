@@ -271,11 +271,19 @@ export class TeamMemberRepository extends BaseRepository {
     }
   }
 
-  async findActiveWithAssignments() {
+  // With a trade, only the members registered in it, and only their assignments in it
+  async findActiveWithAssignments(environmentId?: string) {
     try {
       return await prisma.teamMember.findMany({
-        where: { isActive: true },
-        include: { assignments: { include: { shift: true } } },
+        where: environmentId
+          ? { isActive: true, environmentRegistrations: { some: { environmentId } } }
+          : { isActive: true },
+        include: {
+          assignments: {
+            where: environmentId ? { shift: { environmentId } } : undefined,
+            include: { shift: true },
+          },
+        },
       });
     } catch (error) {
       throw this.handlePrismaError(error, "Failed to fetch members");

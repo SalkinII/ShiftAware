@@ -14,11 +14,14 @@ import { AttributePromptModal } from "@/components/features/Identity/AttributePr
 
 export default function IdentityPage() {
   const router = useRouter();
-  const { setSelectedEnvironmentId: setContextEventId } = useEnvironmentContext();
+  const { selectedEnvironmentId, setSelectedEnvironmentId: setContextEventId } = useEnvironmentContext();
   const { accessibleEnvironmentIds } = useAuthSummary();
-  // The member grant's trade: profiles listed and created here belong to it (login writes that grant first)
+  // Profiles are listed and created in one trade: the one the session chose, else the first one it reaches
+  const reachable = accessibleEnvironmentIds === "all" ? null : accessibleEnvironmentIds;
   const identityEnvironmentId =
-    accessibleEnvironmentIds === "all" ? null : (accessibleEnvironmentIds[0] ?? null);
+    selectedEnvironmentId && (reachable === null || reachable.includes(selectedEnvironmentId))
+      ? selectedEnvironmentId
+      : (reachable?.[0] ?? null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [showEventSelection, setShowEventSelection] = useState(false);
