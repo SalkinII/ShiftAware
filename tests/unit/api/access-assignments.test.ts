@@ -17,6 +17,11 @@ vi.mock("@/lib/auth/access", async (importOriginal) => ({
   requireAccess: access.requireAccess,
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
+const allocation = vi.hoisted(() => ({ createManualAssignment: vi.fn() }));
+vi.mock("@/lib/domain/allocation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/domain/allocation")>()),
+  createManualAssignment: allocation.createManualAssignment,
+}));
 
 import { NotFoundError } from "@/lib/auth/access";
 
@@ -99,5 +104,54 @@ describe("assignment, swap, conflict and preference guards", () => {
 
     expect(res.status).toBe(404);
     expect(access.requireAccess).not.toHaveBeenCalled();
+  });
+
+  it("a trade admin of A cannot book a shift of B by sending A's id (404)", async () => {
+    // The caller is envAdmin on trade A only
+    access.requireAccess.mockImplementationOnce(async (scope: { environmentId?: string }) => {
+      if (scope.environmentId !== "env-a") throw new NotFoundError();
+      return {};
+    });
+    db.shift.findUnique.mockResolvedValue({ environmentId: "env-b" });
+    const { POST } = await import("@/app/api/assignments/route");
+
+    const res = await POST(
+      new Request("http://localhost/api/assignments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ environmentId: "env-a", assignments: [{ shiftId: "shift-in-b", teamMemberId: "m-1" }] }),
+      }),
+      undefined,
+    );
+
+    expect(res.status).toBe(404);
+    expect(access.requireAccess).toHaveBeenCalledWith({ environmentId: "env-b" }, "envAdmin");
+    expect(allocation.createManualAssignment).not.toHaveBeenCalled();
+  });
+
+  it("booking shifts of two trades in one request is 400", async () => {
+    db.shift.findUnique
+      .mockResolvedValueOnce({ environmentId: "env-a" })
+      .mockResolvedValueOnce({ environmentId: "env-b" });
+    const { POST } = await import("@/app/api/assignments/route");
+
+    const res = await POST(
+      new Request("http://localhost/api/assignments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          environmentId: "env-a",
+          assignments: [
+            { shiftId: "shift-in-a", teamMemberId: "m-1" },
+            { shiftId: "shift-in-b", teamMemberId: "m-1" },
+          ],
+        }),
+      }),
+      undefined,
+    );
+
+    expect(res.status).toBe(400);
+    expect(access.requireAccess).not.toHaveBeenCalled();
+    expect(allocation.createManualAssignment).not.toHaveBeenCalled();
   });
 });

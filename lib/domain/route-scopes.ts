@@ -50,6 +50,21 @@ export async function environmentFromBody(request: Request): Promise<{ environme
   return { environmentId: body.environmentId };
 }
 
+// The trade a manual booking acts on: the single trade of the listed shifts, never the body's environmentId.
+// Without a shift list (an allocation run) it is the trade named by the body.
+export async function environmentOfManualBooking(request: Request): Promise<{ environmentId: string }> {
+  const body = await request.clone().json().catch(() => ({}));
+  const assignments = body?.assignments;
+  if (!Array.isArray(assignments) || assignments.length === 0) return environmentFromBody(request);
+  const environmentIds = new Set<string>();
+  for (const a of assignments) {
+    if (typeof a?.shiftId !== "string") throw new BadRequestError("shiftId is required");
+    environmentIds.add(await environmentOfShift(a.shiftId));
+  }
+  if (environmentIds.size > 1) throw new BadRequestError("All shifts must belong to one trade");
+  return { environmentId: [...environmentIds][0] };
+}
+
 // Path resolvers for routes addressed by a shift, a marker or a scheduled shift.
 export async function byShiftPath(_request: Request, ctx: { params: Promise<Record<string, string>> }) {
   return { environmentId: await environmentOfShift((await ctx.params).id) };

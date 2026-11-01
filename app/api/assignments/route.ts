@@ -12,7 +12,7 @@ import {
   deleteAssignment,
   runAllocation,
 } from "@/lib/domain/allocation";
-import { environmentFromBody, environmentOfAssignment } from "@/lib/domain/route-scopes";
+import { environmentOfManualBooking, environmentOfAssignment } from "@/lib/domain/route-scopes";
 
 const assignmentRepo = new AssignmentRepository();
 
@@ -32,7 +32,7 @@ export const GET = withAccess("member", (request: Request) => ({ environmentId: 
   return createSuccessResponse(assignments);
 });
 
-export const POST = withAccess("envAdmin", environmentFromBody, async (request: Request) => {
+export const POST = withAccess("envAdmin", environmentOfManualBooking, async (request: Request) => {
   const body = await request.json();
   const { environmentId, preview, dryRun: dryRunBody, assignments } = body;
 
