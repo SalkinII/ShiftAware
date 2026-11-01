@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { assertNoCrossTradeOverlap } from "@/lib/domain/overlap";
 import { AssignmentRepository } from "@/lib/repositories/assignment.repository";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
@@ -280,13 +281,13 @@ export async function createManualAssignment(data: {
 }) {
   const shiftRecord = await prisma.shift.findUnique({
     where: { id: data.shiftId },
-    select: { environmentId: true, capacity: true },
   });
   if (!shiftRecord) throw new Error("Shift not found");
   const registration = await prisma.environmentRegistration.findUnique({
     where: { memberId_environmentId: { memberId: data.teamMemberId, environmentId: shiftRecord.environmentId } },
   });
   if (!registration) throw new Error("Member is not registered for this event");
+  await assertNoCrossTradeOverlap(data.teamMemberId, shiftRecord);
   if (shiftRecord.capacity === 0) throw new Error("Cannot assign members to a marker shift (capacity is 0)");
   await assertEventStatusAllows(shiftRecord.environmentId, "ASSIGNMENT_MANUAL");
   return assignmentRepo.createManual({
@@ -331,6 +332,8 @@ export async function swapAssignments(assignment1Id: string, assignment2Id: stri
   if (allAssignments.find((a) => a.shiftId === a2.shiftId && a.teamMemberId === a1.teamMemberId && a.id !== a2.id)) {
     throw new Error("Member is already assigned to this shift. Cannot swap.");
   }
+  await assertNoCrossTradeOverlap(a2.teamMemberId, a1.shift);
+  await assertNoCrossTradeOverlap(a1.teamMemberId, a2.shift);
   return assignmentRepo.swapAssignments(
     assignment1Id, assignment2Id,
     { shiftId: a1.shiftId, teamMemberId: a2.teamMemberId, role: a1.role, isLead: a1.isLead, notes: a1.notes },

@@ -37,6 +37,10 @@ export function withErrorHandling(handler: AnyHandler): AnyHandler {
       if (error instanceof Error && error.name === "BadRequestError") {
         return createErrorResponse(error, error.message, 400);
       }
+      // Domain conflicts from lib/domain/overlap, also by name
+      if (error instanceof Error && error.name === "ConflictError") {
+        return createConflictResponse(error.message);
+      }
       // Password errors from lib/auth/passwords, also by name
       if (error instanceof Error && error.name === "PasswordInUseError") {
         return createConflictResponse(error.message);

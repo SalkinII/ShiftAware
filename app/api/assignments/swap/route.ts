@@ -1,5 +1,6 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
+import { BadRequestError, NotFoundError } from "@/lib/auth/access";
+import { environmentOfAssignment } from "@/lib/domain/route-scopes";
 import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
@@ -12,7 +13,16 @@ import { RepositoryError } from "@/lib/repositories/base.repository";
 
 const assignmentRepo = new AssignmentRepository();
 
-export const POST = withAuth(withErrorHandling(async (request: Request) => {
+// Both assignments must sit in one trade; the administrator of that trade runs the swap
+async function swapTrade(request: Request) {
+  const { assignment1Id, assignment2Id } = await request.clone().json().catch(() => ({}));
+  if (!assignment1Id || !assignment2Id) throw new BadRequestError("Two assignments are required for a swap");
+  const environmentId = await environmentOfAssignment(assignment1Id);
+  if ((await environmentOfAssignment(assignment2Id)) !== environmentId) throw new NotFoundError("Assignment not found");
+  return { environmentId };
+}
+
+export const POST = withAccess("envAdmin", swapTrade, async (request: Request) => {
   const body = await request.json();
   const { assignment1Id, assignment2Id, reason } = body;
 
@@ -80,4 +90,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
 
     throw error;
   }
-}));
+});

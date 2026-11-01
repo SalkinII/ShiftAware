@@ -1,5 +1,4 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess, requireEnvironmentIdQuery } from "@/lib/api/withAccess";
 import { AssignmentRepository } from "@/lib/repositories/assignment.repository";
 import { ShiftRepository } from "@/lib/repositories/shift.repository";
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
@@ -62,15 +61,21 @@ export interface ResolutionSuggestion {
   confidence: number;
 }
 
-export const GET = withAuth(withErrorHandling(async () => {
+// The conflicts of one trade, for its administrator
+export const GET = withAccess("envAdmin", (request: Request) => ({ environmentId: requireEnvironmentIdQuery(request) }), async (request: Request) => {
   const assignmentRepo = new AssignmentRepository();
   const shiftRepo = new ShiftRepository();
 
-  // Fetch all assignments with shifts and members
-  const assignments = await assignmentRepo.findAllWithShiftAndMember();
+  // Fetch the trade's assignments and shifts only; other trades never reach this listing
+  const environmentId = requireEnvironmentIdQuery(request);
+  const assignments = (await assignmentRepo.findAllWithShiftAndMember()).filter(
+    (assignment) => assignment.shift.environmentId === environmentId,
+  );
 
-  // Fetch all shifts for overlap checking
-  const shifts = await shiftRepo.findAllWithAssignments();
+  // Fetch the trade's shifts for overlap checking
+  const shifts = (await shiftRepo.findAllWithAssignments()).filter(
+    (shift) => shift.environmentId === environmentId,
+  );
 
   // Fetch all members for minimum shifts checking
   const members = await memberRepo.findActiveWithAssignments();
@@ -190,7 +195,7 @@ export const GET = withAuth(withErrorHandling(async () => {
     conflicts: conflictsWithSuggestions,
     summary,
   });
-}));
+});
 
 // Conflict detection functions
 

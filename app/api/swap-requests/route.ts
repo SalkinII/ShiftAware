@@ -1,5 +1,6 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
+import { BadRequestError, NotFoundError } from "@/lib/auth/access";
+import { environmentOfAssignment, environmentOfShift } from "@/lib/domain/route-scopes";
 // app/api/swap-requests/route.ts
 import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
@@ -12,12 +13,16 @@ import { createSwapRequest } from "@/lib/domain/swap";
 
 const swapRepo = new SwapRequestRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request) => {
+// Listing needs a trade the session can reach, or a member's own requests; an unfiltered list is refused.
+export const GET = withAccess("any", () => "session", async (request: Request, _ctx, access) => {
 
   const { searchParams } = new URL(request.url);
   const memberId = searchParams.get("memberId");
   const environmentId = searchParams.get("environmentId");
   const status = searchParams.get("status");
+
+  if (!environmentId && !memberId) throw new BadRequestError("environmentId or memberId is required");
+  if (environmentId && access.roleIn({ environmentId }) === null) throw new NotFoundError();
 
   const where: any = {};
 
@@ -36,9 +41,18 @@ export const GET = withAuth(withErrorHandling(async (request: Request) => {
   const requests = await swapRepo.findAll(where);
 
   return createSuccessResponse(requests);
-}));
+});
 
-export const POST = withAuth(withErrorHandling(async (request: Request) => {
+// The trade of a swap request is the trade of the shift it asks for, and the offered assignment must be in it too
+async function swapCreateTrade(request: Request) {
+  const { fromAssignmentId, toShiftId } = await request.clone().json().catch(() => ({}));
+  if (!fromAssignmentId || !toShiftId) throw new BadRequestError("fromAssignmentId and toShiftId are required");
+  const environmentId = await environmentOfAssignment(fromAssignmentId);
+  if ((await environmentOfShift(toShiftId)) !== environmentId) throw new NotFoundError("Shift not found");
+  return { environmentId };
+}
+
+export const POST = withAccess("member", swapCreateTrade, async (request: Request) => {
 
   const body = await request.json();
   const validated = createSwapRequestSchema.parse(body);
@@ -65,4 +79,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
   }
 
   return createSuccessResponse(swapRequest, 201);
-}));
+});

@@ -1,5 +1,5 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess, requireEnvironmentIdQuery } from "@/lib/api/withAccess";
+import { BadRequestError } from "@/lib/auth/access";
 import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
@@ -12,18 +12,17 @@ import {
   deleteAssignment,
   runAllocation,
 } from "@/lib/domain/allocation";
+import { environmentFromBody, environmentOfAssignment } from "@/lib/domain/route-scopes";
 
 const assignmentRepo = new AssignmentRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request) => {
+export const GET = withAccess("member", (request: Request) => ({ environmentId: requireEnvironmentIdQuery(request) }), async (request: Request) => {
   const { searchParams } = new URL(request.url);
-  const environmentId = searchParams.get("environmentId");
+  const environmentId = requireEnvironmentIdQuery(request);
   const teamMemberId = searchParams.get("teamMemberId");
 
   const where: any = {};
-  if (environmentId) {
-    where.shift = { environmentId };
-  }
+  where.shift = { environmentId };
   if (teamMemberId) {
     where.teamMemberId = teamMemberId;
   }
@@ -31,21 +30,14 @@ export const GET = withAuth(withErrorHandling(async (request: Request) => {
   const assignments = await assignmentRepo.findAll(where);
 
   return createSuccessResponse(assignments);
-}));
+});
 
-export const POST = withAuth(withErrorHandling(async (request: Request) => {
+export const POST = withAccess("envAdmin", environmentFromBody, async (request: Request) => {
   const body = await request.json();
   const { environmentId, preview, dryRun: dryRunBody, assignments } = body;
 
   // Manual assignment creation
   if (assignments && Array.isArray(assignments) && assignments.length > 0) {
-    if (!environmentId) {
-      return createErrorResponse(
-        new Error("environmentId is required"),
-        "environmentId is required",
-        400,
-      );
-    }
     const created: any[] = [];
     for (const a of assignments) {
       const result = await createManualAssignment({
@@ -67,14 +59,6 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
   }
 
   // Algorithm run
-  if (!environmentId) {
-    return createErrorResponse(
-      new Error("environmentId is required"),
-      "environmentId is required",
-      400,
-    );
-  }
-
   const dryRun = !!(preview || dryRunBody);
   const result = await runAllocation(environmentId, dryRun);
 
@@ -93,9 +77,16 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
   }
 
   return createSuccessResponse(result);
-}));
+});
 
-export const DELETE = withAuth(withErrorHandling(async (request: Request) => {
+// The trade of the assignment named in the query
+async function assignmentTrade(request: Request) {
+  const id = new URL(request.url).searchParams.get("id");
+  if (!id) throw new BadRequestError("Assignment id is required");
+  return { environmentId: await environmentOfAssignment(id) };
+}
+
+export const DELETE = withAccess("envAdmin", assignmentTrade, async (request: Request) => {
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
   if (!id) {
@@ -116,4 +107,4 @@ export const DELETE = withAuth(withErrorHandling(async (request: Request) => {
   });
 
   return createSuccessResponse({ deleted: true });
-}));
+});

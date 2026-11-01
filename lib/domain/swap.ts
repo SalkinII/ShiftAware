@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { assertNoCrossTradeOverlap } from "@/lib/domain/overlap";
 import { SwapRequestRepository } from "@/lib/repositories/swap-request.repository";
 
 const swapRepo = new SwapRequestRepository();
@@ -43,6 +44,20 @@ export async function approveSwapRequest(id: string) {
     } else {
       throw new Error("MATCHED swap request has no counterpart");
     }
+    // Each member takes the other's shift, so each must be free of overlaps in every other trade
+    const fromAssignment = await prisma.assignment.findUnique({
+      where: { id: existing.fromAssignmentId },
+      include: { shift: true },
+    });
+    const matchedFrom = await prisma.assignment.findUnique({
+      where: { id: matchedFromAssignmentId },
+      include: { shift: true },
+    });
+    const toShift = await prisma.shift.findUnique({ where: { id: existing.toShiftId } });
+    if (!fromAssignment || !matchedFrom || !toShift) throw new Error("Swap shifts not found");
+    await assertNoCrossTradeOverlap(fromAssignment.teamMemberId, toShift);
+    await assertNoCrossTradeOverlap(matchedFrom.teamMemberId, fromAssignment.shift);
+
     await swapRepo.executeApprovedSwap(
       id, matchId, existing.fromAssignmentId, matchedFromAssignmentId,
       existing.toShiftId, existing.fromAssignment.shiftId,

@@ -1,6 +1,8 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
+import { BadRequestError } from "@/lib/auth/access";
+import { environmentOfResolution } from "@/lib/domain/route-scopes";
 import { prisma } from "@/lib/db";
+import { assertNoCrossTradeOverlap } from "@/lib/domain/overlap";
 import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
@@ -19,7 +21,14 @@ interface ResolutionRequest {
   };
 }
 
-export const POST = withAuth(withErrorHandling(async (request: Request) => {
+// The trade the resolution acts on; the administrator of that trade resolves the conflict
+async function resolutionTrade(request: Request) {
+  const { resolution } = await request.clone().json().catch(() => ({}));
+  if (!resolution) throw new BadRequestError("conflictId and resolution are required");
+  return { environmentId: await environmentOfResolution(resolution) };
+}
+
+export const POST = withAccess("envAdmin", resolutionTrade, async (request: Request) => {
   const body: ResolutionRequest = await request.json();
   const { conflictId, resolution } = body;
 
@@ -112,6 +121,8 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
         const requiredRole = shift.requiredRoles[0]?.role || "TEAM_MEMBER";
         const isLead = requiredRole === "SHIFT_LEAD";
 
+        await assertNoCrossTradeOverlap(resolution.targetMemberId, shift);
+
         // Create assignment
         const newAssignment = await tx.assignment.create({
           data: {
@@ -178,6 +189,12 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
           where: { id: assignmentToMove.id },
         });
 
+        const reassignTarget = await tx.shift.findUnique({ where: { id: resolution.targetShiftId } });
+        if (!reassignTarget) throw new Error("Shift not found");
+        await assertNoCrossTradeOverlap(assignmentToMove.teamMemberId, reassignTarget, {
+          excludeShiftIds: [assignmentToMove.shiftId],
+        });
+
         const movedAssignment = await tx.assignment.create({
           data: {
             shiftId: resolution.targetShiftId,
@@ -231,6 +248,10 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
         if (!a1 || !a2) {
           throw new Error("One or both assignments not found");
         }
+
+        // Each member takes the other's shift, which must not overlap their other trades
+        await assertNoCrossTradeOverlap(a2.teamMemberId, a1.shift);
+        await assertNoCrossTradeOverlap(a1.teamMemberId, a2.shift);
 
         // Perform swap (delete + create pattern)
         await tx.assignment.deleteMany({
@@ -294,4 +315,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
     message: result.message,
     resolved: result.resolved,
   });
-}));
+});

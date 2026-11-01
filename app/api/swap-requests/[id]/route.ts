@@ -1,12 +1,10 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
+import { environmentOfSwapRequest } from "@/lib/domain/route-scopes";
 // app/api/swap-requests/[id]/route.ts
-import { isAdmin } from "@/lib/auth";
 import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
   createSuccessResponse,
-  createForbiddenResponse,
 } from "@/lib/api-errors";
 import { updateSwapRequestSchema } from "@/lib/validations/swap-request";
 import { SwapRequestRepository } from "@/lib/repositories/swap-request.repository";
@@ -18,24 +16,24 @@ import {
 
 const swapRepo = new SwapRequestRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+// The trade of a swap request is the trade of the shift it asks for
+async function swapRequestTrade(_request: Request, ctx: { params: Promise<Record<string, string>> }) {
+  return { environmentId: await environmentOfSwapRequest((await ctx.params).id) };
+}
+
+export const GET = withAccess("member", swapRequestTrade, async (request: Request,
+  { params }: { params: Promise<{ id: string }> }) => {
 
   const { id } = await params;
 
   const swapRequest = await swapRepo.findById(id);
 
   return createSuccessResponse(swapRequest);
-}));
+});
 
-export const PUT = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
-
-  const admin = await isAdmin();
-  if (!admin)
-    return createForbiddenResponse(
-      "Admin access required to approve/decline",
-    );
+// Approving and declining belong to the trade's administrator
+export const PUT = withAccess("envAdmin", swapRequestTrade, async (request: Request,
+  { params }: { params: Promise<{ id: string }> }) => {
 
   const { id } = await params;
 
@@ -64,10 +62,10 @@ export const PUT = withAuth(withErrorHandling(async (request: Request,
   }
 
   return createSuccessResponse(updated);
-}));
+});
 
-export const DELETE = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+export const DELETE = withAccess("member", swapRequestTrade, async (request: Request,
+  { params }: { params: Promise<{ id: string }> }) => {
 
   const { id } = await params;
 
@@ -85,4 +83,4 @@ export const DELETE = withAuth(withErrorHandling(async (request: Request,
   }
 
   return createSuccessResponse(result);
-}));
+});
