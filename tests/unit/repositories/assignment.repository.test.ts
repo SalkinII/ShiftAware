@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AssignmentRepository } from "@/lib/repositories/assignment.repository";
+import { publicEnvironment } from "@/lib/repositories/public-environment";
 import { Role, AssignmentType } from "@prisma/client";
 
 // Mock the prisma client
@@ -57,7 +58,7 @@ describe("AssignmentRepository", () => {
       include: {
         shift: {
           include: {
-            environment: true,
+            environment: { select: publicEnvironment },
             requiredRoles: true,
           },
         },

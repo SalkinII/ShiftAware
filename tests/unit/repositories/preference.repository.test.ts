@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PreferenceLevel } from "@prisma/client";
 import { PreferenceRepository } from "@/lib/repositories/preference.repository";
+import { publicEnvironment } from "@/lib/repositories/public-environment";
 
 // Mock the prisma client
 vi.mock("@/lib/db", () => ({
@@ -186,7 +187,7 @@ describe("PreferenceRepository", () => {
         where: { teamMemberId: "m1" },
         include: expect.objectContaining({
           teamMember: true,
-          shift: expect.objectContaining({ include: { environment: true } }),
+          shift: expect.objectContaining({ include: { environment: { select: publicEnvironment } } }),
         }),
       }),
     );

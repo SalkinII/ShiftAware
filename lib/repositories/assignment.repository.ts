@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { BaseRepository } from "./base.repository";
+import { publicEnvironment } from "./public-environment";
 import type { Prisma } from "@prisma/client";
 
 export class AssignmentRepository extends BaseRepository {
@@ -10,7 +11,7 @@ export class AssignmentRepository extends BaseRepository {
         include: {
           shift: {
             include: {
-              environment: true,
+              environment: { select: publicEnvironment },
               requiredRoles: true,
             },
           },
@@ -38,7 +39,7 @@ export class AssignmentRepository extends BaseRepository {
         include: {
           shift: {
             include: {
-              environment: true,
+              environment: { select: publicEnvironment },
               requiredRoles: true,
             },
           },

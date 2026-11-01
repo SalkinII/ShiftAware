@@ -1,5 +1,5 @@
 import { withAccess } from "@/lib/api/withAccess";
-import { NotFoundError } from "@/lib/auth/access";
+import { BadRequestError, NotFoundError } from "@/lib/auth/access";
 import { requireMemberInReach } from "@/lib/domain/member-scope";
 // app/api/members/[id]/attributes/route.ts
 import {
@@ -16,8 +16,11 @@ export const GET = withAccess("any", () => "session", async (request: Request,
 
   const { id: memberId } = await routeCtx.params;
   await requireMemberInReach(memberId, access, "member");
+  // A member's answers are listed for one trade: the questions that trade requires
   const { searchParams } = new URL(request.url);
-  const environmentId = searchParams.get("environmentId") || undefined;
+  const environmentId = searchParams.get("environmentId");
+  if (!environmentId) throw new BadRequestError("environmentId is required");
+  if (access.roleIn({ environmentId }) === null) throw new NotFoundError();
 
   const attributes = await memberRepo.getAttributes(memberId, environmentId);
 

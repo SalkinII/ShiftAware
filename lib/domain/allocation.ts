@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { assertNoCrossTradeOverlap } from "@/lib/domain/overlap";
+import { publicEnvironment } from "@/lib/repositories/public-environment";
 import { AssignmentRepository } from "@/lib/repositories/assignment.repository";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
@@ -42,7 +43,7 @@ async function loadAllocationContext(
       preferences: { include: { teamMember: true } },
       assignments: { include: { teamMember: true } },
       requiredRoles: true,
-      environment: true,
+      environment: { select: publicEnvironment },
     },
     orderBy: { startTime: "asc" },
   });

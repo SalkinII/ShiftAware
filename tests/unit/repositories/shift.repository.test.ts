@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ShiftRepository } from "@/lib/repositories/shift.repository";
+import { publicEnvironment } from "@/lib/repositories/public-environment";
 import { ShiftType, ShiftPriority } from "@prisma/client";
 
 // Mock the prisma client
@@ -263,7 +264,7 @@ describe("ShiftRepository", () => {
     expect(vi.mocked(prisma.shift.findMany)).toHaveBeenCalledWith(
       expect.objectContaining({
         include: expect.objectContaining({
-          environment: true,
+          environment: { select: publicEnvironment },
           requiredRoles: true,
         }),
       }),

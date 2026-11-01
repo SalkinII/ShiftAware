@@ -69,7 +69,7 @@ export class AttributeDefinitionRepository extends BaseRepository {
     try {
       const definitions = await prisma.attributeDefinition.findMany({
         where: { festivalId },
-        include: { requirements: { include: { environment: true } }, memberValues: true },
+        include: { requirements: { include: { environment: { select: { name: true } } } }, memberValues: true },
       });
       return definitions.map((d) => ({
         id: d.id,

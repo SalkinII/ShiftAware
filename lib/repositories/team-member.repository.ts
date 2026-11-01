@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { BaseRepository } from "./base.repository";
+import { publicEnvironment } from "./public-environment";
 import type { Prisma } from "@prisma/client";
 
 export class TeamMemberRepository extends BaseRepository {
@@ -85,7 +86,7 @@ export class TeamMemberRepository extends BaseRepository {
           environmentRegistrations: {
             include: {
               environment: {
-                include: { config: true },
+                select: { ...publicEnvironment, config: true },
               },
             },
           },

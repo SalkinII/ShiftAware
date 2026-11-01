@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
+import { publicEnvironment } from "@/lib/repositories/public-environment";
 
 // Mock the prisma client
 vi.mock("@/lib/db", () => ({
@@ -210,7 +211,7 @@ describe("TeamMemberRepository", () => {
         environmentRegistrations: {
           include: {
             environment: {
-              include: { config: true },
+              select: { ...publicEnvironment, config: true },
             },
           },
         },

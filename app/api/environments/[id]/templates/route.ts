@@ -7,8 +7,11 @@ import {
 import { assignTemplateSchema } from "@/lib/validations/event-template";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import { EnvironmentMetadataRepository } from "@/lib/repositories/environment-metadata.repository";
+import { ShiftTemplateRepository } from "@/lib/repositories/shift-template.repository";
+import { NotFoundError } from "@/lib/auth/access";
 const environmentRepo = new EnvironmentRepository();
 const metadataRepo = new EnvironmentMetadataRepository();
+const templateRepo = new ShiftTemplateRepository();
 
 export const GET = withAccess("member", byEnvironmentPath, async (request: Request,
   { params }: { params: Promise<{ id: string }> },) => {
@@ -27,10 +30,14 @@ export const POST = withAccess("envAdmin", byEnvironmentPath, async (request: Re
 
   const { id: environmentId } = await params;
 
-  await environmentRepo.findById(environmentId);
+  const environment = await environmentRepo.findById(environmentId);
 
   const body = await request.json();
   const validated = assignTemplateSchema.parse(body);
+
+  // A trade takes the library templates of its own festival and the global ones; another festival's template is not found
+  const template = await templateRepo.findById(validated.templateId);
+  if (template.festivalId !== null && template.festivalId !== environment.festivalId) throw new NotFoundError();
 
   // Check not already assigned
   const existing = await metadataRepo.findEventTemplate(

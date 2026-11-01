@@ -23,7 +23,17 @@ export const GET = withAccess("any", () => "session", async (request: Request,
   await requireMemberInReach(id, access, "member");
   const member = await memberRepo.findByIdWithRelations(id);
 
-  return createSuccessResponse(member);
+  // Other trades stay out of the response: only the registrations, preferences and assignments the session reaches
+  const reaches = (environmentId: string | undefined) =>
+    environmentId !== undefined &&
+    (access.accessibleEnvironmentIds === "all" || access.accessibleEnvironmentIds.includes(environmentId));
+
+  return createSuccessResponse({
+    ...member,
+    environmentRegistrations: member.environmentRegistrations.filter((r) => reaches(r.environment?.id)),
+    preferences: member.preferences.filter((p) => reaches(p.shift?.environmentId)),
+    assignments: member.assignments.filter((a) => reaches(a.shift?.environmentId)),
+  });
 });
 
 export const PUT = withAccess("any", () => "session", async (request: Request,

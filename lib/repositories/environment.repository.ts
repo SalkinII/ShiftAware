@@ -2,17 +2,7 @@ import { prisma } from "@/lib/db";
 import { BaseRepository, RepositoryError } from "./base.repository";
 import type { Prisma } from "@prisma/client";
 
-// Environment columns that may reach a client. The password hashes and their versions never do.
-const publicEnvironment = {
-  id: true,
-  festivalId: true,
-  name: true,
-  startDate: true,
-  endDate: true,
-  status: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
+import { publicEnvironment } from "./public-environment";
 
 const environmentWithStats = {
   ...publicEnvironment,

@@ -69,7 +69,7 @@ export function ShiftPropertiesPanel({
             if (!assignment.teamMember?.id) return assignment;
             try {
               const attrRes = await fetch(
-                `/api/members/${assignment.teamMember.id}/attributes`,
+                `/api/members/${assignment.teamMember.id}/attributes?environmentId=${data.environmentId}`,
               );
               if (!attrRes.ok) return assignment;
               const attrJson = await attrRes.json();

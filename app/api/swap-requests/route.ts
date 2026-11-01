@@ -13,7 +13,7 @@ import { createSwapRequest } from "@/lib/domain/swap";
 
 const swapRepo = new SwapRequestRepository();
 
-// Listing needs a trade the session can reach, or a member's own requests; an unfiltered list is refused.
+// Listing needs a trade the session can reach; a member filter narrows that trade's list. A list with no trade is refused.
 export const GET = withAccess("any", () => "session", async (request: Request, _ctx, access) => {
 
   const { searchParams } = new URL(request.url);
@@ -21,17 +21,15 @@ export const GET = withAccess("any", () => "session", async (request: Request, _
   const environmentId = searchParams.get("environmentId");
   const status = searchParams.get("status");
 
-  if (!environmentId && !memberId) throw new BadRequestError("environmentId or memberId is required");
-  if (environmentId && access.roleIn({ environmentId }) === null) throw new NotFoundError();
+  if (!environmentId) throw new BadRequestError("environmentId is required");
+  if (access.roleIn({ environmentId }) === null) throw new NotFoundError();
 
-  const where: any = {};
+  const where: any = {
+    toShift: { environmentId },
+  };
 
   if (memberId) {
     where.requesterId = memberId;
-  }
-
-  if (environmentId) {
-    where.toShift = { environmentId };
   }
 
   if (status) {

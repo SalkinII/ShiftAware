@@ -1,6 +1,7 @@
 import { withAccess } from "@/lib/api/withAccess";
 import { byScheduledShiftPath } from "@/lib/domain/route-scopes";
 import { prisma } from "@/lib/db";
+import { publicEnvironment } from "@/lib/repositories/public-environment";
 import {
   createSuccessResponse,
   createNotFoundResponse,
@@ -22,7 +23,7 @@ export const POST = withAccess("envAdmin", byScheduledShiftPath, async (request:
           requiredRoles: true,
         },
       },
-      environment: true,
+      environment: { select: publicEnvironment },
     },
   });
 
@@ -70,7 +71,7 @@ export const POST = withAccess("envAdmin", byScheduledShiftPath, async (request:
     },
     include: {
       requiredRoles: true,
-      environment: true,
+      environment: { select: publicEnvironment },
     },
   });
 

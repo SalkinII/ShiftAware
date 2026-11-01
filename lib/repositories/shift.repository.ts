@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/db";
 import { BaseRepository, RepositoryError } from "./base.repository";
+import { publicEnvironment } from "./public-environment";
 import { Role, type Prisma } from "@prisma/client";
 
 export class ShiftRepository extends BaseRepository {
   private readonly fullIncludes = {
-    environment: true,
+    environment: { select: publicEnvironment },
     requiredRoles: true,
     template: { select: { id: true, name: true, color: true } },
     assignments: {
@@ -111,7 +112,7 @@ export class ShiftRepository extends BaseRepository {
           data: shiftData,
           include: {
             requiredRoles: true,
-            environment: true,
+            environment: { select: publicEnvironment },
           },
         });
 
@@ -128,7 +129,7 @@ export class ShiftRepository extends BaseRepository {
           // Refetch to include new roles
           return tx.shift.findUniqueOrThrow({
             where: { id },
-            include: { requiredRoles: true, environment: true },
+            include: { requiredRoles: true, environment: { select: publicEnvironment } },
           });
         }
 
@@ -209,7 +210,7 @@ export class ShiftRepository extends BaseRepository {
       const shift = await prisma.shift.findUnique({
         where: { id },
         include: {
-          environment: true,
+          environment: { select: publicEnvironment },
           template: { select: { id: true, name: true, color: true } },
           requiredRoles: true,
           preferences: {
