@@ -7,6 +7,7 @@ import {
   ShiftPriority,
   ShiftType,
 } from "@prisma/client";
+import { hashPassword } from "@/lib/auth/passwords";
 
 const prisma = new PrismaClient();
 
@@ -14,10 +15,14 @@ const FESTIVAL_NAME = "Starlight Meadow Festival 2026";
 const FESTIVAL_START = new Date("2026-06-20T00:00:00.000Z");
 const FESTIVAL_END = new Date("2026-06-24T23:59:59.000Z");
 
+// Development passwords, printed after the seed runs. The festival admin password sits on the festival; each trade
+// has an admin and a member password. The global admin keeps ADMIN_PASSWORD from the environment.
+const FESTIVAL_ADMIN_PASSWORD = "starlight-admin-2026";
+
 const ENVIRONMENTS = [
-  { name: "Bar", startDate: FESTIVAL_START, endDate: FESTIVAL_END },
-  { name: "Gate", startDate: FESTIVAL_START, endDate: FESTIVAL_END },
-  { name: "Stage", startDate: FESTIVAL_START, endDate: FESTIVAL_END },
+  { name: "Bar", startDate: FESTIVAL_START, endDate: FESTIVAL_END, adminPassword: "bar-admin-2026", memberPassword: "bar-member-2026" },
+  { name: "Gate", startDate: FESTIVAL_START, endDate: FESTIVAL_END, adminPassword: "gate-admin-2026", memberPassword: "gate-member-2026" },
+  { name: "Stage", startDate: FESTIVAL_START, endDate: FESTIVAL_END, adminPassword: "stage-admin-2026", memberPassword: "stage-member-2026" },
 ];
 
 // 10 members — mix JUNIOR/INTERMEDIATE/SENIOR, varied genders
@@ -143,6 +148,8 @@ async function seedFestivalAndEnvironments() {
       name: FESTIVAL_NAME,
       startDate: FESTIVAL_START,
       endDate: FESTIVAL_END,
+      adminPasswordHash: hashPassword(FESTIVAL_ADMIN_PASSWORD),
+      adminPwVersion: 1,
     },
   });
 
@@ -155,6 +162,10 @@ async function seedFestivalAndEnvironments() {
         startDate: env.startDate,
         endDate: env.endDate,
         status: EnvironmentStatus.OPEN_FOR_PREFERENCES,
+        adminPasswordHash: hashPassword(env.adminPassword),
+        adminPwVersion: 1,
+        memberPasswordHash: hashPassword(env.memberPassword),
+        memberPwVersion: 1,
         config: {
           create: {
             minShiftsPerPerson: 2,
@@ -521,9 +532,18 @@ async function main() {
   console.log(`✓ Seeded system config`);
 }
 
+function printPasswords() {
+  console.log(`  Festival admin (${FESTIVAL_NAME}): ${FESTIVAL_ADMIN_PASSWORD}`);
+  for (const env of ENVIRONMENTS) {
+    console.log(`  ${env.name} trade admin: ${env.adminPassword}`);
+    console.log(`  ${env.name} member: ${env.memberPassword}`);
+  }
+}
+
 main()
   .then(async () => {
     console.log("✓ Seed data written");
+    printPasswords();
     await prisma.$disconnect();
   })
   .catch(async (error) => {

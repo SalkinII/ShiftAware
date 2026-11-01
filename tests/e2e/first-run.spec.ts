@@ -7,7 +7,9 @@ import { LoginPage } from "./pages/LoginPage";
 // This mirrors production, where migrate deploy runs on an empty database.
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "test-password";
-const MEMBER_PASSWORD = process.env.MEMBER_PASSWORD || ADMIN_PASSWORD;
+// Bar's trade passwords: the global admin sets them in step 3, and the member signs in with the member one in step 5
+const BAR_ADMIN_PASSWORD = process.env.BAR_ADMIN_PASSWORD || "bar-admin-e2e-2026";
+const MEMBER_PASSWORD = process.env.MEMBER_PASSWORD || "bar-member-e2e-2026";
 
 test("first run: admin builds a festival, a member joins and answers, admin sees them", async ({ browser }) => {
   const adminContext = await browser.newContext();
@@ -38,14 +40,22 @@ test("first run: admin builds a festival, a member joins and answers, admin sees
   const bar = environments.data.find((e: { name: string }) => e.name === "Bar");
   expect(bar).toBeTruthy();
 
-  // 4. Add can_drive to the library and require it for Bar
-  await admin.goto(`/admin/environments/${bar.id}/attributes`);
-  await admin.getByLabel("Name", { exact: true }).fill("can_drive");
-  await admin.getByLabel("Label", { exact: true }).fill("Can Drive");
+  // Bar's trade admin and member passwords, sent the way the settings form sends them
+  const passwords = await admin.request.put(`/api/environments/${bar.id}`, {
+    data: { adminPassword: BAR_ADMIN_PASSWORD, memberPassword: MEMBER_PASSWORD },
+  });
+  expect(passwords.ok()).toBe(true);
+
+  // 4. Add can_drive to the festival library from the setup tab; it is required for Bar
+  await admin.goto("/admin/setup");
+  await admin.getByRole("button", { name: "Team Attributes" }).click();
+  await admin.getByRole("button", { name: "Add Attribute" }).click();
+  await admin.getByLabel("Internal Name", { exact: true }).fill("can_drive");
+  await admin.getByLabel("Display Label", { exact: true }).fill("Can Drive");
   await admin.getByLabel("Type", { exact: true }).selectOption("BOOLEAN");
-  await admin.getByRole("button", { name: "Add to library" }).click();
-  await admin.getByRole("checkbox", { name: /can_drive/ }).check();
-  await admin.getByLabel("can_drive required").selectOption("required");
+  await admin.getByLabel("Required", { exact: true }).check();
+  await admin.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(admin.getByRole("combobox", { name: "Can Drive required" })).toHaveValue("required");
 
   // 5. A member creates a profile, joins Bar and answers the one question
   const memberContext = await browser.newContext();

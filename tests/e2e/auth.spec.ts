@@ -14,8 +14,8 @@ test.describe("Authentication", () => {
 
     await loginPage.login(password);
 
-    // Should already be on dashboard (LoginPage.login waits for navigation)
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000 });
+    // Should already be on the global admin's landing page (LoginPage.login waits for navigation)
+    await expect(page).toHaveURL(/\/admin\/setup/, { timeout: 15000 });
 
     // Verify we're actually logged in
     expect(await loginPage.isLoggedIn()).toBe(true);
@@ -76,7 +76,7 @@ test.describe("Authentication", () => {
     await page.reload({ waitUntil: "domcontentloaded" });
 
     // Should still be logged in
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000 });
+    await expect(page).toHaveURL(/\/admin\/setup/, { timeout: 15000 });
 
     // Verify we're still logged in (not redirected to login)
     expect(page.url()).not.toContain("/login");

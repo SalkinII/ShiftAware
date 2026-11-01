@@ -18,8 +18,8 @@ test.describe("Critical User Flows", () => {
     // Additional wait for network to settle (optional, with fallback)
     await page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {
       // If networkidle times out, that's okay - page might still be loading resources
-      // Just ensure we're on dashboard
-      return page.waitForURL(/\/dashboard/, { timeout: 5000 });
+      // Just ensure we're on the admin landing page
+      return page.waitForURL(/\/admin\/setup/, { timeout: 5000 });
     });
   });
 

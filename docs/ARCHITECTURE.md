@@ -80,9 +80,9 @@ ShiftAware uses a shared-password model with two roles (admin, user). The auth s
 
 **Login rate limiting.** An in-memory rate limiter tracks failed login attempts per IP address. After 5 failures within 15 minutes, the IP is locked out with a 429 response. The sliding window resets on successful login. This is sufficient for single-instance deployments — no external store (Redis) needed.
 
-**Hashed passwords.** Passwords are stored as `salt:scryptHash` in `ADMIN_PASSWORD_HASH` / `USER_PASSWORD_HASH` env vars. Scrypt is memory-hard, making brute-force expensive even if hashes leak. Verification uses `timingSafeEqual` to prevent timing side-channels. Plain-text `ADMIN_PASSWORD` is supported as a dev fallback with a logged warning.
+**Hashed passwords.** The global admin's password is stored as `salt:scryptHash` in the `ADMIN_PASSWORD_HASH` env var. Festival and trade passwords are stored the same way on the festival and environment rows (`adminPasswordHash`, `memberPasswordHash`), set from the setup screens. Scrypt is memory-hard, making brute-force expensive even if hashes leak. Verification uses `timingSafeEqual` to prevent timing side-channels. Plain-text `ADMIN_PASSWORD` is supported as a dev fallback with a logged warning.
 
-Key files: `lib/crypto.ts` (signing), `lib/rate-limit.ts` (throttling), `lib/auth.ts` (verification), `middleware.ts` (enforcement). Route wrappers: `lib/api/withAuth.ts`, `lib/api/withErrorHandling.ts`.
+Key files: `lib/crypto.ts` (signing), `lib/rate-limit.ts` (throttling), `lib/auth/passwords.ts` (verification), `lib/auth/access.ts` (grants and scope checks), `middleware.ts` (enforcement). Route wrappers: `lib/api/withAccess.ts`, `lib/api/withErrorHandling.ts`.
 
 ```
 
