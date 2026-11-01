@@ -1,5 +1,4 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
 import { prisma } from "@/lib/db";
 import { updateShiftSchema } from "@/lib/validations/shift";
 import { createAuditLog } from "@/lib/utils/audit";
@@ -10,18 +9,19 @@ import {
 } from "@/lib/api-errors";
 import { ShiftRepository } from "@/lib/repositories/shift.repository";
 import { assertEventStatusAllows } from "@/lib/domain/event-status";
+import { byShiftPath } from "@/lib/domain/route-scopes";
 
 const shiftRepo = new ShiftRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+export const GET = withAccess("member", byShiftPath, async (request: Request,
+  { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   const shift = await shiftRepo.findByIdWithDetails(id);
   return createSuccessResponse(shift);
-}));
+});
 
-export const PUT = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+export const PUT = withAccess("envAdmin", byShiftPath, async (request: Request,
+  { params }: { params: Promise<{ id: string }> }) => {
   const { id: shiftId } = await params;
   const body = await request.json();
   const validated = updateShiftSchema.parse({ ...body, id: shiftId });
@@ -65,10 +65,10 @@ export const PUT = withAuth(withErrorHandling(async (request: Request,
   });
 
   return createSuccessResponse(shift);
-}));
+});
 
-export const DELETE = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
+export const DELETE = withAccess("envAdmin", byShiftPath, async (request: Request,
+  { params }: { params: Promise<{ id: string }> }) => {
   const { id: shiftId } = await params;
   const shift = await prisma.shift.findUnique({
     where: { id: shiftId },
@@ -92,4 +92,4 @@ export const DELETE = withAuth(withErrorHandling(async (request: Request,
   });
 
   return createSuccessResponse({ success: true });
-}));
+});

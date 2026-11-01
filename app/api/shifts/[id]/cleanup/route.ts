@@ -1,5 +1,5 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
+import { byShiftPath } from "@/lib/domain/route-scopes";
 import { prisma } from "@/lib/db";
 import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
@@ -12,7 +12,7 @@ import {
  * Removes assignments, preferences, roles, and the shift itself.
  * Use with caution - this bypasses normal validation.
  */
-export const DELETE = withAuth(withErrorHandling(async (request: Request,
+export const DELETE = withAccess("envAdmin", byShiftPath, async (request: Request,
   { params }: { params: Promise<{ id: string }> },) => {
   const { id: shiftId } = await params;
 
@@ -81,4 +81,4 @@ export const DELETE = withAuth(withErrorHandling(async (request: Request,
       roles: roleCount,
     },
   });
-}));
+});

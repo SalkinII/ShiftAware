@@ -1,5 +1,4 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
 import { prisma } from "@/lib/db";
 import {
   AuditAction,
@@ -92,7 +91,7 @@ function isValidAssignmentType(value: unknown): value is AssignmentType {
   );
 }
 
-export const POST = withAuth(withErrorHandling(async (request: Request) => {
+export const POST = withAccess("global", () => "global", async (request: Request) => {
   const body = await request.json();
   const { auditLogId } = body;
 
@@ -197,7 +196,7 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
     entityId: auditLog.entityId,
     subsequentChanges: result.subsequentChanges,
   });
-}));
+});
 
 // Rollback functions for each entity type
 

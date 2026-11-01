@@ -66,7 +66,7 @@ describe("POST /api/festivals", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("returns 403 for a member and creates nothing", async () => {
-    auth.isAdmin.mockResolvedValue(false);
+    access.requireAccess.mockRejectedValueOnce(new ForbiddenError());
     const { POST } = await import("@/app/api/festivals/route");
 
     const res = await POST(new Request("http://localhost/api/festivals", { method: "POST", body: validBody }));
@@ -76,7 +76,7 @@ describe("POST /api/festivals", () => {
   });
 
   it("returns 403 for an environment admin, who holds no admin session, and audits nothing", async () => {
-    auth.isAdmin.mockResolvedValue(false);
+    access.requireAccess.mockRejectedValueOnce(new ForbiddenError());
     const { POST } = await import("@/app/api/festivals/route");
 
     const res = await POST(new Request("http://localhost/api/festivals", { method: "POST", body: validBody }));

@@ -1,5 +1,4 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess, requireEnvironmentIdQuery } from "@/lib/api/withAccess";
 import { shiftSchema } from "@/lib/validations/shift";
 import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
@@ -9,20 +8,17 @@ import {
 } from "@/lib/api-errors";
 import { ShiftRepository } from "@/lib/repositories/shift.repository";
 import { assertEventStatusAllows } from "@/lib/domain/event-status";
+import { environmentFromBody } from "@/lib/domain/route-scopes";
 
 const shiftRepo = new ShiftRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request) => {
+export const GET = withAccess("member", (request: Request) => ({ environmentId: requireEnvironmentIdQuery(request) }), async (request: Request) => {
   const { searchParams } = new URL(request.url);
-  const environmentId = searchParams.get("environmentId");
+  const environmentId = requireEnvironmentIdQuery(request);
   const startDate = searchParams.get("startDate");
   const endDate = searchParams.get("endDate");
 
-  const where: Prisma.ShiftWhereInput = {};
-
-  if (environmentId) {
-    where.environmentId = environmentId;
-  }
+  const where: Prisma.ShiftWhereInput = { environmentId };
 
   if (startDate || endDate) {
     where.startTime = {};
@@ -34,15 +30,12 @@ export const GET = withAuth(withErrorHandling(async (request: Request) => {
     }
   }
 
-  const shifts =
-    Object.keys(where).length > 0
-      ? await shiftRepo.findAllWithDetails(where)
-      : await shiftRepo.findAllWithDetails();
+  const shifts = await shiftRepo.findAllWithDetails(where);
 
   return createSuccessResponse(shifts);
-}));
+});
 
-export const POST = withAuth(withErrorHandling(async (request: Request) => {
+export const POST = withAccess("envAdmin", environmentFromBody, async (request: Request) => {
   const body = await request.json();
   const validated = shiftSchema.parse(body);
 
@@ -71,4 +64,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
   });
 
   return createSuccessResponse(shift, 201);
-}));
+});

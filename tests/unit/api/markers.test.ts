@@ -4,6 +4,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/auth", () => ({ isAuthenticated: vi.fn().mockResolvedValue(true) }));
+vi.mock("@/lib/auth/access", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/auth/access")>();
+  return {
+    ...actual,
+    requireAccess: async () => ({ grants: [], accessibleEnvironmentIds: "all", accessibleFestivalIds: "all", roleIn: () => "global" }),
+  };
+});
+vi.mock("@/lib/domain/route-scopes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/domain/route-scopes")>()),
+  byMarkerPath: async () => ({ environmentId: "env-1" }),
+}));
 vi.mock("@/lib/domain/event-status", async () => {
   const actual = await vi.importActual<typeof import("@/lib/domain/event-status")>("@/lib/domain/event-status");
   return { ...actual, assertEventStatusAllows: vi.fn() };

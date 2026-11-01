@@ -1,13 +1,13 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
 import { updateMarkerSchema } from "@/lib/validations/marker";
 import { createSuccessResponse } from "@/lib/api-errors";
 import { MarkerRepository } from "@/lib/repositories/marker.repository";
 import { assertEventStatusAllows } from "@/lib/domain/event-status";
+import { byMarkerPath } from "@/lib/domain/route-scopes";
 
 const markerRepo = new MarkerRepository();
 
-export const PATCH = withAuth(withErrorHandling(async (
+export const PATCH = withAccess("envAdmin", byMarkerPath, async (
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) => {
@@ -26,9 +26,9 @@ export const PATCH = withAuth(withErrorHandling(async (
   });
 
   return createSuccessResponse(marker);
-}));
+});
 
-export const DELETE = withAuth(withErrorHandling(async (
+export const DELETE = withAccess("envAdmin", byMarkerPath, async (
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) => {
@@ -37,4 +37,4 @@ export const DELETE = withAuth(withErrorHandling(async (
   await assertEventStatusAllows(existing.environmentId, "SHIFT_MUTATE");
   await markerRepo.delete(id);
   return createSuccessResponse({ success: true });
-}));
+});

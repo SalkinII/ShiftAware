@@ -1,11 +1,10 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
 import { prisma } from "@/lib/db";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
   createSuccessResponse,
 } from "@/lib/api-errors";
-export const GET = withAuth(withErrorHandling(async (request: Request) => {
+export const GET = withAccess("global", () => "global", async (request: Request) => {
   const { searchParams } = new URL(request.url);
   const action = searchParams.get("action") as AuditAction | null;
   const entityType = searchParams.get("entityType") as EntityType | null;
@@ -64,4 +63,4 @@ export const GET = withAuth(withErrorHandling(async (request: Request) => {
     offset,
     hasMore: offset + limit < total,
   });
-}));
+});

@@ -1,21 +1,19 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess, requireEnvironmentIdQuery } from "@/lib/api/withAccess";
 import { markerSchema } from "@/lib/validations/marker";
 import { createSuccessResponse } from "@/lib/api-errors";
 import { MarkerRepository } from "@/lib/repositories/marker.repository";
 import { assertEventStatusAllows } from "@/lib/domain/event-status";
+import { environmentFromBody } from "@/lib/domain/route-scopes";
 
 const markerRepo = new MarkerRepository();
 
-export const GET = withAuth(withErrorHandling(async (request: Request) => {
-  const { searchParams } = new URL(request.url);
-  const environmentId = searchParams.get("environmentId");
-  if (!environmentId) return createSuccessResponse([]);
+export const GET = withAccess("member", (request: Request) => ({ environmentId: requireEnvironmentIdQuery(request) }), async (request: Request) => {
+  const environmentId = requireEnvironmentIdQuery(request);
   const markers = await markerRepo.findByEvent(environmentId);
   return createSuccessResponse(markers);
-}));
+});
 
-export const POST = withAuth(withErrorHandling(async (request: Request) => {
+export const POST = withAccess("envAdmin", environmentFromBody, async (request: Request) => {
   const body = await request.json();
   const validated = markerSchema.parse(body);
 
@@ -29,4 +27,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
   });
 
   return createSuccessResponse(marker, 201);
-}));
+});

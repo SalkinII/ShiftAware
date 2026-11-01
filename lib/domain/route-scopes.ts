@@ -28,11 +28,39 @@ export async function environmentOfSwapRequest(swapRequestId: string): Promise<s
   return swapRequest.toShift.environmentId;
 }
 
+async function environmentOfMarker(markerId: string): Promise<string> {
+  const marker = await prisma.planMarker.findUnique({ where: { id: markerId }, select: { environmentId: true } });
+  if (!marker) throw new NotFoundError("Marker not found");
+  return marker.environmentId;
+}
+
+async function environmentOfScheduledShift(scheduledShiftId: string): Promise<string> {
+  const scheduled = await prisma.scheduledShift.findUnique({
+    where: { id: scheduledShiftId },
+    select: { environmentId: true },
+  });
+  if (!scheduled) throw new NotFoundError("Scheduled shift not found");
+  return scheduled.environmentId;
+}
+
 // The trade named by a body's environmentId, required.
 export async function environmentFromBody(request: Request): Promise<{ environmentId: string }> {
   const body = await request.clone().json().catch(() => ({}));
   if (typeof body.environmentId !== "string") throw new BadRequestError("environmentId is required");
   return { environmentId: body.environmentId };
+}
+
+// Path resolvers for routes addressed by a shift, a marker or a scheduled shift.
+export async function byShiftPath(_request: Request, ctx: { params: Promise<Record<string, string>> }) {
+  return { environmentId: await environmentOfShift((await ctx.params).id) };
+}
+
+export async function byMarkerPath(_request: Request, ctx: { params: Promise<Record<string, string>> }) {
+  return { environmentId: await environmentOfMarker((await ctx.params).id) };
+}
+
+export async function byScheduledShiftPath(_request: Request, ctx: { params: Promise<Record<string, string>> }) {
+  return { environmentId: await environmentOfScheduledShift((await ctx.params).scheduledId) };
 }
 
 // The trade a conflict resolution acts on: the target shift, else the assignments it names.

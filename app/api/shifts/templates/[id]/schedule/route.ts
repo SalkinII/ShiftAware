@@ -1,5 +1,5 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
+import { environmentFromBody } from "@/lib/domain/route-scopes";
 import {
   createSuccessResponse,
 } from "@/lib/api-errors";
@@ -9,7 +9,7 @@ import { ShiftTemplateRepository } from "@/lib/repositories/shift-template.repos
 
 const templateRepo = new ShiftTemplateRepository();
 
-export const POST = withAuth(withErrorHandling(async (request: Request,
+export const POST = withAccess("envAdmin", environmentFromBody, async (request: Request,
   { params }: { params: Promise<{ id: string }> },) => {
   const { id: templateId } = await params;
   const body = await request.json();
@@ -31,4 +31,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request,
   );
 
   return createSuccessResponse(scheduledShift, 201);
-}));
+});

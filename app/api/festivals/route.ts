@@ -1,12 +1,8 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
 import { withAccess } from "@/lib/api/withAccess";
-import { isAdmin } from "@/lib/auth";
 import { createAuditLog } from "@/lib/utils/audit";
 import {
   createErrorResponse,
   createSuccessResponse,
-  createForbiddenResponse,
 } from "@/lib/api-errors";
 import { createFestivalSchema } from "@/lib/validations/festival";
 import { FestivalRepository } from "@/lib/repositories/festival.repository";
@@ -18,11 +14,7 @@ export const GET = withAccess("any", () => "session", async (_request, _ctx, acc
   return createSuccessResponse(festivals);
 });
 
-export const POST = withAuth(withErrorHandling(async (request: Request) => {
-  if (!(await isAdmin())) {
-    return createForbiddenResponse("Only admins can manage festivals");
-  }
-
+export const POST = withAccess("global", () => "global", async (request: Request) => {
   const body = await request.json();
   const validation = createFestivalSchema.safeParse(body);
 
@@ -51,4 +43,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
   });
 
   return createSuccessResponse(festival, 201);
-}));
+});

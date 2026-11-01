@@ -1,5 +1,5 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
+import { byScheduledShiftPath } from "@/lib/domain/route-scopes";
 import { prisma } from "@/lib/db";
 import {
   createSuccessResponse,
@@ -9,7 +9,7 @@ import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
 import { setHours, setMinutes, addMinutes } from "date-fns";
 
-export const POST = withAuth(withErrorHandling(async (request: Request,
+export const POST = withAccess("envAdmin", byScheduledShiftPath, async (request: Request,
   { params }: { params: Promise<{ scheduledId: string }> },) => {
   const { scheduledId } = await params;
 
@@ -90,4 +90,4 @@ export const POST = withAuth(withErrorHandling(async (request: Request,
   });
 
   return createSuccessResponse(shift, 201);
-}));
+});

@@ -15,6 +15,13 @@ vi.mock("@/lib/auth", () => ({
   isAuthenticated: vi.fn().mockResolvedValue(true),
   isAdmin: vi.fn().mockResolvedValue(true),
 }));
+vi.mock("@/lib/auth/access", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/auth/access")>();
+  return {
+    ...actual,
+    requireAccess: async () => ({ grants: [], accessibleEnvironmentIds: "all", accessibleFestivalIds: "all", roleIn: () => "global" }),
+  };
+});
 vi.mock("@/lib/utils/audit", () => ({ createAuditLog: vi.fn() }));
 vi.mock("@/lib/repositories/shift-template.repository", () => ({
   ShiftTemplateRepository: class {
