@@ -8,11 +8,14 @@ import { render, screen, waitFor } from "@testing-library/react";
 vi.mock("@/lib/contexts/EnvironmentContext", () => ({
   useEnvironmentContext: () => ({
     selectedEnvironmentId: "event-1",
-    selectedEnvironment: { id: "event-1", name: "Test Event" },
+    selectedEnvironment: { id: "event-1", name: "Test Event", festivalId: "fest-1" },
   }),
 }));
 vi.mock("@/components/ui/Toast", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
+}));
+vi.mock("@/lib/auth-client", () => ({
+  useAuthSummary: () => ({ roles: [], festivalAdminIds: [] }),
 }));
 vi.mock("@/lib/api-errors", () => ({
   unwrapApiResponse: (d: any) => (d?.data !== undefined ? d.data : d),
@@ -53,6 +56,8 @@ const mockAttribute = {
   type: "BOOLEAN",
   options: [],
   required: true,
+  usedBy: [],
+  answeredCount: 0,
 };
 
 beforeEach(() => {

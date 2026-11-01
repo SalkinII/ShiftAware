@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
@@ -192,14 +191,6 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
           </h2>
         )}
         <div className="flex items-center gap-4">
-          {selectedEnvironmentId && !isCreatingNew && (
-            <Link
-              href={`/admin/environments/${selectedEnvironmentId}/attributes`}
-              className="text-sm font-medium text-primary-600 hover:text-primary-700"
-            >
-              Manage attribute questions
-            </Link>
-          )}
           <button
             type="button"
             onClick={() => setIsCreatingNew(!isCreatingNew)}

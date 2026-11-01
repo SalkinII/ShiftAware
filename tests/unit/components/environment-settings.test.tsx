@@ -67,14 +67,12 @@ describe("EnvironmentSettings", () => {
     expect(screen.getByRole("button", { name: "Create Environment" })).toBeTruthy();
   });
 
-  it("links the selected environment to its attribute questions", () => {
+  it("offers no separate attribute page; questions are set up in the setup tab", () => {
     ctx.selectedEnvironmentId = "env-bar";
     ctx.environments = [bar];
     render(<EnvironmentSettings festivalId="fest-1" />);
 
-    const link = screen.getByRole("link", { name: "Manage attribute questions" });
-
-    expect(link.getAttribute("href")).toBe("/admin/environments/env-bar/attributes");
+    expect(screen.queryByRole("link", { name: "Manage attribute questions" })).toBeNull();
   });
 
   it("resets the form when the selected environment belongs to another festival", () => {
