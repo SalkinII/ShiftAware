@@ -63,17 +63,29 @@ For the festival admin password and both trade passwords:
 - Set: "Set ✓" and a **Reset** button. Reset shows an empty input and **Cancel**. Saving with the input empty keeps the stored password.
 - Server rules are unchanged: at least 8 characters, unique across all passwords, and grants of the old password stop working.
 
+### Who sets which password
+
+Every admin sets the passwords of their own scope. A higher admin can always reset a lower one, including one that was cleared.
+
+| Password | Set by |
+|---|---|
+| Global admin | Deployment environment (`.env`), not in the UI |
+| Festival admin | The festival admin of that festival, or the global admin |
+| Trade admin and member | The trade admin of that trade, the festival admin of its festival, or the global admin |
+
+Today `PUT /api/festivals/[id]` lets only the global admin set the festival admin password, and `PUT /api/environments/[id]` lets only the festival admin or the global admin set trade passwords. Both checks change to the table above.
+
+An admin who changes the password their own grant came from keeps their session: the route writes the grant again with the new version counter. Without this, the version check in `getAccessContext` would drop the grant and sign them out.
+
 ### Who sees what on the setup page
 
-Matches the current route guards:
-
-| Role | Festival bar | Trade list and "+ New trade" | Trade editor | Trade passwords |
+| Role | Festival bar | Trade list and "+ New trade" | Trade editor | Passwords shown |
 |---|---|---|---|---|
-| Global admin | All festivals, "New festival" | Yes | Yes | Yes |
-| Festival admin | Own festival, no "New festival" | Own festival | Yes | Yes |
-| Trade admin | Hidden | Hidden | Own trade only (name, dates) | Hidden |
+| Global admin | All festivals, "New festival" | Yes | Yes | Festival admin, trade admin, member |
+| Festival admin | Own festival, no "New festival" | Own festival | Yes | Festival admin, trade admin, member |
+| Trade admin | Hidden | Hidden | Own trade only | Trade admin, member |
 
-Anchors: `POST /api/festivals` needs `global`; `PUT /api/festivals/[id]` and `POST /api/environments` need `festivalAdmin`; `PUT /api/environments/[id]` needs `envAdmin`, and trade passwords need `festivalAdmin` or `global` in that route.
+Anchors: `POST /api/festivals` needs `global`; `PUT /api/festivals/[id]` and `POST /api/environments` need `festivalAdmin`; `PUT /api/environments/[id]` needs `envAdmin`.
 
 ## Track 2: pull-in from the pool
 
@@ -113,7 +125,7 @@ After registration, the existing reach rule (`requireMemberInReach`) gives the a
 
 ## Testing
 
-- **Unit:** trade dates inside festival dates; festival date change refused when it strands a trade; booking auto-registers; booking a shift of another trade is refused; overlap rule still blocks a pulled-in member; alias search needs an admin role and 2 characters.
+- **Unit:** password rights per the table, including a festival admin resetting a cleared trade password and an admin keeping their session after changing their own password; trade dates inside festival dates; festival date change refused when it strands a trade; booking auto-registers; booking a shift of another trade is refused; overlap rule still blocks a pulled-in member; alias search needs an admin role and 2 characters.
 - **Component:** password field with Reset and Cancel; setup page with no trade selected shows no form.
 - **E2E (Chromium):** a festival admin creates a trade and the dates are prefilled; selecting a trade in setup selects it in the header and back; a trade admin finds a pool member by alias, books them, and sees them in the team list.
 - **Bugs:** a failing reproduction per bug before its fix.
