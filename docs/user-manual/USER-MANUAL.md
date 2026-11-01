@@ -64,7 +64,7 @@ PLANNING → OPEN FOR PREFERENCES → ASSIGNING → FINALIZED → COMPLETED
 
 Organizers access the admin area via the left sidebar (desktop) or the slide-out menu (mobile). The sidebar contains four sections: **Event Setup**, **Shift Schedule**, **Team Management**, and **Audit Log**.
 
-Before starting, choose the environment you are working on with the environment switcher in the top header (desktop) or the mobile menu. The switcher lists the environments you have joined, grouped by festival, and lets you join another one.
+Before starting, choose the trade you are working on with the trade switcher in the top header (desktop) or the mobile menu. The switcher lists the trades you can manage, grouped by festival.
 
 ---
 
@@ -74,9 +74,11 @@ Use this page to configure the event, define shift templates, and set team attri
 
 **Event Settings tab**
 
-1. Choose or create the festival, then set its name, start date and end date. Then add the environments (for example Bar, Gate and Stage) inside it.
-2. Set the event password that team members will use to log in.
+1. Choose or create the festival, then set its name, start date and end date. Then add the trades (for example Bar, Gate and Stage) inside it.
+2. Set the **Trade admin password** and the **Member password** of the trade. These fields appear when you edit a trade. Team members sign in with the member password, and trade admins with the trade admin password.
 3. Save your changes.
+
+> **Who sets which password.** The global admin sets the **Festival admin password** on the festival form. A festival admin, or the global admin, sets the trade admin and member passwords. See [Logging in](#41-logging-in--login) for what each password opens.
 
 **Shift Templates tab**
 
@@ -89,10 +91,11 @@ Shift templates define the categories of work at your event (e.g. "Bar", "Gate",
 
 **Team Attributes tab**
 
-Attributes are extra properties you can collect from team members for this event (e.g. "Do you have a first-aid certificate?"). The algorithm can use these to enforce staffing constraints.
+Attributes are extra properties you can collect from team members for this trade (e.g. "Do you have a first-aid certificate?"). The algorithm can use these to enforce staffing constraints. Questions live in a festival library that every trade of the festival shares.
 
-1. Click **Add attribute** and give it a name and choose a type: **Boolean (Yes/No)**, **Single Select**, **Multi Select**, **Free Text**, or **Availability Window**.
-2. Members will be prompted to fill in any missing attributes when they select this event on the identity page (or an organizer can fill them in — see **Event Members tab** below).
+1. The tab lists the festival's library. Tick a question to ask it of this trade's members, then choose **required** or **optional**.
+2. A festival admin or the global admin clicks **Add Attribute** to add a question to the library and choose its type: **Boolean (Yes/No)**, **Single Select**, **Multi Select**, **Free Text**, or **Availability Window**. They can also edit a question, or delete it from this trade.
+3. Members will be prompted to fill in any required attributes when they select this trade on the identity page (or an organizer can fill them in — see **Event Members tab** below).
 
 > **Setting when a member arrives, leaves, or is unavailable.** This is not a separate feature — it is the **Availability Window** attribute type. Create one attribute of this type (e.g. named "Availability") and the allocation algorithm will hard-block any shift that falls outside it:
 > - **Availability windows** — one or more arrive/leave time ranges. If any are set, a member can only be assigned to shifts that fall *entirely inside* one of their windows.
@@ -231,24 +234,37 @@ Click **Export CSV** to download the current filtered view as a spreadsheet.
 
 ## 4. For volunteers
 
-Team members access ShiftAware via a web browser. No account creation is required — you log in with the shared event password and choose your alias.
+Team members access ShiftAware via a web browser. No account creation is required — you log in with your trade's member password and choose your alias.
 
 ---
 
 ### 4.1 Logging in — `/login`
 
+Every sign-in uses one password. The password decides what you can open, and the page you land on follows from it:
+
+| Password | Who uses it | Lands on |
+| -------- | ----------- | -------- |
+| **Member password** | Team members of one trade | Select Your Identity (`/app/identity`) |
+| **Trade admin password** | Organizers of one trade | Shift Schedule (`/admin/shifts/schedule`) |
+| **Festival admin password** | Organizers of every trade in one festival | Event Setup (`/admin/setup`) |
+| **Global admin password** | Platform administrators, set by the deployment | Event Setup (`/admin/setup`) |
+
 1. Open the ShiftAware URL provided by your organizer.
-2. Enter the **Event Password** (shared by the organizer out of band).
-3. Click **Sign In**. If the password is wrong you will see "Access Denied". After several failed attempts you must wait before trying again.
+2. Enter your **Password** in the field labelled Password.
+3. Click **Sign In**. If the password is wrong, the page shows "Access Denied" with the reason. After several failed attempts you must wait before trying again.
 
 ![Login screen](images/1-1-login.png)
-*Login screen — enter the event password shared by your organizer.*
+*Login screen — enter the password your organizer gave you for your trade.*
+
+**Who sets which password.** The global admin sets each festival's admin password. A festival admin sets the trade admin and member passwords of the trades in that festival, and the global admin can set them too. Nobody can read a password back, and no two passwords can be the same, so each one opens exactly one place.
+
+**Join another trade.** If you work in more than one trade, open the trade switcher in the header and go to **Join another trade**. Enter that trade's **Trade password** and click **Join**. Your selected profile is registered in that trade and you move into it; if the trade has questions you have not answered, you answer them first. The switcher's list shows only the trades your profile is registered in.
 
 ---
 
 ### 4.2 Selecting your identity — `/app/identity`
 
-After logging in you land on the **Select Your Identity** screen.
+After logging in with a member password you land on the **Select Your Identity** screen. Organizers land on the Event Setup or Shift Schedule page instead (see [4.1](#41-logging-in--login)).
 
 ![Identity — member list](images/1-2-identity-members.png)
 *Identity selection — choose your alias from the list.*
