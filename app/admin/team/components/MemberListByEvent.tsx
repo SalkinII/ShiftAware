@@ -245,16 +245,7 @@ export function MemberListByEvent({
       const data = await res.json();
       const newMemberId = data.data.id;
 
-      // Register for this event
-      const regRes = await fetch(`/api/environments/${environmentId}/registrations`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId: newMemberId }),
-      });
-
-      if (!regRes.ok) {
-        toast.error("Member created but could not register for event");
-      }
+      // POST /api/members already registers the member in profileData.environmentId
 
       // Save attributes if any
       if (
@@ -450,7 +441,7 @@ export function MemberListByEvent({
               </Button>
             </div>
             <CreateProfileForm
-              defaultEventId={environmentId}
+              environmentId={environmentId}
               onSubmit={handleCreateMember}
             />
           </Card>

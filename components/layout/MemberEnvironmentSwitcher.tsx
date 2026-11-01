@@ -10,14 +10,6 @@ import { useEnvironmentContext, type EnvironmentSummary } from "@/lib/contexts/E
 import { useMemberContext } from "@/lib/hooks/useMemberContext";
 import type { AttributeDefinitionLike } from "@/lib/utils/attribute-check";
 
-interface JoinableRow {
-  id: string;
-  name: string;
-  festivalId: string;
-  status: string;
-  missingQuestionCount: number;
-}
-
 interface PendingQuestions {
   environmentId: string;
   definitions: AttributeDefinitionLike[];
@@ -28,11 +20,9 @@ export function MemberEnvironmentSwitcher() {
   const pathname = usePathname();
   const toast = useToast();
   const { selectedMemberId } = useMemberContext();
-  const { environments, selectedEnvironment, setSelectedEnvironmentId } = useEnvironmentContext();
+  const { environments, selectedEnvironment, setSelectedEnvironmentId, refreshEnvironments } = useEnvironmentContext();
   const [festivalNames, setFestivalNames] = useState<Record<string, string>>({});
   const [registeredIds, setRegisteredIds] = useState<string[] | null>(null);
-  // "Join Another" takes a password now, so no joinable list is loaded
-  const [joinable] = useState<JoinableRow[]>([]);
   const [pendingQuestions, setPendingQuestions] = useState<PendingQuestions | null>(null);
 
   const loadMemberLists = useCallback(async () => {
@@ -67,23 +57,14 @@ export function MemberEnvironmentSwitcher() {
     shiftCount: environment._count?.shifts ?? 0,
   });
 
-  // Admin pages manage every environment; a member sees the environments they joined and can join more
+  // Admin pages manage every environment; a member sees the environments they joined and can join another by password
   const isMember =
     !pathname.startsWith("/admin") && Boolean(selectedMemberId) && registeredIds !== null;
   const myEnvironments = (
     isMember ? environments.filter((e) => registeredIds!.includes(e.id)) : environments
   ).map(toSummary);
-  const joinableList = isMember
-    ? joinable.map((row) => ({
-        id: row.id,
-        name: row.name,
-        festivalId: row.festivalId,
-        festivalName: festivalNames[row.festivalId] ?? "",
-        missingQuestionCount: row.missingQuestionCount,
-      }))
-    : [];
 
-  if (myEnvironments.length === 0 && joinableList.length === 0) return null;
+  if (!isMember && myEnvironments.length === 0) return null;
 
   // Switching into an environment asks first for the questions the member has not answered
   async function enterEnvironment(environmentId: string) {
@@ -128,16 +109,22 @@ export function MemberEnvironmentSwitcher() {
     setSelectedEnvironmentId(environmentId);
   }
 
-  async function join(environmentId: string) {
-    if (!selectedMemberId) return;
-    const res = await fetch(`/api/environments/${environmentId}/registrations`, {
+  // The grant carries the selected profile into the trade; the server registers it there
+  async function joinWithPassword(password: string): Promise<string | null> {
+    const res = await fetch("/api/auth/grants", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ memberId: selectedMemberId }),
-    });
-    if (!res.ok) return;
+      body: JSON.stringify({ password, memberId: selectedMemberId }),
+    }).catch(() => null);
+    if (!res) return "Could not join this trade. Try again.";
+
+    const body: { environmentId?: string; error?: string } = await res.json().catch(() => ({}));
+    if (!res.ok) return body.error ?? "Could not join this trade. Try again.";
+
+    await refreshEnvironments();
     await loadMemberLists();
-    await enterEnvironment(environmentId);
+    if (body.environmentId) await enterEnvironment(body.environmentId);
+    return null;
   }
 
   return (
@@ -145,11 +132,10 @@ export function MemberEnvironmentSwitcher() {
       <EnvironmentSwitcher
         activeEnvironment={selectedEnvironment ? toSummary(selectedEnvironment) : null}
         myEnvironments={myEnvironments}
-        joinable={joinableList}
         onSelect={(environmentId) =>
           isMember ? enterEnvironment(environmentId) : setSelectedEnvironmentId(environmentId)
         }
-        onJoin={join}
+        onJoin={isMember ? joinWithPassword : undefined}
       />
       {pendingQuestions &&
         createPortal(

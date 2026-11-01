@@ -15,20 +15,26 @@ interface TeamMember {
 }
 
 interface MemberListProps {
+  // The trade whose profiles are listed; null until the session's trade is known
+  environmentId: string | null;
   onSelectMember: (memberId: string) => void;
 }
 
-export function MemberList({ onSelectMember }: MemberListProps) {
+export function MemberList({ environmentId, onSelectMember }: MemberListProps) {
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchMembers();
-  }, []);
+  }, [environmentId]);
 
   async function fetchMembers() {
+    if (!environmentId) {
+      setLoading(false);
+      return;
+    }
     try {
-      const res = await fetch("/api/members");
+      const res = await fetch(`/api/members?environmentId=${environmentId}`);
       if (res.ok) {
         const data = await res.json();
         setMembers(data.data || []);

@@ -6,6 +6,7 @@ import { User, Plus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
+import { useAuthSummary } from "@/lib/auth-client";
 import { MemberList } from "./components/MemberList";
 import { CreateProfileForm } from "./components/CreateProfileForm";
 import { EnvironmentSelectionStep } from "./components/EnvironmentSelectionStep";
@@ -14,6 +15,10 @@ import { AttributePromptModal } from "@/components/features/Identity/AttributePr
 export default function IdentityPage() {
   const router = useRouter();
   const { setSelectedEnvironmentId: setContextEventId } = useEnvironmentContext();
+  const { accessibleEnvironmentIds } = useAuthSummary();
+  // The member grant's trade: profiles listed and created here belong to it (login writes that grant first)
+  const identityEnvironmentId =
+    accessibleEnvironmentIds === "all" ? null : (accessibleEnvironmentIds[0] ?? null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [showEventSelection, setShowEventSelection] = useState(false);
@@ -111,32 +116,13 @@ export default function IdentityPage() {
         const data = await res.json();
         const newMemberId = data.data.id;
 
-        // If environmentId provided, create registration
-        if (profileData.environmentId) {
-          const regRes = await fetch(
-            `/api/environments/${profileData.environmentId}/registrations`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ memberId: newMemberId }),
-            },
+        // POST /api/members already registers the profile in its trade; only the answers remain
+        if (profileData.attributes && Object.keys(profileData.attributes).length > 0) {
+          await submitAttributeAnswers(
+            newMemberId,
+            profileData.environmentId,
+            profileData.attributes,
           );
-
-          if (!regRes.ok) {
-            console.error("Failed to register for event");
-          }
-
-          // Save event-specific attributes
-          if (
-            profileData.attributes &&
-            Object.keys(profileData.attributes).length > 0
-          ) {
-            await submitAttributeAnswers(
-              newMemberId,
-              profileData.environmentId,
-              profileData.attributes,
-            );
-          }
         }
 
         setSelectedMemberId(newMemberId);
@@ -174,7 +160,7 @@ export default function IdentityPage() {
 
             {!showCreateForm ? (
               <div className="space-y-4">
-                <MemberList onSelectMember={handleSelectMember} />
+                <MemberList environmentId={identityEnvironmentId} onSelectMember={handleSelectMember} />
 
                 <Card className="p-6 text-center border-2 border-dashed border-gray-300 hover:border-primary-400 transition-colors">
                   <Button
@@ -201,7 +187,16 @@ export default function IdentityPage() {
                     Cancel
                   </Button>
                 </div>
-                <CreateProfileForm onSubmit={handleCreateProfile} />
+                {identityEnvironmentId ? (
+                  <CreateProfileForm
+                    environmentId={identityEnvironmentId}
+                    onSubmit={handleCreateProfile}
+                  />
+                ) : (
+                  <p className="text-sm text-gray-500">
+                    Join a trade with its password before creating a profile.
+                  </p>
+                )}
               </Card>
             )}
           </>

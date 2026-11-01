@@ -14,20 +14,12 @@ interface EnvironmentSummary {
   shiftCount: number;
 }
 
-interface JoinableEnvironment {
-  id: string;
-  name: string;
-  festivalId: string;
-  festivalName: string;
-  missingQuestionCount: number;
-}
-
 interface EnvironmentSwitcherProps {
   activeEnvironment: EnvironmentSummary | null;
   myEnvironments: EnvironmentSummary[];
-  joinable: JoinableEnvironment[];
   onSelect: (environmentId: string) => void;
-  onJoin: (environmentId: string) => void;
+  // Members only: joins a trade by its password. Resolves to an error message, or null once joined.
+  onJoin?: (password: string) => Promise<string | null>;
 }
 
 function groupByFestival<T extends { festivalId: string; festivalName: string }>(items: T[]) {
@@ -43,14 +35,15 @@ function groupByFestival<T extends { festivalId: string; festivalName: string }>
 export function EnvironmentSwitcher({
   activeEnvironment,
   myEnvironments,
-  joinable,
   onSelect,
   onJoin,
 }: EnvironmentSwitcherProps) {
   const [open, setOpen] = useState(false);
+  const [joinPassword, setJoinPassword] = useState("");
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [joining, setJoining] = useState(false);
   const myGroups = groupByFestival(myEnvironments);
-  const joinGroups = groupByFestival(joinable);
-  const showFestivalHeadings = myGroups.length + joinGroups.length > 1;
+  const showFestivalHeadings = myGroups.length > 1;
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Close on outside mousedown
@@ -78,6 +71,21 @@ export function EnvironmentSwitcher({
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
   }, [open]);
+
+  async function handleJoin(e: React.FormEvent) {
+    e.preventDefault();
+    if (!onJoin || !joinPassword || joining) return;
+
+    setJoining(true);
+    const error = await onJoin(joinPassword);
+    setJoining(false);
+    if (error) {
+      setJoinError(error);
+      return;
+    }
+    setJoinPassword("");
+    setOpen(false);
+  }
 
   return (
     <div className="relative" ref={containerRef}>
@@ -115,30 +123,38 @@ export function EnvironmentSwitcher({
               ))}
             </div>
           ))}
-          {joinGroups.length > 0 && <div className="border-t border-gray-100 my-1" />}
-          {joinGroups.length > 0 && (
-            <p className="px-2 py-1 text-xs font-semibold text-gray-400 uppercase">Join Another</p>
-          )}
-          {joinGroups.map((group) => (
-            <div key={group.festivalId}>
-              {showFestivalHeadings && (
-                <p className="px-2 pt-1 text-xs text-gray-400">{group.festivalName}</p>
-              )}
-              {group.items.map((env) => (
+          {onJoin && (
+            <>
+              <div className="border-t border-gray-100 my-1" />
+              <p className="px-2 py-1 text-xs font-semibold text-gray-400 uppercase">Join another trade</p>
+              <form onSubmit={handleJoin} className="space-y-2 px-2 pb-2">
+                <label htmlFor="join-trade-password" className="block text-xs text-gray-500">
+                  Trade password
+                </label>
+                <input
+                  id="join-trade-password"
+                  type="password"
+                  autoComplete="off"
+                  value={joinPassword}
+                  onChange={(e) => {
+                    setJoinPassword(e.target.value);
+                    setJoinError(null);
+                  }}
+                  className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
+                {joinError && (
+                  <p role="alert" className="text-xs text-error-600">{joinError}</p>
+                )}
                 <button
-                  key={env.id}
-                  type="button"
-                  onClick={() => { onJoin(env.id); setOpen(false); }}
-                  className="w-full text-left px-2 py-1.5 rounded text-sm flex justify-between items-center hover:bg-gray-50"
+                  type="submit"
+                  disabled={!joinPassword || joining}
+                  className="w-full rounded bg-primary-600 px-2 py-1.5 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
                 >
-                  <span>+ {env.name}</span>
-                  <span className="text-xs text-gray-400">
-                    {env.missingQuestionCount === 0 ? "no questions" : `needs ${env.missingQuestionCount} more question${env.missingQuestionCount === 1 ? "" : "s"}`}
-                  </span>
+                  Join
                 </button>
-              ))}
-            </div>
-          ))}
+              </form>
+            </>
+          )}
         </div>
       )}
     </div>

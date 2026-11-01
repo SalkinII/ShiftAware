@@ -7,21 +7,19 @@ import { EmojiPicker } from "@/components/ui/EmojiPicker";
 import { AttributeValueField } from "@/components/features/Identity/AttributeValueField";
 interface CreateProfileFormProps {
   onSubmit: (profileData: ProfileData) => void;
-  defaultEventId?: string;
+  // The trade the new profile is registered into
+  environmentId: string;
 }
 
 export interface ProfileData {
   alias: string;
   avatarId: string;
   capabilities: string[];
-  environmentId?: string;
+  environmentId: string;
   attributes?: Record<string, any>;
 }
 
-interface Event {
-  id: string;
-  name: string;
-}
+type FormState = Omit<ProfileData, "environmentId">;
 
 interface AttributeDefinition {
   id: string;
@@ -34,65 +32,43 @@ interface AttributeDefinition {
 
 export function CreateProfileForm({
   onSubmit,
-  defaultEventId,
+  environmentId,
 }: CreateProfileFormProps) {
-  const [formData, setFormData] = useState<ProfileData>({
+  const [formData, setFormData] = useState<FormState>({
     alias: "",
     avatarId: "😊",
     capabilities: ["TEAM_MEMBER"],
     attributes: {},
-    environmentId: defaultEventId,
   });
 
-  const [events, setEvents] = useState<Event[]>([]);
   const [attributeDefinitions, setAttributeDefinitions] = useState<
     AttributeDefinition[]
   >([]);
   const [loadingAttributes, setLoadingAttributes] = useState(false);
 
   useEffect(() => {
-    fetchEvents();
-  }, []);
-
-  useEffect(() => {
-    if (formData.environmentId) {
-      fetchEventAttributes(formData.environmentId);
-    } else {
-      setAttributeDefinitions([]);
-      setFormData((prev) => ({ ...prev, attributes: {} }));
-    }
-  }, [formData.environmentId]);
-
-  async function fetchEvents() {
-    try {
-      const res = await fetch("/api/environments");
-      if (res.ok) {
-        const data = await res.json();
-        setEvents(data.data || []);
+    async function fetchEventAttributes() {
+      setLoadingAttributes(true);
+      try {
+        const res = await fetch(`/api/environments/${environmentId}/attributes`);
+        if (res.ok) {
+          const data = await res.json();
+          setAttributeDefinitions(data.data || []);
+        }
+      } catch (error) {
+        console.error("Failed to fetch attribute definitions:", error);
+      } finally {
+        setLoadingAttributes(false);
       }
-    } catch (error) {
-      console.error("Failed to fetch events:", error);
     }
-  }
 
-  async function fetchEventAttributes(environmentId: string) {
-    setLoadingAttributes(true);
-    try {
-      const res = await fetch(`/api/environments/${environmentId}/attributes`);
-      if (res.ok) {
-        const data = await res.json();
-        setAttributeDefinitions(data.data || []);
-      }
-    } catch (error) {
-      console.error("Failed to fetch attribute definitions:", error);
-    } finally {
-      setLoadingAttributes(false);
-    }
-  }
+    setFormData((prev) => ({ ...prev, attributes: {} }));
+    fetchEventAttributes();
+  }, [environmentId]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(formData);
+    onSubmit({ ...formData, environmentId });
   };
 
   const handleAttributeChange = (key: string, value: any) => {
@@ -131,31 +107,7 @@ export function CreateProfileForm({
         onChange={(emoji) => setFormData({ ...formData, avatarId: emoji })}
       />
 
-      <div>
-        <label
-          htmlFor="environmentId"
-          className="block text-sm font-medium text-gray-700 mb-2"
-        >
-          Register for Event
-        </label>
-        <select
-          id="environmentId"
-          value={formData.environmentId || ""}
-          onChange={(e) =>
-            setFormData({ ...formData, environmentId: e.target.value || undefined })
-          }
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-        >
-          <option value="">Select an event (optional)</option>
-          {events.map((event) => (
-            <option key={event.id} value={event.id}>
-              {event.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {formData.environmentId && attributeDefinitions.length > 0 && (
+      {attributeDefinitions.length > 0 && (
         <div className="space-y-4 pt-4 border-t border-gray-200">
           <h3 className="text-sm font-semibold text-gray-900">
             Event-Specific Attributes

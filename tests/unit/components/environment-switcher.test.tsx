@@ -27,7 +27,6 @@ function renderSwitcher(myEnvironments = [bar, gate]) {
     <EnvironmentSwitcher
       activeEnvironment={bar}
       myEnvironments={myEnvironments}
-      joinable={[]}
       onSelect={vi.fn()}
       onJoin={vi.fn()}
     />,

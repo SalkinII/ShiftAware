@@ -27,12 +27,12 @@ beforeEach(() => {
 
 describe("MemberList", () => {
   it("renders member alias", async () => {
-    render(<MemberList onSelectMember={vi.fn()} />);
+    render(<MemberList environmentId="env-bar" onSelectMember={vi.fn()} />);
     await waitFor(() => expect(screen.getByText("Wolf")).toBeTruthy());
   });
 
   it("does NOT render raw experienceLevel values", async () => {
-    render(<MemberList onSelectMember={vi.fn()} />);
+    render(<MemberList environmentId="env-bar" onSelectMember={vi.fn()} />);
     await waitFor(() => screen.getByText("Wolf")); // wait for data
     expect(screen.queryByText(/JUNIOR/i)).toBeNull();
     expect(screen.queryByText(/INTERMEDIATE/i)).toBeNull();
@@ -55,8 +55,14 @@ describe("MemberList", () => {
         ],
       }),
     });
-    render(<MemberList onSelectMember={vi.fn()} />);
+    render(<MemberList environmentId="env-bar" onSelectMember={vi.fn()} />);
     await waitFor(() => expect(screen.getByText("Eagle")).toBeTruthy());
     expect(screen.queryByText("LEAD")).toBeNull();
+  });
+
+  it("lists the profiles of the given trade", async () => {
+    render(<MemberList environmentId="env-bar" onSelectMember={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText("Wolf")).toBeTruthy());
+    expect(global.fetch).toHaveBeenCalledWith("/api/members?environmentId=env-bar");
   });
 });
