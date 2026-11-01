@@ -1,7 +1,7 @@
 // components/ui/EnvironmentSwitcher.tsx
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,9 +31,9 @@ interface EnvironmentSwitcherProps {
 }
 
 function groupByFestival<T extends { festivalId: string; festivalName: string }>(items: T[]) {
-  const groups = new Map<string, { festivalName: string; items: T[] }>();
+  const groups = new Map<string, { festivalId: string; festivalName: string; items: T[] }>();
   for (const item of items) {
-    const group = groups.get(item.festivalId) ?? { festivalName: item.festivalName, items: [] };
+    const group = groups.get(item.festivalId) ?? { festivalId: item.festivalId, festivalName: item.festivalName, items: [] };
     group.items.push(item);
     groups.set(item.festivalId, group);
   }
@@ -51,9 +51,36 @@ export function EnvironmentSwitcher({
   const myGroups = groupByFestival(myEnvironments);
   const joinGroups = groupByFestival(joinable);
   const showFestivalHeadings = myGroups.length + joinGroups.length > 1;
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Close on outside mousedown
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    if (open) {
+      document.addEventListener("mousedown", handleClickOutside);
+      return () => document.removeEventListener("mousedown", handleClickOutside);
+    }
+  }, [open]);
+
+  // Close on Escape
+  useEffect(() => {
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape" && open) {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [open]);
 
   return (
-    <div className="relative">
+    <div className="relative" ref={containerRef}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -68,7 +95,7 @@ export function EnvironmentSwitcher({
         <div className="absolute z-20 mt-1 w-80 rounded-lg border border-gray-200 bg-white shadow-lg p-2">
           <p className="px-2 py-1 text-xs font-semibold text-gray-400 uppercase">Your Environments</p>
           {myGroups.map((group) => (
-            <div key={group.festivalName}>
+            <div key={group.festivalId}>
               {showFestivalHeadings && (
                 <p className="px-2 pt-1 text-xs text-gray-400">{group.festivalName}</p>
               )}
@@ -93,7 +120,7 @@ export function EnvironmentSwitcher({
             <p className="px-2 py-1 text-xs font-semibold text-gray-400 uppercase">Join Another</p>
           )}
           {joinGroups.map((group) => (
-            <div key={group.festivalName}>
+            <div key={group.festivalId}>
               {showFestivalHeadings && (
                 <p className="px-2 pt-1 text-xs text-gray-400">{group.festivalName}</p>
               )}
