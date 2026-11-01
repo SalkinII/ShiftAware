@@ -1,5 +1,6 @@
 import { withErrorHandling } from "@/lib/api/withErrorHandling";
 import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
 import { isAdmin } from "@/lib/auth";
 import { createAuditLog } from "@/lib/utils/audit";
 import {
@@ -10,12 +11,12 @@ import {
 import { createFestivalSchema } from "@/lib/validations/festival";
 import { FestivalRepository } from "@/lib/repositories/festival.repository";
 
-export const GET = withAuth(withErrorHandling(async () => {
+export const GET = withAccess("any", () => "session", async (_request, _ctx, access) => {
   const festivalRepo = new FestivalRepository();
-  const festivals = await festivalRepo.findAll();
+  const festivals = await festivalRepo.findAll({ festivalIds: access.accessibleFestivalIds });
 
   return createSuccessResponse(festivals);
-}));
+});
 
 export const POST = withAuth(withErrorHandling(async (request: Request) => {
   if (!(await isAdmin())) {

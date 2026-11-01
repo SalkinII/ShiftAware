@@ -1,5 +1,6 @@
 import { withErrorHandling } from "@/lib/api/withErrorHandling";
 import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
 import { isAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import {
@@ -11,12 +12,12 @@ import { createEnvironmentSchema } from "@/lib/validations/environment";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import { FestivalRepository } from "@/lib/repositories/festival.repository";
 
-export const GET = withAuth(withErrorHandling(async () => {
+export const GET = withAccess("any", () => "session", async (_request, _ctx, access) => {
   const environmentRepo = new EnvironmentRepository();
-  const events = await environmentRepo.findAllWithStats();
+  const events = await environmentRepo.findAllWithStats({ environmentIds: access.accessibleEnvironmentIds });
 
   return createSuccessResponse(events);
-}));
+});
 
 export const POST = withAuth(withErrorHandling(async (request: Request) => {
   const admin = await isAdmin();

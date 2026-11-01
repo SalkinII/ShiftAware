@@ -6,9 +6,10 @@ export type FestivalSummary = { id: string; name: string; startDate: Date; endDa
 const festivalSummary = { id: true, name: true, startDate: true, endDate: true } as const;
 
 export class FestivalRepository extends BaseRepository {
-  async findAll(): Promise<FestivalSummary[]> {
+  async findAll(filter?: { festivalIds: string[] | "all" }): Promise<FestivalSummary[]> {
     try {
       return await prisma.festival.findMany({
+        where: filter && filter.festivalIds !== "all" ? { id: { in: filter.festivalIds } } : undefined,
         select: festivalSummary,
         orderBy: { startDate: "desc" },
       });

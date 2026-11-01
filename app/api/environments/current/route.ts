@@ -1,5 +1,4 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
+import { withAccess } from "@/lib/api/withAccess";
 import {
   createSuccessResponse,
   createNotFoundResponse,
@@ -8,12 +7,12 @@ import { EnvironmentRepository } from "@/lib/repositories/environment.repository
 
 const environmentRepo = new EnvironmentRepository();
 
-export const GET = withAuth(withErrorHandling(async () => {
-  const event = await environmentRepo.findCurrent();
+export const GET = withAccess("any", () => "session", async (_request, _ctx, access) => {
+  const event = await environmentRepo.findCurrent({ environmentIds: access.accessibleEnvironmentIds });
 
   if (!event) {
     return createNotFoundResponse("Event");
   }
 
   return createSuccessResponse(event);
-}));
+});

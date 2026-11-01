@@ -2,6 +2,29 @@ import { prisma } from "@/lib/db";
 import { BaseRepository, RepositoryError } from "./base.repository";
 import type { Prisma } from "@prisma/client";
 
+// Environment columns that may reach a client. The password hashes and their versions never do.
+const publicEnvironment = {
+  id: true,
+  festivalId: true,
+  name: true,
+  startDate: true,
+  endDate: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const environmentWithStats = {
+  ...publicEnvironment,
+  config: true,
+  _count: { select: { shifts: true } },
+} as const;
+
+// "all" leaves the query open, which is what a global grant sees.
+function visibleTo(filter?: { environmentIds: string[] | "all" }) {
+  return filter && filter.environmentIds !== "all" ? { id: { in: filter.environmentIds } } : {};
+}
+
 export class EnvironmentRepository extends BaseRepository {
   async findByIdWithShifts(id: string) {
     try {
@@ -142,17 +165,11 @@ export class EnvironmentRepository extends BaseRepository {
     }
   }
 
-  async findAllWithStats() {
+  async findAllWithStats(filter?: { environmentIds: string[] | "all" }) {
     try {
       return await prisma.environment.findMany({
-        include: {
-          config: true,
-          _count: {
-            select: {
-              shifts: true,
-            },
-          },
-        },
+        where: visibleTo(filter),
+        select: environmentWithStats,
         orderBy: { startDate: "desc" },
       });
     } catch (error) {
@@ -160,7 +177,7 @@ export class EnvironmentRepository extends BaseRepository {
     }
   }
 
-  async findCurrent() {
+  async findCurrent(filter?: { environmentIds: string[] | "all" }) {
     try {
       // Get the most recent event that's not completed
       const event = await prisma.environment.findFirst({
@@ -168,15 +185,9 @@ export class EnvironmentRepository extends BaseRepository {
           status: {
             not: "COMPLETED",
           },
+          ...visibleTo(filter),
         },
-        include: {
-          config: true,
-          _count: {
-            select: {
-              shifts: true,
-            },
-          },
-        },
+        select: environmentWithStats,
         orderBy: { startDate: "asc" },
       });
 
@@ -186,14 +197,8 @@ export class EnvironmentRepository extends BaseRepository {
 
       // Fallback to most recent event
       return await prisma.environment.findFirst({
-        include: {
-          config: true,
-          _count: {
-            select: {
-              shifts: true,
-            },
-          },
-        },
+        where: visibleTo(filter),
+        select: environmentWithStats,
         orderBy: { startDate: "desc" },
       });
     } catch (error) {

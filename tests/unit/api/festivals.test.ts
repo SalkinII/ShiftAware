@@ -16,6 +16,15 @@ vi.mock("@/lib/auth", () => ({
   isAuthenticated: vi.fn().mockResolvedValue(true),
   isAdmin: auth.isAdmin,
 }));
+vi.mock("@/lib/auth/access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/access")>()),
+  requireAccess: vi.fn(async () => ({
+    grants: [],
+    accessibleEnvironmentIds: "all",
+    accessibleFestivalIds: "all",
+    roleIn: () => "global",
+  })),
+}));
 vi.mock("@/lib/utils/audit", () => ({ createAuditLog: audit.createAuditLog }));
 vi.mock("@/lib/repositories/festival.repository", () => ({
   FestivalRepository: class {
