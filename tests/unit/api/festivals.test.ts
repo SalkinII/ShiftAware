@@ -2,6 +2,7 @@
  * @vitest-environment node
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { ForbiddenError } from "@/lib/auth/access";
 
 const auth = vi.hoisted(() => ({ isAdmin: vi.fn() }));
 const audit = vi.hoisted(() => ({ createAuditLog: vi.fn() }));
@@ -16,14 +17,17 @@ vi.mock("@/lib/auth", () => ({
   isAuthenticated: vi.fn().mockResolvedValue(true),
   isAdmin: auth.isAdmin,
 }));
-vi.mock("@/lib/auth/access", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/auth/access")>()),
+const access = vi.hoisted(() => ({
   requireAccess: vi.fn(async () => ({
     grants: [],
     accessibleEnvironmentIds: "all",
     accessibleFestivalIds: "all",
     roleIn: () => "global",
   })),
+}));
+vi.mock("@/lib/auth/access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/access")>()),
+  requireAccess: access.requireAccess,
 }));
 vi.mock("@/lib/utils/audit", () => ({ createAuditLog: audit.createAuditLog }));
 vi.mock("@/lib/repositories/festival.repository", () => ({
@@ -125,7 +129,7 @@ describe("PUT /api/festivals/[id]", () => {
   });
 
   it("returns 403 for a member", async () => {
-    auth.isAdmin.mockResolvedValue(false);
+    access.requireAccess.mockRejectedValueOnce(new ForbiddenError());
     const { PUT } = await import("@/app/api/festivals/[id]/route");
 
     const res = await PUT(

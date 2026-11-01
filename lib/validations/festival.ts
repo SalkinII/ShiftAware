@@ -18,7 +18,11 @@ export const createFestivalSchema = festivalBaseSchema.refine(
   },
 );
 
+// Write-only: null clears the password, a string sets it (at least 8 characters)
+const passwordField = z.string().min(8, "Password must be at least 8 characters").nullable().optional();
+
 export const updateFestivalSchema = festivalBaseSchema
+  .extend({ adminPassword: passwordField })
   .partial()
   .superRefine((data, ctx) => {
     if (data.startDate && data.endDate) {

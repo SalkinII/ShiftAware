@@ -11,6 +11,18 @@ import { EnvironmentConfigRepository } from "@/lib/repositories/environment-conf
 import { EnvironmentRegistrationRepository } from "@/lib/repositories/environment-registration.repository";
 import { EnvironmentMetadataRepository } from "@/lib/repositories/environment-metadata.repository";
 
+// What the repository returns for a row: the password columns become *Set flags.
+function asRecord(row: Record<string, unknown>) {
+  const record: Record<string, unknown> = { ...row };
+  record.adminPasswordSet = row.adminPasswordHash !== null;
+  record.memberPasswordSet = row.memberPasswordHash !== null;
+  delete record.adminPasswordHash;
+  delete record.memberPasswordHash;
+  delete record.adminPwVersion;
+  delete record.memberPwVersion;
+  return record;
+}
+
 // Mock the prisma client
 vi.mock("@/lib/db", () => ({
   prisma: {
@@ -122,7 +134,7 @@ describe("EnvironmentRepository", () => {
 
     const result = await repo.findById("event-1");
 
-    expect(result).toEqual(mockEvent);
+    expect(result).toEqual(asRecord(mockEvent));
     expect(prisma.environment.findUnique).toHaveBeenCalledWith({
       where: { id: "event-1" },
       include: { config: true },
@@ -167,7 +179,7 @@ describe("EnvironmentRepository", () => {
 
     const result = await repo.findAll();
 
-    expect(result).toEqual(mockEvents);
+    expect(result).toEqual(mockEvents.map(asRecord));
     expect(prisma.environment.findMany).toHaveBeenCalledWith({
       where: undefined,
       include: { config: true },
@@ -200,7 +212,7 @@ describe("EnvironmentRepository", () => {
 
     const result = await repo.create(input);
 
-    expect(result).toEqual(mockEvent);
+    expect(result).toEqual(asRecord(mockEvent));
   });
 
   it("should update an event", async () => {
@@ -225,7 +237,7 @@ describe("EnvironmentRepository", () => {
 
     const result = await repo.update("event-1", input);
 
-    expect(result).toEqual(mockEvent);
+    expect(result).toEqual(asRecord(mockEvent));
   });
 
   it("should delete an event", async () => {

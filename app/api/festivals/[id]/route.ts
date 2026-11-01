@@ -1,6 +1,5 @@
-import { withErrorHandling } from "@/lib/api/withErrorHandling";
-import { withAuth } from "@/lib/api/withAuth";
-import { isAdmin } from "@/lib/auth";
+import { withAccess } from "@/lib/api/withAccess";
+import { assertPasswordAvailable, hashPassword } from "@/lib/auth/passwords";
 import { createAuditLog } from "@/lib/utils/audit";
 import {
   createErrorResponse,
@@ -11,44 +10,57 @@ import {
 import { updateFestivalSchema } from "@/lib/validations/festival";
 import { FestivalRepository } from "@/lib/repositories/festival.repository";
 
-export const PUT = withAuth(withErrorHandling(async (request: Request,
-  { params }: { params: Promise<{ id: string }> },) => {
-  if (!(await isAdmin())) {
-    return createForbiddenResponse("Only admins can manage festivals");
-  }
+export const PUT = withAccess(
+  "festivalAdmin",
+  async (_request, ctx) => ({ festivalId: (await ctx.params).id }),
+  async (request: Request, routeCtx: { params: Promise<{ id: string }> }, access) => {
+    const { id } = await routeCtx.params;
 
-  const { id } = await params;
+    const festivalRepo = new FestivalRepository();
+    const before = await festivalRepo.findById(id);
+    if (!before) return createNotFoundResponse("Festival");
 
-  const festivalRepo = new FestivalRepository();
-  const before = await festivalRepo.findById(id);
-  if (!before) return createNotFoundResponse("Festival");
+    const body = await request.json();
+    const validation = updateFestivalSchema.safeParse(body);
 
-  const body = await request.json();
-  const validation = updateFestivalSchema.safeParse(body);
+    if (!validation.success) {
+      return createErrorResponse(
+        new Error(validation.error.errors[0].message),
+        validation.error.errors[0].message,
+        400,
+      );
+    }
 
-  if (!validation.success) {
-    return createErrorResponse(
-      new Error(validation.error.errors[0].message),
-      validation.error.errors[0].message,
-      400,
-    );
-  }
+    const { name, startDate, endDate, adminPassword } = validation.data;
+    const data: Parameters<FestivalRepository["update"]>[1] = {
+      ...(name !== undefined && { name }),
+      ...(startDate !== undefined && { startDate: new Date(startDate) }),
+      ...(endDate !== undefined && { endDate: new Date(endDate) }),
+    };
 
-  const { name, startDate, endDate } = validation.data;
+    if (adminPassword !== undefined) {
+      if (access.roleIn("global") !== "global") {
+        return createForbiddenResponse("Only the global admin sets festival admin passwords");
+      }
+      if (adminPassword === null) {
+        data.adminPasswordHash = null;
+      } else {
+        await assertPasswordAvailable(adminPassword, { festivalId: id });
+        data.adminPasswordHash = hashPassword(adminPassword);
+      }
+      data.adminPwVersion = { increment: 1 };
+    }
 
-  const after = await festivalRepo.update(id, {
-    ...(name !== undefined && { name }),
-    ...(startDate !== undefined && { startDate: new Date(startDate) }),
-    ...(endDate !== undefined && { endDate: new Date(endDate) }),
-  });
+    const after = await festivalRepo.update(id, data);
 
-  await createAuditLog({
-    action: "UPDATE",
-    entityType: "FESTIVAL",
-    entityId: id,
-    before,
-    after,
-  });
+    await createAuditLog({
+      action: "UPDATE",
+      entityType: "FESTIVAL",
+      entityId: id,
+      before,
+      after,
+    });
 
-  return createSuccessResponse(after);
-}));
+    return createSuccessResponse(after);
+  },
+);

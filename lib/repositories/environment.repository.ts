@@ -16,6 +16,10 @@ const publicEnvironment = {
 
 const environmentWithStats = {
   ...publicEnvironment,
+  adminPasswordHash: true,
+  adminPwVersion: true,
+  memberPasswordHash: true,
+  memberPwVersion: true,
   config: true,
   _count: { select: { shifts: true } },
 } as const;
@@ -23,6 +27,28 @@ const environmentWithStats = {
 // "all" leaves the query open, which is what a global grant sees.
 function visibleTo(filter?: { environmentIds: string[] | "all" }) {
   return filter && filter.environmentIds !== "all" ? { id: { in: filter.environmentIds } } : {};
+}
+
+type EnvironmentPasswordColumns = {
+  adminPasswordHash: string | null;
+  adminPwVersion: number;
+  memberPasswordHash: string | null;
+  memberPwVersion: number;
+};
+
+function withoutKeys<T extends object, K extends keyof T>(row: T, keys: readonly K[]): Omit<T, K> {
+  const copy: Partial<T> = { ...row };
+  for (const key of keys) delete copy[key];
+  return copy as Omit<T, K>;
+}
+
+// Keeps only whether each password is set; the hashes and version counters stay on the server.
+function toEnvironmentRecord<T extends EnvironmentPasswordColumns>(row: T) {
+  return {
+    ...withoutKeys(row, ["adminPasswordHash", "adminPwVersion", "memberPasswordHash", "memberPwVersion"] as const),
+    adminPasswordSet: row.adminPasswordHash !== null,
+    memberPasswordSet: row.memberPasswordHash !== null,
+  };
 }
 
 export class EnvironmentRepository extends BaseRepository {
@@ -35,7 +61,7 @@ export class EnvironmentRepository extends BaseRepository {
       if (!event) {
         this.throwFormattedException("NOT_FOUND", `Event ${id} not found`);
       }
-      return event;
+      return toEnvironmentRecord(event);
     } catch (error) {
       if (error instanceof RepositoryError) throw error;
       throw this.handlePrismaError(error, "Failed to fetch event with shifts");
@@ -53,7 +79,7 @@ export class EnvironmentRepository extends BaseRepository {
         this.throwFormattedException("NOT_FOUND", `Event ${id} not found`);
       }
 
-      return event;
+      return toEnvironmentRecord(event);
     } catch (error) {
       if (error instanceof Error && error.message.includes("not found")) {
         throw error;
@@ -64,11 +90,12 @@ export class EnvironmentRepository extends BaseRepository {
 
   async findAll(where?: Prisma.EnvironmentWhereInput) {
     try {
-      return await prisma.environment.findMany({
+      const rows = await prisma.environment.findMany({
         where,
         include: { config: true },
         orderBy: { startDate: "desc" },
       });
+      return rows.map((row) => toEnvironmentRecord(row));
     } catch (error) {
       throw this.handlePrismaError(error, "Failed to fetch events");
     }
@@ -76,10 +103,12 @@ export class EnvironmentRepository extends BaseRepository {
 
   async create(data: Prisma.EnvironmentCreateInput) {
     try {
-      return await prisma.environment.create({
-        data,
-        include: { config: true },
-      });
+      return toEnvironmentRecord(
+        await prisma.environment.create({
+          data,
+          include: { config: true },
+        }),
+      );
     } catch (error) {
       throw this.handlePrismaError(error, "Failed to create event");
     }
@@ -87,11 +116,13 @@ export class EnvironmentRepository extends BaseRepository {
 
   async update(id: string, data: Prisma.EnvironmentUpdateInput) {
     try {
-      return await prisma.environment.update({
-        where: { id },
-        data,
-        include: { config: true },
-      });
+      return toEnvironmentRecord(
+        await prisma.environment.update({
+          where: { id },
+          data,
+          include: { config: true },
+        }),
+      );
     } catch (error) {
       throw this.handlePrismaError(error, "Failed to update event");
     }
@@ -167,11 +198,12 @@ export class EnvironmentRepository extends BaseRepository {
 
   async findAllWithStats(filter?: { environmentIds: string[] | "all" }) {
     try {
-      return await prisma.environment.findMany({
+      const rows = await prisma.environment.findMany({
         where: visibleTo(filter),
         select: environmentWithStats,
         orderBy: { startDate: "desc" },
       });
+      return rows.map((row) => toEnvironmentRecord(row));
     } catch (error) {
       throw this.handlePrismaError(error, "Failed to fetch events with stats");
     }
@@ -192,15 +224,16 @@ export class EnvironmentRepository extends BaseRepository {
       });
 
       if (event) {
-        return event;
+        return toEnvironmentRecord(event);
       }
 
       // Fallback to most recent event
-      return await prisma.environment.findFirst({
+      const fallback = await prisma.environment.findFirst({
         where: visibleTo(filter),
         select: environmentWithStats,
         orderBy: { startDate: "desc" },
       });
+      return fallback && toEnvironmentRecord(fallback);
     } catch (error) {
       throw this.handlePrismaError(error, "Failed to fetch current event");
     }
@@ -223,10 +256,12 @@ export class EnvironmentRepository extends BaseRepository {
           },
         });
 
-        return tx.environment.findUniqueOrThrow({
-          where: { id: event.id },
-          include: { config: true },
-        });
+        return toEnvironmentRecord(
+          await tx.environment.findUniqueOrThrow({
+            where: { id: event.id },
+            include: { config: true },
+          }),
+        );
       });
     } catch (error) {
       throw this.handlePrismaError(error, "Failed to create event with config");

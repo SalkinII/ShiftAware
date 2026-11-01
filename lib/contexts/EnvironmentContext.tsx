@@ -16,6 +16,8 @@ export interface EnvironmentSummary {
   startDate: string;
   endDate: string;
   status: string;
+  adminPasswordSet?: boolean;
+  memberPasswordSet?: boolean;
   config?: {
     bufferDaysBefore?: number;
     bufferDaysAfter?: number;

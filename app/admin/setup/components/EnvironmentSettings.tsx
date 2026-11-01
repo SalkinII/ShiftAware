@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { unwrapApiResponse } from "@/lib/api-errors";
+import { useAuthSummary } from "@/lib/auth-client";
 
 export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
   const toast = useToast();
@@ -21,6 +22,11 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
   } = useEnvironmentContext();
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { roles, festivalAdminIds } = useAuthSummary();
+  const [adminPassword, setAdminPassword] = useState("");
+  const [memberPassword, setMemberPassword] = useState("");
+  const canSetTradePasswords =
+    roles.includes("global") || festivalAdminIds.includes(selectedEnvironment?.festivalId ?? "");
   const [deleteEnvironmentDialog, setDeleteEnvironmentDialog] = useState<{
     isOpen: boolean;
     isLoading: boolean;
@@ -70,6 +76,8 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
         startDate: formData.startDate,
         endDate: formData.endDate,
         ...(isCreatingNew ? { festivalId } : {}),
+        ...(!isCreatingNew && adminPassword ? { adminPassword } : {}),
+        ...(!isCreatingNew && memberPassword ? { memberPassword } : {}),
       };
 
       const url = isCreatingNew
@@ -88,6 +96,8 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
         const resData = await res.json();
         const result = unwrapApiResponse<{ id: string }>(resData);
         toast.success(isCreatingNew ? "Environment created" : "Environment updated");
+        setAdminPassword("");
+        setMemberPassword("");
         await refreshEnvironments();
         if (isCreatingNew) {
           const newId = result?.id;
@@ -243,6 +253,27 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
           />
         </div>
       </div>
+
+      {canSetTradePasswords && !isCreatingNew && selectedEnvironmentId && (
+        <div className="grid grid-cols-2 gap-4">
+          <Input
+            label="Trade admin password"
+            type="password"
+            value={adminPassword}
+            onChange={(e) => setAdminPassword(e.target.value)}
+            placeholder={selectedEnvironment?.adminPasswordSet ? "Set. Enter a new one to replace it" : "Not set"}
+            autoComplete="new-password"
+          />
+          <Input
+            label="Member password"
+            type="password"
+            value={memberPassword}
+            onChange={(e) => setMemberPassword(e.target.value)}
+            placeholder={selectedEnvironment?.memberPasswordSet ? "Set. Enter a new one to replace it" : "Not set"}
+            autoComplete="new-password"
+          />
+        </div>
+      )}
 
       <div className="flex justify-between pt-4">
         {!isCreatingNew &&

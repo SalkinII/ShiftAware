@@ -37,6 +37,13 @@ export function withErrorHandling(handler: AnyHandler): AnyHandler {
       if (error instanceof Error && error.name === "BadRequestError") {
         return createErrorResponse(error, error.message, 400);
       }
+      // Password errors from lib/auth/passwords, also by name
+      if (error instanceof Error && error.name === "PasswordInUseError") {
+        return createConflictResponse(error.message);
+      }
+      if (error instanceof Error && error.name === "PasswordTooShortError") {
+        return createErrorResponse(error, error.message, 400);
+      }
       if (error instanceof ZodError) {
         return createErrorResponse(error);
       }

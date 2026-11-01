@@ -20,6 +20,16 @@ vi.mock("@/lib/contexts/EnvironmentContext", () => ({
     setSelectedEnvironmentId: vi.fn(),
   }),
 }));
+vi.mock("@/lib/auth-client", () => ({
+  useAuthSummary: () => ({
+    authenticated: true,
+    roles: [],
+    accessibleEnvironmentIds: "all",
+    festivalAdminIds: [],
+    isAdmin: false,
+    loading: false,
+  }),
+}));
 vi.mock("@/components/ui/Toast", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));

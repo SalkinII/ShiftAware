@@ -4,12 +4,14 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { unwrapApiResponse } from "@/lib/api-errors";
+import { useAuthSummary } from "@/lib/auth-client";
 
 interface FestivalListItem {
   id: string;
   name: string;
   startDate: string;
   endDate: string;
+  adminPasswordSet?: boolean;
 }
 
 interface FestivalFields {
@@ -193,6 +195,8 @@ function FestivalEditForm({
   });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [adminPassword, setAdminPassword] = useState("");
+  const { roles } = useAuthSummary();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -202,7 +206,7 @@ function FestivalEditForm({
       const res = await fetch(`/api/festivals/${festival.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(fields),
+        body: JSON.stringify({ ...fields, ...(adminPassword ? { adminPassword } : {}) }),
       });
       if (res.ok) {
         await onSaved();
@@ -235,6 +239,16 @@ function FestivalEditForm({
           onChange={(e) => setFields({ ...fields, endDate: e.target.value })}
         />
       </div>
+      {roles.includes("global") && (
+        <Input
+          label="Festival admin password"
+          type="password"
+          value={adminPassword}
+          onChange={(e) => setAdminPassword(e.target.value)}
+          placeholder={festival.adminPasswordSet ? "Set. Enter a new one to replace it" : "Not set"}
+          autoComplete="new-password"
+        />
+      )}
       {error && (
         <p role="alert" className="text-sm text-error-600">
           {error}

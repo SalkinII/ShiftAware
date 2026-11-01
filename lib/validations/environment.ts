@@ -33,10 +33,15 @@ export const createEnvironmentSchema = environmentBaseSchema
     },
   );
 
+// Write-only: null clears a password, a string sets it (at least 8 characters)
+const passwordField = z.string().min(8, "Password must be at least 8 characters").nullable().optional();
+
 export const updateEnvironmentSchema = environmentBaseSchema
   .partial()
   .extend({
     id: z.string().min(1, "Event ID is required"),
+    adminPassword: passwordField,
+    memberPassword: passwordField,
   })
   .superRefine((data, ctx) => {
     if (data.startDate && data.endDate) {
