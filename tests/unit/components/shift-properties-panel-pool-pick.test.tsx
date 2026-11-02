@@ -41,7 +41,17 @@ function setup(opts: { registered: boolean; check?: "none" | "missing" | "reject
     if (url === "/api/shifts/s1") return ok(shift);
     if (url.startsWith("/api/members?")) return ok([]);
     if (method === "POST" && url === "/api/assignments")
-      return ok([{ id: "a1", registered: opts.registered }]);
+      return ok({
+        assignments: [
+          {
+            id: "a1",
+            shiftId: "s1",
+            teamMemberId: "m9",
+            role: "TEAM_MEMBER",
+            registered: opts.registered,
+          },
+        ],
+      });
     if (url.includes("/missing-attributes")) {
       if (opts.check === "reject") throw new Error("network");
       return ok({ missing: opts.check === "missing" ? [{ id: "q1" }] : [], answers: [] });
@@ -92,9 +102,10 @@ describe("ShiftPropertiesPanel pool pick", () => {
   });
 
   it("(c) check rejects: success toast, no error toast", async () => {
-    setup({ registered: true, check: "reject" });
+    const calls = setup({ registered: true, check: "reject" });
     await pick();
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Fox added to Bar"));
+    expect(calls.some((c) => c.includes("/missing-attributes"))).toBe(true);
     expect(toast.error).not.toHaveBeenCalled();
     expect(toast.warning).not.toHaveBeenCalled();
   });

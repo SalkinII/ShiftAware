@@ -195,10 +195,9 @@ export function ShiftPropertiesPanel({
       return;
     }
     const json = await res.json().catch(() => ({}));
-    const created = json.data || json;
-    const registered = Array.isArray(created)
-      ? created.some((a: any) => a.registered === true)
-      : created?.registered === true;
+    // Route envelope: { data: { assignments: [{ ...assignment, registered }] } }
+    const created: any[] = json.data?.assignments ?? [];
+    const registered = created.some((a: any) => a.registered === true);
 
     let missingAnswers = false;
     if (registered) {
