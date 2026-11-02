@@ -105,17 +105,7 @@ export class EnvironmentRepository extends BaseRepository {
   }
 
   async update(id: string, data: Prisma.EnvironmentUpdateInput) {
-    try {
-      return toEnvironmentRecord(
-        await prisma.environment.update({
-          where: { id },
-          data,
-          include: { config: true },
-        }),
-      );
-    } catch (error) {
-      throw this.handlePrismaError(error, "Failed to update event");
-    }
+    return (await this.updateWithVersions(id, data)).record;
   }
 
   // Same write as update, but also returns the password versions that write produced.

@@ -172,6 +172,7 @@ describe("PUT /api/festivals/[id] - festival admin password", () => {
     expect(row.adminPasswordHash).not.toBeNull();
     expect(body.data.adminPasswordSet).toBe(true);
     expect(body.data).not.toHaveProperty("adminPasswordHash");
+    expect(body.data).not.toHaveProperty("adminPwVersion");
   });
 
   it("a festival admin sets their own festival password", async () => {
@@ -182,6 +183,16 @@ describe("PUT /api/festivals/[id] - festival admin password", () => {
     expect(res.status).toBe(200);
     expect(store.festivals[0].adminPasswordHash).not.toBeNull();
     expect(store.festivals[0].adminPwVersion).toBe(1);
+  });
+
+  it("a trade admin cannot set the festival password of its festival (403)", async () => {
+    await startSession([{ role: "envAdmin", scopeId: "env-bar", v: 0 }]);
+
+    const res = await putFestival("fest-1", { adminPassword: "festival-admin-pass" });
+
+    expect(res.status).toBe(403);
+    expect(store.festivals[0].adminPasswordHash).toBeNull();
+    expect(store.festivals[0].adminPwVersion).toBe(0);
   });
 
   it("the plaintext password never reaches the audit log", async () => {
@@ -210,6 +221,8 @@ describe("PUT /api/environments/[id] - trade passwords", () => {
     expect(body.data).toMatchObject({ adminPasswordSet: true, memberPasswordSet: true });
     expect(body.data).not.toHaveProperty("adminPasswordHash");
     expect(body.data).not.toHaveProperty("memberPasswordHash");
+    expect(body.data).not.toHaveProperty("adminPwVersion");
+    expect(body.data).not.toHaveProperty("memberPwVersion");
   });
 
   it("a trade admin sets the trade admin and member passwords of their trade", async () => {
@@ -238,12 +251,40 @@ describe("PUT /api/environments/[id] - trade passwords", () => {
   it("a festival admin sets a new trade admin password after it was cleared", async () => {
     await startSession([{ role: "festivalAdmin", scopeId: "fest-1", v: 0 }]);
 
+    store.environments[0].adminPasswordHash = "existing-hash";
+
     const cleared = await putEnvironment("env-bar", { adminPassword: null });
-    const reset = await putEnvironment("env-bar", { adminPassword: "bar-admin-pass-2" });
 
     expect(cleared.status).toBe(200);
+    expect(store.environments[0].adminPasswordHash).toBeNull();
+    expect(store.environments[0].adminPwVersion).toBe(1);
+
+    const reset = await putEnvironment("env-bar", { adminPassword: "bar-admin-pass-2" });
+
     expect(reset.status).toBe(200);
     expect(store.environments[0].adminPasswordHash).not.toBeNull();
+    expect(store.environments[0].adminPwVersion).toBe(2);
+  });
+
+  it("a member cannot set a password of their own trade (403)", async () => {
+    await startSession([{ role: "member", scopeId: "env-bar", v: 0 }]);
+
+    const res = await putEnvironment("env-bar", { memberPassword: "bar-member-pass-1" });
+
+    expect(res.status).toBe(403);
+    expect(store.environments[0].memberPasswordHash).toBeNull();
+    expect(store.environments[0].memberPwVersion).toBe(0);
+  });
+
+  it("a festival admin of another festival cannot set a trade password (404)", async () => {
+    store.festivals.push({ ...store.festivals[0], id: "fest-2", name: "Winter Fest" });
+    await startSession([{ role: "festivalAdmin", scopeId: "fest-2", v: 0 }]);
+
+    const res = await putEnvironment("env-bar", { adminPassword: "bar-admin-pass-1" });
+
+    expect(res.status).toBe(404);
+    expect(store.environments[0].adminPasswordHash).toBeNull();
+    expect(store.environments[0].adminPwVersion).toBe(0);
   });
 
   it("an admin who changes their own password stays signed in", async () => {
