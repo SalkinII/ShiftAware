@@ -162,20 +162,23 @@ describe("assignment scoping", () => {
   });
 
   describe("createManualAssignment", () => {
-    it("rejects assignment for unregistered member", async () => {
-      (prisma.shift.findUnique as any).mockResolvedValue({
-        id: "s1",
-        environmentId: "ev1",
-        capacity: 2,
-      });
-      (prisma.environmentRegistration.findUnique as any).mockResolvedValue(null);
+    it("registers an unregistered member in the shift's trade when booking them", async () => {
+      const tx = {
+        shift: { findUnique: vi.fn().mockResolvedValue({ id: "s1", environmentId: "ev1", capacity: 2 }) },
+        environmentRegistration: {
+          findUnique: vi.fn().mockResolvedValue(null),
+          create: vi.fn().mockResolvedValue({ id: "reg1" }),
+        },
+      };
+      (prisma.$transaction as any).mockImplementationOnce(async (fn: any) => fn(tx));
+      (prisma as any).environmentConfig = { findUnique: vi.fn().mockResolvedValue(null) };
 
-      await expect(
-        createManualAssignment({
-          shiftId: "s1",
-          teamMemberId: "m-unregistered",
-        }),
-      ).rejects.toThrow(/not registered/i);
+      const result = await createManualAssignment({ shiftId: "s1", teamMemberId: "m-unregistered" });
+
+      expect(result.registered).toBe(true);
+      expect(tx.environmentRegistration.create).toHaveBeenCalledWith({
+        data: { memberId: "m-unregistered", environmentId: "ev1", status: "REGISTERED" },
+      });
     });
   });
 });

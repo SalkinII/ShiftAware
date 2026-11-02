@@ -74,9 +74,9 @@ export class AssignmentRepository extends BaseRepository {
     teamMemberId: string;
     role: string;
     assignmentType: string;
-  }) {
+  }, client: Prisma.TransactionClient = prisma) {
     try {
-      return await prisma.assignment.create({
+      return await client.assignment.create({
         data: {
           shiftId: data.shiftId,
           teamMemberId: data.teamMemberId,

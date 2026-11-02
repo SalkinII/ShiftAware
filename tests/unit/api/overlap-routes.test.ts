@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const access = vi.hoisted(() => ({ requireAccess: vi.fn() }));
 const db = vi.hoisted(() => ({
   shift: { findUnique: vi.fn() },
-  environmentRegistration: { findUnique: vi.fn() },
+  environmentRegistration: { findUnique: vi.fn(), create: vi.fn() },
   environmentConfig: { findUnique: vi.fn() },
   assignment: { findMany: vi.fn(), findUnique: vi.fn() },
   swapRequest: { findUnique: vi.fn(), findMany: vi.fn() },
@@ -51,6 +51,8 @@ beforeEach(() => {
     accessibleFestivalIds: ["fest-1"],
     roleIn: (scope: unknown) => ((scope as { environmentId?: string }).environmentId === "env-bar" ? "envAdmin" : null),
   }));
+  // The manual booking runs in a transaction whose client is the same stand-in
+  db.$transaction.mockImplementation(async (fn: (tx: typeof db) => unknown) => fn(db));
   db.environmentConfig.findUnique.mockResolvedValue(null);
   db.environmentRegistration.findUnique.mockResolvedValue({ id: "reg-1" });
   // The other-trade assignments of the person: the overlap query filters by teamMemberId; the same-trade list does not

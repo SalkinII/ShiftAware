@@ -280,22 +280,33 @@ export async function createManualAssignment(data: {
   role?: string;
   assignmentType?: string;
 }) {
-  const shiftRecord = await prisma.shift.findUnique({
-    where: { id: data.shiftId },
-  });
-  if (!shiftRecord) throw new Error("Shift not found");
-  const registration = await prisma.environmentRegistration.findUnique({
-    where: { memberId_environmentId: { memberId: data.teamMemberId, environmentId: shiftRecord.environmentId } },
-  });
-  if (!registration) throw new Error("Member is not registered for this event");
-  await assertNoCrossTradeOverlap(data.teamMemberId, shiftRecord);
-  if (shiftRecord.capacity === 0) throw new Error("Cannot assign members to a marker shift (capacity is 0)");
-  await assertEventStatusAllows(shiftRecord.environmentId, "ASSIGNMENT_MANUAL");
-  return assignmentRepo.createManual({
-    shiftId: data.shiftId,
-    teamMemberId: data.teamMemberId,
-    role: data.role || "TEAM_MEMBER",
-    assignmentType: data.assignmentType || "MANUAL",
+  // Booking a pool member registers them in the shift's trade; both writes commit together, after every check
+  return prisma.$transaction(async (tx) => {
+    const shiftRecord = await tx.shift.findUnique({
+      where: { id: data.shiftId },
+    });
+    if (!shiftRecord) throw new Error("Shift not found");
+    if (shiftRecord.capacity === 0) throw new Error("Cannot assign members to a marker shift (capacity is 0)");
+    await assertEventStatusAllows(shiftRecord.environmentId, "ASSIGNMENT_MANUAL");
+    await assertNoCrossTradeOverlap(data.teamMemberId, shiftRecord);
+    const registration = await tx.environmentRegistration.findUnique({
+      where: { memberId_environmentId: { memberId: data.teamMemberId, environmentId: shiftRecord.environmentId } },
+    });
+    if (!registration) {
+      await tx.environmentRegistration.create({
+        data: { memberId: data.teamMemberId, environmentId: shiftRecord.environmentId, status: "REGISTERED" },
+      });
+    }
+    const assignment = await assignmentRepo.createManual(
+      {
+        shiftId: data.shiftId,
+        teamMemberId: data.teamMemberId,
+        role: data.role || "TEAM_MEMBER",
+        assignmentType: data.assignmentType || "MANUAL",
+      },
+      tx,
+    );
+    return { assignment, registered: !registration };
   });
 }
 
