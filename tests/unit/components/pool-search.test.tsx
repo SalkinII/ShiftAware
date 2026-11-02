@@ -75,4 +75,12 @@ describe("PoolSearch", () => {
     await type(input, "zz");
     expect(screen.getByText("No one with that alias")).toBeTruthy();
   });
+
+  it("shows an error, not the empty text, when the search fails", async () => {
+    const { input } = setup();
+    (global.fetch as any).mockResolvedValue({ ok: false, status: 500, json: async () => ({}) });
+    await type(input, "ab");
+    expect(screen.getByText("Search failed. Try again.")).toBeTruthy();
+    expect(screen.queryByText("No one with that alias")).toBeNull();
+  });
 });

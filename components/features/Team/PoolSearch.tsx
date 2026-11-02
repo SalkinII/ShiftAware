@@ -22,6 +22,7 @@ export function PoolSearch({ environmentId, excludeIds, onPick }: PoolSearchProp
   const [text, setText] = useState("");
   // null: no completed search for the current text
   const [results, setResults] = useState<PoolMember[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -29,6 +30,7 @@ export function PoolSearch({ environmentId, excludeIds, onPick }: PoolSearchProp
     const current = ++requestId.current;
     if (term.length < MIN_CHARS) {
       setResults(null);
+      setFailed(false);
       return;
     }
     const timer = setTimeout(async () => {
@@ -38,17 +40,25 @@ export function PoolSearch({ environmentId, excludeIds, onPick }: PoolSearchProp
         );
         if (current !== requestId.current) return;
         if (!res.ok) {
-          setResults([]);
+          setFailed(true);
+          setResults(null);
           return;
         }
         const json = await res.json();
         if (current !== requestId.current) return;
+        setFailed(false);
         setResults(unwrapApiResponse<PoolMember[]>(json) || []);
       } catch {
-        if (current === requestId.current) setResults([]);
+        if (current === requestId.current) {
+          setFailed(true);
+          setResults(null);
+        }
       }
     }, DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      requestId.current++;
+    };
   }, [text, environmentId]);
 
   const visible = (results ?? []).filter((m) => !excludeIds.includes(m.id));
@@ -61,7 +71,10 @@ export function PoolSearch({ environmentId, excludeIds, onPick }: PoolSearchProp
         onChange={(e) => setText(e.target.value)}
         autoComplete="off"
       />
-      {results !== null && visible.length === 0 && (
+      {failed && (
+        <p className="text-sm text-red-600">Search failed. Try again.</p>
+      )}
+      {!failed && results !== null && visible.length === 0 && (
         <p className="text-sm text-gray-500">No one with that alias</p>
       )}
       {visible.length > 0 && (

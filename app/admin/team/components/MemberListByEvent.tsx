@@ -22,7 +22,6 @@ interface Member {
   avatarId: string;
   experienceLevel?: string;
   capabilities?: string[];
-  environmentRegistrations?: { status: string }[];
   attributes?: Array<{
     definition?: { name?: string };
     name?: string;
