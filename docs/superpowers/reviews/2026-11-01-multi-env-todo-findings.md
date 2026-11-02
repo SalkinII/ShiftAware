@@ -15,7 +15,7 @@ Origin of each finding: **Branch** = introduced by this branch, **Pre-existing**
 | F2 | Environment switcher: no dismissal, stale festival names, unexplained restriction | Defect | Branch | Implementer; one open question to the user | Partly fixed: dismissal and festival keys. Blank festival heading not reproduced; open question for the user |
 | F3 | `/admin/setup` keeps a festival selection that is not synced to the header environment | Defect | Branch | Implementer | Fixed in code (festival taken from the header environment). Browser check not run |
 | F4 | Member registration lists every environment flat | Gap | Pre-existing, made visible by branch | User (scoping rule) | Fixed in code: profiles register into their trade; join by trade password. Browser check not run |
-| F5 | "Event" wording, rename to "trade" | Discussion | Mixed | User (which concept, which strings) | Open: only the manual lines touched by the role-password work use "trade" |
+| F5 | "Event" wording, rename to "trade" | Discussion | Mixed | User (which concept, which strings) | Fixed in code (UI renamed to "Trade" on this branch: c18aed44, the amended 58a4ce78). Browser check not run |
 | F6 | "Daily blackouts" are UTC whole-hour windows with no units | Gap | Pre-existing | User (data shape) | Open: after merge, user decision |
 | F7 | Seeded shifts do not move on drag; resize works | Defect (cause not established) | Unclear | Implementer, after reproduction | Open: reproduction needs the database (blocked) |
 | F8 | Dry run discards the proposed assignments | Defect | Pre-existing UI, still present | Implementer | Open: blocked on the user's answer about the presentation |
@@ -236,7 +236,7 @@ Routes are adapted to check the role. An earlier claim in this review, that scop
 | F4 | Gap | Brainstorm (small) → this branch | Before merge |
 | F7, F9 | Defect | Reproduce on DB and in browser → regression test → fix → this branch | Before merge |
 | F10 | Gap | Short spec (four role passwords, route guards) → this branch, replacing the dormant `EnvironmentRole` filter | Before merge |
-| F5 | Discussion | Brainstorm → spec → separate branch | After merge |
+| F5 | Discussion | Brainstorm → spec → separate branch | After merge (delivered on this branch instead: c18aed44) |
 | F6 | Gap | Brainstorm → spec (data migration) → separate branch | After merge |
 
 GitHub issues: none posted. The GitHub MCP connection failed and the sandbox blocks github.com. Issue text can be drafted from this file and posted by the user.

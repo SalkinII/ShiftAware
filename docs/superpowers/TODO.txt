@@ -1,17 +1,17 @@
--- The Environment dates should default to the festival which is selected. why would I pick that again? It should inherit.
+[done 454cfec1, 7bb48db5] -- The Environment dates should default to the festival which is selected. why would I pick that again? It should inherit.
 
--- If the password is already set it would make sense to hide the password set text field and offer only a button to reset.
+[done b181678f, 4a3ebcb3] -- If the password is already set it would make sense to hide the password set text field and offer only a button to reset.
 
--- I've set up a new festival. And I used the one in there. When I want to define an environment I only get "event not found" and this PUT /api/environments/null 409 in 32ms; PUT /api/environments/null 409 in 24ms
+[done 7bb48db5] -- I've set up a new festival. And I used the one in there. When I want to define an environment I only get "event not found" and this PUT /api/environments/null 409 in 32ms; PUT /api/environments/null 409 in 24ms
 
--- Prisma client missing models: shiftTemplate, shiftTemplateRole, scheduledShift. Run 'npm run db:migrate-safe' or 'npx prisma generate' (stop dev server first)
+[done 73930a79, obsolete: check removed] -- Prisma client missing models: shiftTemplate, shiftTemplateRole, scheduledShift. Run 'npm run db:migrate-safe' or 'npx prisma generate' (stop dev server first)
 
 -- So in the team view I see all the members. But in the identity page I don't see anyone. Also if I click create member I don't get to create one. Also I can't enter the password.
 
--- The Environment Configuration section is complete counter intuitive. so I would need to select the festival in the Setup main page but then would select the environment in the header? What flow is this?
+[done 7bb48db5] -- The Environment Configuration section is complete counter intuitive. so I would need to select the festival in the Setup main page but then would select the environment in the header? What flow is this?
 Also that the Environment Config is empty and throws an error if you enter and update makes no sense at all.
 
--- Then I logged in ans environment/Trade admin (Btw. why is it called environment and trade?! It is a festival. and that has trades, right? What does Environment add here?). Anyway so while I get the members as a global admin I get this, when I try to look at the members in the trade admin role: Console Error
+[done 957c5d66, c18aed44] -- Then I logged in ans environment/Trade admin (Btw. why is it called environment and trade?! It is a festival. and that has trades, right? What does Environment add here?). Anyway so while I get the members as a global admin I get this, when I try to look at the members in the trade admin role: Console Error
 Failed to fetch members
 app/admin/team/components/MemberManagement.tsx (63:26) @ MemberManagement.useCache
 
