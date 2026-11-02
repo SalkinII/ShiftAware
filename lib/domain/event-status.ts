@@ -1,6 +1,6 @@
 // Merged from: lib/services/event-status-guard.ts + lib/services/event-status-permissions.ts
 import { prisma } from "@/lib/db";
-import type { EnvironmentStatus } from "@prisma/client";
+import type { EnvironmentStatus, Prisma } from "@prisma/client";
 
 export type GuardAction =
   | "SHIFT_MUTATE"
@@ -41,8 +41,12 @@ export const PERMISSION_MAP: Record<EnvironmentStatus, Record<GuardAction, boole
   },
 };
 
-export async function assertEventStatusAllows(environmentId: string, action: GuardAction): Promise<void> {
-  const event = await prisma.environment.findUnique({ where: { id: environmentId }, select: { status: true } });
+export async function assertEventStatusAllows(
+  environmentId: string,
+  action: GuardAction,
+  client: Prisma.TransactionClient = prisma,
+): Promise<void> {
+  const event = await client.environment.findUnique({ where: { id: environmentId }, select: { status: true } });
   if (!event) throw new StatusGuardError("Event not found");
   if (!PERMISSION_MAP[event.status]?.[action]) {
     throw new StatusGuardError(`Action not allowed: event status is ${event.status}`);

@@ -170,8 +170,11 @@ describe("assignment scoping", () => {
           create: vi.fn().mockResolvedValue({ id: "reg1" }),
         },
       };
+      (tx as any).$queryRaw = vi.fn().mockResolvedValue([]);
+      (tx as any).environment = { findUnique: vi.fn().mockResolvedValue({ status: "ASSIGNING" }) };
+      (tx as any).environmentConfig = { findUnique: vi.fn().mockResolvedValue(null) };
+      (tx as any).assignment = { findMany: vi.fn().mockResolvedValue([]) };
       (prisma.$transaction as any).mockImplementationOnce(async (fn: any) => fn(tx));
-      (prisma as any).environmentConfig = { findUnique: vi.fn().mockResolvedValue(null) };
 
       const result = await createManualAssignment({ shiftId: "s1", teamMemberId: "m-unregistered" });
 

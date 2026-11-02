@@ -46,20 +46,24 @@ export const POST = withAccess("envAdmin", environmentOfManualBooking, async (re
         role: a.role || "TEAM_MEMBER",
         assignmentType: a.assignmentType || "MANUAL",
       });
-      const { assignment, registered } = result;
+      const { assignment, registered, registrationId } = result;
       created.push({ ...assignment, registered });
       if (registered) {
-        await createAuditLog({
-          action: AuditAction.CREATE,
-          entityType: EntityType.TEAM_MEMBER,
-          entityId: assignment.teamMemberId,
-          after: {
-            environmentId: assignment.shift.environmentId,
-            memberId: assignment.teamMemberId,
-            status: "REGISTERED",
-          },
-          ipAddress: request.headers.get("x-forwarded-for") || undefined,
-        });
+        try {
+          await createAuditLog({
+            action: AuditAction.CREATE,
+            entityType: EntityType.TEAM_MEMBER,
+            entityId: registrationId ?? assignment.teamMemberId,
+            after: {
+              environmentId: assignment.shift.environmentId,
+              memberId: assignment.teamMemberId,
+              status: "REGISTERED",
+            },
+            ipAddress: request.headers.get("x-forwarded-for") || undefined,
+          });
+        } catch (auditError) {
+          console.error("Audit log failed:", auditError);
+        }
       }
       await createAuditLog({
         action: AuditAction.CREATE,

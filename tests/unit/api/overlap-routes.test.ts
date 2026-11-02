@@ -12,6 +12,7 @@ const db = vi.hoisted(() => ({
   environmentConfig: { findUnique: vi.fn() },
   assignment: { findMany: vi.fn(), findUnique: vi.fn() },
   swapRequest: { findUnique: vi.fn(), findMany: vi.fn() },
+  $queryRaw: vi.fn(async () => []),
   $transaction: vi.fn(),
 }));
 

@@ -10,15 +10,12 @@ const db = vi.hoisted(() => ({
   environmentRegistration: { findUnique: vi.fn(), create: vi.fn() },
   environmentConfig: { findUnique: vi.fn() },
   assignment: { findMany: vi.fn(), create: vi.fn() },
+  environment: { findUnique: vi.fn() },
+  $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({ prisma: db }));
-vi.mock("@/lib/domain/event-status", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/domain/event-status")>()),
-  assertEventStatusAllows: vi.fn(async () => undefined),
-}));
-
 import { createManualAssignment } from "@/lib/domain/allocation";
 
 const barShift = {
@@ -39,6 +36,8 @@ const stageShift = {
 beforeEach(() => {
   vi.clearAllMocks();
   db.$transaction.mockImplementation(async (fn: (tx: typeof db) => unknown) => fn(db));
+  db.environment.findUnique.mockResolvedValue({ status: "ASSIGNING" });
+  db.$queryRaw.mockResolvedValue([]);
   db.shift.findUnique.mockResolvedValue(barShift);
   db.environmentConfig.findUnique.mockResolvedValue(null);
   db.assignment.findMany.mockResolvedValue([]);
@@ -53,6 +52,7 @@ describe("createManualAssignment pulls a pool member in", () => {
     const result = await createManualAssignment({ shiftId: "shift-bar-1", teamMemberId: "m1" });
 
     expect(result.registered).toBe(true);
+    expect(result.registrationId).toBe("reg-new");
     expect(result.assignment).toMatchObject({ shiftId: "shift-bar-1", teamMemberId: "m1" });
     expect(db.environmentRegistration.create).toHaveBeenCalledWith({
       data: { memberId: "m1", environmentId: "env-bar", status: "REGISTERED" },
@@ -67,6 +67,7 @@ describe("createManualAssignment pulls a pool member in", () => {
     const result = await createManualAssignment({ shiftId: "shift-bar-1", teamMemberId: "m1" });
 
     expect(result.registered).toBe(false);
+    expect(result.registrationId).toBeNull();
     expect(db.environmentRegistration.create).not.toHaveBeenCalled();
     expect(db.assignment.create).toHaveBeenCalledTimes(1);
   });
@@ -81,5 +82,56 @@ describe("createManualAssignment pulls a pool member in", () => {
 
     expect(db.environmentRegistration.create).not.toHaveBeenCalled();
     expect(db.assignment.create).not.toHaveBeenCalled();
+  });
+
+  it("a marker shift (capacity 0) is refused and leaves no registration", async () => {
+    db.environmentRegistration.findUnique.mockResolvedValue(null);
+    db.shift.findUnique.mockResolvedValue({ ...barShift, capacity: 0 });
+
+    await expect(createManualAssignment({ shiftId: "shift-bar-1", teamMemberId: "m1" })).rejects.toThrow(/marker/i);
+
+    expect(db.environmentRegistration.create).not.toHaveBeenCalled();
+    expect(db.assignment.create).not.toHaveBeenCalled();
+  });
+
+  it("a status that forbids manual assignment is refused and leaves no registration", async () => {
+    db.environmentRegistration.findUnique.mockResolvedValue(null);
+    db.environment.findUnique.mockResolvedValue({ status: "COMPLETED" });
+
+    await expect(createManualAssignment({ shiftId: "shift-bar-1", teamMemberId: "m1" })).rejects.toThrow(
+      /not allowed/i,
+    );
+
+    expect(db.environmentRegistration.create).not.toHaveBeenCalled();
+    expect(db.assignment.create).not.toHaveBeenCalled();
+  });
+
+  it("locks the member row first and runs the checks and writes through the transaction client", async () => {
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      shift: { findUnique: vi.fn().mockResolvedValue(barShift) },
+      environment: { findUnique: vi.fn().mockResolvedValue({ status: "ASSIGNING" }) },
+      environmentConfig: { findUnique: vi.fn().mockResolvedValue(null) },
+      assignment: {
+        findMany: vi.fn().mockResolvedValue([]),
+        create: vi.fn().mockResolvedValue({ id: "a1" }),
+      },
+      environmentRegistration: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: "reg-new" }),
+      },
+    };
+    db.$transaction.mockImplementation(async (fn: (t: typeof tx) => unknown) => fn(tx));
+
+    await createManualAssignment({ shiftId: "shift-bar-1", teamMemberId: "m1" });
+
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.shift.findUnique.mock.invocationCallOrder[0]);
+    expect(tx.environment.findUnique).toHaveBeenCalled();
+    expect(tx.assignment.findMany).toHaveBeenCalled();
+    expect(tx.environmentConfig.findUnique).toHaveBeenCalled();
+    expect(tx.assignment.create).toHaveBeenCalled();
+    for (const outer of [db.environment.findUnique, db.assignment.findMany, db.environmentConfig.findUnique, db.assignment.create]) {
+      expect(outer).not.toHaveBeenCalled();
+    }
   });
 });

@@ -1,4 +1,4 @@
-import type { Shift } from "@prisma/client";
+import type { Prisma, Shift } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { validateShiftOverlap } from "@/lib/algorithm/validator";
 
@@ -15,14 +15,15 @@ export async function assertNoCrossTradeOverlap(
   memberId: string,
   shift: Shift,
   options: { excludeShiftIds?: string[] } = {},
+  client: Prisma.TransactionClient = prisma,
 ): Promise<void> {
-  const config = await prisma.environmentConfig.findUnique({
+  const config = await client.environmentConfig.findUnique({
     where: { environmentId: shift.environmentId },
     select: { balanceThresholds: true },
   });
   const minRestHours = (config?.balanceThresholds as { minRestHours?: number } | null)?.minRestHours ?? 8;
 
-  const otherTrades = await prisma.assignment.findMany({
+  const otherTrades = await client.assignment.findMany({
     where: {
       teamMemberId: memberId,
       shift: {
