@@ -8,6 +8,12 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 vi.mock("@/components/ui/Toast", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
+vi.mock("@/lib/auth-client", () => ({
+  useAuthSummary: () => ({ roles: ["global"], loading: false }),
+}));
+vi.mock("@/lib/contexts/EnvironmentContext", () => ({
+  useEnvironmentContext: () => ({ selectedEnvironmentId: null }),
+}));
 vi.mock("@/components/features/Identity/ProfileDetailCard", () => ({
   ProfileDetailCard: () => null,
 }));

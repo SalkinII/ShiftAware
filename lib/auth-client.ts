@@ -8,6 +8,7 @@ export type AuthSummary = {
   roles: string[];
   accessibleEnvironmentIds: string[] | "all";
   festivalAdminIds: string[];
+  tradeAdminIds: string[];
   isAdmin: boolean;
 };
 
@@ -16,6 +17,7 @@ const SIGNED_OUT: AuthSummary = {
   roles: [],
   accessibleEnvironmentIds: [],
   festivalAdminIds: [],
+  tradeAdminIds: [],
   isAdmin: false,
 };
 

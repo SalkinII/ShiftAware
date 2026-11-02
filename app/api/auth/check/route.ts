@@ -7,6 +7,7 @@ const SIGNED_OUT = {
   roles: [],
   accessibleEnvironmentIds: [],
   festivalAdminIds: [],
+  tradeAdminIds: [],
   isAdmin: false,
 };
 
@@ -22,6 +23,10 @@ export const GET = withPublic(async () => {
       accessibleEnvironmentIds: access.accessibleEnvironmentIds,
       festivalAdminIds: access.grants
         .filter((grant) => grant.role === "festivalAdmin")
+        .map((grant) => grant.scopeId)
+        .filter((id): id is string => id !== null),
+      tradeAdminIds: access.grants
+        .filter((grant) => grant.role === "envAdmin")
         .map((grant) => grant.scopeId)
         .filter((id): id is string => id !== null),
       isAdmin: roles.some((role) => role === "envAdmin" || role === "festivalAdmin" || role === "global"),

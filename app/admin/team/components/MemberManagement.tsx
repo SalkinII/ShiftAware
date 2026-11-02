@@ -13,6 +13,8 @@ import { unwrapApiResponse } from "@/lib/api-errors";
 import { ExperienceLevel, Role } from "@prisma/client";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { useAuthSummary } from "@/lib/auth-client";
+import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { ProfileDetailCard } from "@/components/features/Identity/ProfileDetailCard";
 
 interface TeamMember {
@@ -26,6 +28,9 @@ interface TeamMember {
 
 export function MemberManagement() {
   const toast = useToast();
+  const auth = useAuthSummary();
+  const { selectedEnvironmentId } = useEnvironmentContext();
+  const isGlobal = auth.roles.includes("global");
   const [profileCardMember, setProfileCardMember] = useState<TeamMember | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -57,9 +62,14 @@ export function MemberManagement() {
     loading,
     refetch: refetchMembers,
   } = useCache<TeamMember[]>({
-    key: "members-all",
+    key: isGlobal ? "members-all" : `members-${selectedEnvironmentId}`,
+    // Only the global admin may list every member; others list the selected trade.
+    enabled: !auth.loading && (isGlobal || !!selectedEnvironmentId),
     fetchFn: async () => {
-      const res = await fetch("/api/members?includeInactive=true");
+      const url = isGlobal
+        ? "/api/members?includeInactive=true"
+        : `/api/members?environmentId=${encodeURIComponent(selectedEnvironmentId ?? "")}`;
+      const res = await fetch(url);
       if (!res.ok) throw new Error("Failed to fetch members");
       const data = await res.json();
       return unwrapApiResponse<TeamMember[]>(data);
@@ -287,6 +297,12 @@ export function MemberManagement() {
     } finally {
       setIsExporting(false);
     }
+  }
+
+  if (!auth.loading && !isGlobal && !selectedEnvironmentId) {
+    return (
+      <div className="text-center py-8 text-gray-500">Select a trade in the header</div>
+    );
   }
 
   if (loading) {
