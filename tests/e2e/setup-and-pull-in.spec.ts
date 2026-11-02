@@ -27,6 +27,22 @@ async function listTrades(page: Page): Promise<TradeRow[]> {
   return (await res.json()).data as TradeRow[];
 }
 
+// Trade statuses in workflow order; a transition moves one step in either direction.
+const STATUS_ORDER = ["PLANNING", "OPEN_FOR_PREFERENCES", "ASSIGNING", "FINALIZED", "COMPLETED"];
+
+/** Moves a trade to the target status one step at a time, asserting that every step succeeds. */
+async function moveTradeTo(page: Page, trade: TradeRow, from: string, target: string) {
+  let index = STATUS_ORDER.indexOf(from);
+  const goal = STATUS_ORDER.indexOf(target);
+  while (index !== goal) {
+    index += index < goal ? 1 : -1;
+    const res = await page.request.post(`/api/environments/${trade.id}/transition`, {
+      data: { targetStatus: STATUS_ORDER[index] },
+    });
+    expect(res.ok(), `${trade.name} transition to ${STATUS_ORDER[index]}`).toBeTruthy();
+  }
+}
+
 /** The header's trade switcher button. */
 function headerSwitcher(page: Page) {
   return page.locator("header").getByRole("button", { name: /Select a trade|›/ });
@@ -43,24 +59,27 @@ test.describe("Trade setup and pool pull-in", () => {
     await signInAs(page, FESTIVAL_ADMIN_PASSWORD);
     await openFestivalSetup(page);
 
-    await page.getByRole("button", { name: "+ New trade" }).click();
-    await expect(page.getByLabel("Start Date")).toHaveValue(FESTIVAL_START);
-    await expect(page.getByLabel("End Date")).toHaveValue(FESTIVAL_END);
+    try {
+      await page.getByRole("button", { name: "+ New trade" }).click();
+      await expect(page.getByLabel("Start Date")).toHaveValue(FESTIVAL_START);
+      await expect(page.getByLabel("End Date")).toHaveValue(FESTIVAL_END);
 
-    await page.getByLabel("Trade Name").fill(tradeName);
-    await page.getByRole("button", { name: "Create Trade" }).click();
+      await page.getByLabel("Trade Name").fill(tradeName);
+      await page.getByRole("button", { name: "Create Trade" }).click();
 
-    // The new trade appears in the list and opens in the editor with the festival's dates
-    await expect(page.getByRole("listitem").filter({ hasText: tradeName })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Update Trade" })).toBeVisible();
-    await expect(page.getByLabel("Start Date")).toHaveValue(FESTIVAL_START);
-    await expect(page.getByLabel("End Date")).toHaveValue(FESTIVAL_END);
-
-    // Remove the trade again so a rerun starts from the seeded state
-    const created = (await listTrades(page)).find((trade) => trade.name === tradeName);
-    expect(created).toBeDefined();
-    const res = await page.request.delete(`/api/environments/${created!.id}`);
-    expect(res.ok()).toBe(true);
+      // The new trade appears in the list and opens in the editor with the festival's dates
+      await expect(page.getByRole("listitem").filter({ hasText: tradeName })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Update Trade" })).toBeVisible();
+      await expect(page.getByLabel("Start Date")).toHaveValue(FESTIVAL_START);
+      await expect(page.getByLabel("End Date")).toHaveValue(FESTIVAL_END);
+    } finally {
+      // Remove the trade again so a rerun starts from the seeded state, also after a failed assertion
+      const created = (await listTrades(page)).find((trade) => trade.name === tradeName);
+      if (created) {
+        const res = await page.request.delete(`/api/environments/${created.id}`);
+        expect(res.ok(), "delete the trade this run created").toBeTruthy();
+      }
+    }
   });
 
   test("selecting a trade in setup selects it in the header, and back", async ({ page }) => {
@@ -98,11 +117,11 @@ test.describe("Trade setup and pool pull-in", () => {
     await signInAs(page, BAR_ADMIN_PASSWORD);
     const [bar] = await listTrades(page);
     expect(bar.name).toBe("Bar");
-    const originalStatus = bar.status;
-    const toAssigning = await page.request.post(`/api/environments/${bar.id}/transition`, {
-      data: { targetStatus: "ASSIGNING" },
-    });
-    expect(toAssigning.ok()).toBe(true);
+    // A run that was interrupted can leave Bar in another status; bring it back to the seeded one first
+    if (bar.status !== "OPEN_FOR_PREFERENCES") {
+      await moveTradeTo(page, bar, bar.status, "OPEN_FOR_PREFERENCES");
+    }
+    await moveTradeTo(page, bar, "OPEN_FOR_PREFERENCES", "ASSIGNING");
 
     try {
       await page.goto("/admin/shifts/schedule");
@@ -121,12 +140,11 @@ test.describe("Trade setup and pool pull-in", () => {
       await page.getByRole("button", { name: "Trade Members" }).click();
       await expect(page.getByText(alias, { exact: true })).toBeVisible();
     } finally {
-      // Put Bar back into the state the seed gave it
-      if (originalStatus === "OPEN_FOR_PREFERENCES") {
-        await page.request.post(`/api/environments/${bar.id}/transition`, {
-          data: { targetStatus: originalStatus },
-        });
-      }
+      // This run moved Bar to ASSIGNING, so put it back to the seeded state
+      const restore = await page.request.post(`/api/environments/${bar.id}/transition`, {
+        data: { targetStatus: "OPEN_FOR_PREFERENCES" },
+      });
+      expect(restore.ok(), "restore Bar to OPEN_FOR_PREFERENCES").toBeTruthy();
     }
   });
 });
