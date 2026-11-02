@@ -8,6 +8,7 @@ import {
   createSuccessResponse,
 } from "@/lib/api-errors";
 import { updateFestivalSchema } from "@/lib/validations/festival";
+import { assertNoStrandedTrades } from "@/lib/domain/trade-dates";
 import { FestivalRepository } from "@/lib/repositories/festival.repository";
 
 export const PUT = withAccess(
@@ -37,6 +38,14 @@ export const PUT = withAccess(
       ...(startDate !== undefined && { startDate: new Date(startDate) }),
       ...(endDate !== undefined && { endDate: new Date(endDate) }),
     };
+
+    // A date change must not leave a trade outside the new dates; checked before anything is written
+    if (data.startDate || data.endDate) {
+      await assertNoStrandedTrades(id, {
+        startDate: data.startDate instanceof Date ? data.startDate : before.startDate,
+        endDate: data.endDate instanceof Date ? data.endDate : before.endDate,
+      });
+    }
 
     if (adminPassword !== undefined) {
       if (adminPassword === null) {

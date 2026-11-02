@@ -12,6 +12,9 @@ const repo = vi.hoisted(() => ({
   update: vi.fn(),
 }));
 
+const db = vi.hoisted(() => ({ prisma: { environment: { findMany: vi.fn() } } }));
+vi.mock("@/lib/db", () => db);
+
 const access = vi.hoisted(() => ({
   requireAccess: vi.fn(async () => ({
     grants: [],
@@ -148,5 +151,35 @@ describe("PUT /api/festivals/[id]", () => {
     expect(audit.createAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({ action: "UPDATE", entityType: "FESTIVAL", before: festival, after: updated }),
     );
+  });
+
+  const put = (body: Record<string, unknown>) =>
+    new Request("http://localhost/api/festivals/fest-1", { method: "PUT", body: JSON.stringify(body) });
+
+  it("festival PUT that shrinks past a trade is 409 and names it", async () => {
+    repo.findById.mockResolvedValue(festival);
+    db.prisma.environment.findMany.mockResolvedValue([
+      { id: "e1", name: "Bar" },
+      { id: "e2", name: "Gate" },
+    ]);
+    const { PUT } = await import("@/app/api/festivals/[id]/route");
+
+    const res = await PUT(put({ endDate: "2026-06-22" }), context);
+
+    expect(res.status).toBe(409);
+    expect(JSON.stringify(await res.json())).toContain("Trades outside the new dates: Bar, Gate");
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  it("festival PUT that widens the range is 200", async () => {
+    repo.findById.mockResolvedValue(festival);
+    db.prisma.environment.findMany.mockResolvedValue([]);
+    repo.update.mockResolvedValue({ record: { ...festival, endDate: new Date("2026-06-30") }, adminPwVersion: 0 });
+    const { PUT } = await import("@/app/api/festivals/[id]/route");
+
+    const res = await PUT(put({ endDate: "2026-06-30" }), context);
+
+    expect(res.status).toBe(200);
+    expect(repo.update).toHaveBeenCalled();
   });
 });

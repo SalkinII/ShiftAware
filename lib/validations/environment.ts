@@ -21,12 +21,15 @@ const environmentBaseSchema = z.object({
 // Validation schema for creating an event
 export const createEnvironmentSchema = environmentBaseSchema
   .extend({
+    // A trade created without dates takes its festival's dates on the server
+    startDate: environmentBaseSchema.shape.startDate.optional(),
+    endDate: environmentBaseSchema.shape.endDate.optional(),
     festivalId: z
       .string({ required_error: "Festival is required" })
       .min(1, "Festival is required"),
   })
   .refine(
-    (data) => new Date(data.endDate) >= new Date(data.startDate),
+    (data) => !data.startDate || !data.endDate || new Date(data.endDate) >= new Date(data.startDate),
     {
       message: "End date must be after start date",
       path: ["endDate"],

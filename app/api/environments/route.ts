@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-errors";
 import { createEnvironmentSchema } from "@/lib/validations/environment";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
+import { assertTradeWithinFestival } from "@/lib/domain/trade-dates";
 import { FestivalRepository } from "@/lib/repositories/festival.repository";
 
 // Creating a trade needs the festival admin of the festival named in the body.
@@ -35,7 +36,7 @@ export const POST = withAccess("festivalAdmin", festivalFromBody, async (request
     );
   }
 
-  const { name, startDate, endDate, festivalId } = validation.data;
+  const { name, festivalId } = validation.data;
 
   const festivalRepo = new FestivalRepository();
   const festival = await festivalRepo.findById(festivalId);
@@ -47,6 +48,11 @@ export const POST = withAccess("festivalAdmin", festivalFromBody, async (request
     );
   }
 
+  // Dates left out are the festival's own; given dates must lie inside it
+  const startDate = validation.data.startDate ? new Date(validation.data.startDate) : festival.startDate;
+  const endDate = validation.data.endDate ? new Date(validation.data.endDate) : festival.endDate;
+  assertTradeWithinFestival({ startDate, endDate }, festival);
+
   const environmentRepo = new EnvironmentRepository();
 
   // Create event with config
@@ -54,8 +60,8 @@ export const POST = withAccess("festivalAdmin", festivalFromBody, async (request
     {
       name,
       festivalId,
-      startDate: new Date(startDate),
-      endDate: new Date(endDate),
+      startDate,
+      endDate,
       status: "PLANNING",
     },
     {

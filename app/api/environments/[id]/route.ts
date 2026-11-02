@@ -2,6 +2,8 @@ import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { assertPasswordAvailable, hashPassword } from "@/lib/auth/passwords";
 import { refreshOwnGrant } from "@/lib/auth/refresh-grant";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
+import { FestivalRepository } from "@/lib/repositories/festival.repository";
+import { assertTradeWithinFestival } from "@/lib/domain/trade-dates";
 import { assertEventStatusAllows } from "@/lib/domain/event-status";
 import {
   createErrorResponse,
@@ -43,6 +45,20 @@ export const PUT = withAccess(
     const eventData: Record<string, unknown> = { ...eventFields };
     if (startDate) eventData.startDate = new Date(startDate);
     if (endDate) eventData.endDate = new Date(endDate);
+
+    // A date change is checked as stored plus sent, before anything is written
+    if (startDate || endDate) {
+      const current = await environmentRepo.findById(id);
+      const festival = await new FestivalRepository().findById(current.festivalId);
+      if (!festival) return createNotFoundResponse("Festival");
+      assertTradeWithinFestival(
+        {
+          startDate: startDate ? new Date(startDate) : current.startDate,
+          endDate: endDate ? new Date(endDate) : current.endDate,
+        },
+        festival,
+      );
+    }
 
     // Remove id from the update payload (it's in the where clause)
     delete eventData.id;
