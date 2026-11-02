@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PasswordSetting } from "@/components/ui/PasswordSetting";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
@@ -247,21 +248,17 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
 
       {canSetTradePasswords && !isCreatingNew && selectedEnvironmentId && (
         <div className="grid grid-cols-2 gap-4">
-          <Input
+          <PasswordSetting
             label="Trade admin password"
-            type="password"
+            isSet={!!selectedEnvironment?.adminPasswordSet}
             value={adminPassword}
-            onChange={(e) => setAdminPassword(e.target.value)}
-            placeholder={selectedEnvironment?.adminPasswordSet ? "Set. Enter a new one to replace it" : "Not set"}
-            autoComplete="new-password"
+            onChange={setAdminPassword}
           />
-          <Input
+          <PasswordSetting
             label="Member password"
-            type="password"
+            isSet={!!selectedEnvironment?.memberPasswordSet}
             value={memberPassword}
-            onChange={(e) => setMemberPassword(e.target.value)}
-            placeholder={selectedEnvironment?.memberPasswordSet ? "Set. Enter a new one to replace it" : "Not set"}
-            autoComplete="new-password"
+            onChange={setMemberPassword}
           />
         </div>
       )}

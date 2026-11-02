@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PasswordSetting } from "@/components/ui/PasswordSetting";
 import { unwrapApiResponse } from "@/lib/api-errors";
 import { useAuthSummary } from "@/lib/auth-client";
 
@@ -240,13 +241,11 @@ function FestivalEditForm({
         />
       </div>
       {roles.includes("global") && (
-        <Input
+        <PasswordSetting
           label="Festival admin password"
-          type="password"
+          isSet={!!festival.adminPasswordSet}
           value={adminPassword}
-          onChange={(e) => setAdminPassword(e.target.value)}
-          placeholder={festival.adminPasswordSet ? "Set. Enter a new one to replace it" : "Not set"}
-          autoComplete="new-password"
+          onChange={setAdminPassword}
         />
       )}
       {error && (
