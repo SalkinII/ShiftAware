@@ -97,11 +97,11 @@ export function EnvironmentSelectionStep({
         onEnvironmentSelected(environmentId);
       } else {
         const error = await res.json();
-        alert(error.message || "Failed to join environment");
+        alert(error.message || "Failed to join trade");
       }
     } catch (error) {
       console.error("Failed to join environment:", error);
-      alert("Failed to join environment");
+      alert("Failed to join trade");
     }
   }
 
@@ -175,14 +175,14 @@ export function EnvironmentSelectionStep({
           Back
         </Button>
         <div className="flex-1 text-center">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Select Your Environment</h1>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Select Your Trade</h1>
           <p className="text-gray-500">Choose where you want to work</p>
         </div>
       </div>
 
       {registered.length > 0 && (
         <div className="space-y-4">
-          <h2 className="text-lg font-semibold text-gray-900">Your environments</h2>
+          <h2 className="text-lg font-semibold text-gray-900">Your trades</h2>
           <div className="grid grid-cols-1 gap-4">
             {registered.map((environment) => renderCard(environment, "select"))}
           </div>
@@ -192,7 +192,7 @@ export function EnvironmentSelectionStep({
       {joinable.length > 0 && (
         <div className="space-y-4 mt-8">
           <h2 className="text-lg font-semibold text-gray-900">
-            {registered.length > 0 ? "Join another" : "Join an environment"}
+            {registered.length > 0 ? "Join another" : "Join a trade"}
           </h2>
           <div className="grid grid-cols-1 gap-4">
             {joinable.map((environment) => renderCard(environment, "join"))}

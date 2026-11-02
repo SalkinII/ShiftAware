@@ -219,7 +219,7 @@ export function AttributeDefinitions({ festivalId: festivalIdProp }: { festivalI
     return (
       <Card className="p-8 text-center">
         <p className="text-sm text-amber-600">
-          Select an event from the header to manage attributes.
+          Select a trade from the header to manage attributes.
         </p>
       </Card>
     );
@@ -233,7 +233,7 @@ export function AttributeDefinitions({ festivalId: festivalIdProp }: { festivalI
             Team Attributes
           </h3>
           <p className="text-sm text-gray-500">
-            Questions asked of team members. Pick the ones this event needs.
+            Questions asked of team members. Pick the ones this trade needs.
           </p>
         </div>
         {selectedEnvironment && (

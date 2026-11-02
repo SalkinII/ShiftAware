@@ -110,7 +110,7 @@ export function CreateProfileForm({
       {attributeDefinitions.length > 0 && (
         <div className="space-y-4 pt-4 border-t border-gray-200">
           <h3 className="text-sm font-semibold text-gray-900">
-            Event-Specific Attributes
+            Trade-Specific Attributes
           </h3>
           {loadingAttributes ? (
             <div className="text-sm text-gray-500">Loading attributes...</div>

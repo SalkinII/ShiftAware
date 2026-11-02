@@ -42,7 +42,7 @@ export function AttributePromptModal({
           Complete Your Profile
         </h2>
         <p className="text-sm text-gray-500 mb-6">
-          Please fill in the required attributes for this event.
+          Please fill in the required attributes for this trade.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">

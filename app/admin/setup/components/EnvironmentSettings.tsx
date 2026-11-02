@@ -30,7 +30,7 @@ export function EnvironmentSettings({ festival, mode, onDone }: EnvironmentSetti
   const { selectedEnvironmentId, environments, loading } = useEnvironmentContext();
 
   if (loading) {
-    return <div className="text-gray-500">Loading events...</div>;
+    return <div className="text-gray-500">Loading trades...</div>;
   }
 
   if (mode === "new") {
@@ -106,7 +106,7 @@ function TradeEditor({
 
       if (res.ok) {
         const result = unwrapApiResponse<{ id: string }>(await res.json());
-        toast.success(isCreating ? "Environment created" : "Environment updated");
+        toast.success(isCreating ? "Trade created" : "Trade updated");
         setAdminPassword("");
         setMemberPassword("");
         setSavedCount((n) => n + 1);
@@ -117,10 +117,10 @@ function TradeEditor({
         }
       } else {
         const error = await res.json();
-        toast.error(error.message || "Failed to save environment");
+        toast.error(error.message || "Failed to save trade");
       }
     } catch {
-      toast.error("Failed to save environment");
+      toast.error("Failed to save trade");
     } finally {
       setSaving(false);
     }
@@ -134,18 +134,18 @@ function TradeEditor({
       const res = await fetch(`/api/environments/${trade.id}`, { method: "DELETE" });
 
       if (res.ok) {
-        toast.success("Environment deleted");
+        toast.success("Trade deleted");
         setSelectedEnvironmentId(null);
         await refreshEnvironments();
         setDeleteDialog({ isOpen: false, isLoading: false });
         onDone();
       } else {
         const errorData = await res.json();
-        toast.error(errorData.error || "Failed to delete environment");
+        toast.error(errorData.error || "Failed to delete trade");
         setDeleteDialog((prev) => ({ ...prev, isLoading: false }));
       }
     } catch {
-      toast.error("Failed to delete environment. Please try again.");
+      toast.error("Failed to delete trade. Please try again.");
       setDeleteDialog((prev) => ({ ...prev, isLoading: false }));
     }
   }
@@ -158,9 +158,9 @@ function TradeEditor({
           if (!deleteDialog.isLoading) setDeleteDialog({ isOpen: false, isLoading: false });
         }}
         onConfirm={confirmDelete}
-        title="Delete Environment"
+        title="Delete Trade"
         message={`This will permanently delete "${trade?.name}" along with all its shifts, assignments, preferences, and registrations. This cannot be undone.`}
-        confirmText="Delete Environment"
+        confirmText="Delete Trade"
         cancelText="Cancel"
         variant="destructive"
         isLoading={deleteDialog.isLoading}
@@ -168,7 +168,7 @@ function TradeEditor({
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-gray-900">
-            {trade ? `Editing: ${trade.name}` : "Create New Environment"}
+            {trade ? `Editing: ${trade.name}` : "Create New Trade"}
           </h2>
           {isCreating && (
             <button
@@ -184,7 +184,7 @@ function TradeEditor({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <Input
-              label="Environment Name"
+              label="Trade Name"
               placeholder="e.g., Bar"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -244,12 +244,12 @@ function TradeEditor({
               onClick={() => setDeleteDialog({ isOpen: true, isLoading: false })}
               disabled={saving || deleteDialog.isLoading}
             >
-              Delete Environment
+              Delete Trade
             </Button>
           )}
           <div className="ml-auto">
             <Button onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : isCreating ? "Create Environment" : "Update Environment"}
+              {saving ? "Saving..." : isCreating ? "Create Trade" : "Update Trade"}
             </Button>
           </div>
         </div>

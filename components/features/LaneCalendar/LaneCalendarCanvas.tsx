@@ -162,7 +162,7 @@ function LaneCalendarCanvasInner(
     onShiftUpdated,
     readOnly = false,
     shiftMutationLocked = false,
-    shiftMutationLockedMessage = "Shift editing is locked for the current event state",
+    shiftMutationLockedMessage = "Shift editing is locked for the current trade state",
     onVoteWant,
     onVoteDontWant,
     selectedMemberId,
@@ -400,7 +400,7 @@ function LaneCalendarCanvasInner(
   if (!eventStart || !eventEnd) {
     return (
       <div className="flex items-center justify-center h-96 text-gray-400">
-        Select an event to view the calendar
+        Select a trade to view the calendar
       </div>
     );
   }

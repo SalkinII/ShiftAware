@@ -233,7 +233,7 @@ function MobileSidebar({
         {environments.length > 0 && (
           <div>
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-4 mb-3">
-              Active environment
+              Active trade
             </p>
             <div className="px-4">
               <MemberEnvironmentSwitcher />
@@ -278,7 +278,7 @@ function MobileSidebar({
           }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider opacity-80 mb-1">
-            {isInAdminSection ? "Admin Mode" : "Current Event"}
+            {isInAdminSection ? "Admin Mode" : "Current Trade"}
           </p>
           {isInAdminSection ? (
             eventLoading ? (
@@ -287,7 +287,7 @@ function MobileSidebar({
               <p className="text-sm font-semibold truncate">{event.name}</p>
             ) : (
               <p className="text-sm font-semibold truncate opacity-70">
-                No event
+                No trade
               </p>
             )
           ) : eventLoading ? (
@@ -306,7 +306,7 @@ function MobileSidebar({
             </>
           ) : (
             <p className="text-sm font-semibold truncate opacity-70">
-              No event
+              No trade
             </p>
           )}
         </div>

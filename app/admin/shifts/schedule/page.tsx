@@ -133,7 +133,7 @@ export default function ShiftsPage() {
 
     if (res.ok) {
       toast.success(
-        `Event status changed to ${targetStatus.replace(/_/g, " ").toLowerCase()}`,
+        `Trade status changed to ${targetStatus.replace(/_/g, " ").toLowerCase()}`,
       );
       refreshEnvironments();
     } else {
@@ -334,7 +334,7 @@ export default function ShiftsPage() {
     const errors: Record<string, string> = {};
 
     if (!formData.environmentId) {
-      errors.environmentId = "Please select an event";
+      errors.environmentId = "Please select a trade";
     }
 
     if (eventTemplates && eventTemplates.length > 0 && !formData.templateId) {
@@ -373,7 +373,7 @@ export default function ShiftsPage() {
     e.preventDefault();
 
     if (!selectedEnvironmentId) {
-      toast.error("Please select an event first (use the menu on mobile)");
+      toast.error("Please select a trade first (use the menu on mobile)");
       return;
     }
 
@@ -442,7 +442,7 @@ export default function ShiftsPage() {
                 : issue.path || "unknown";
               // Map common field names to user-friendly labels
               const fieldMap: Record<string, string> = {
-                environmentId: "Event",
+                environmentId: "Trade",
                 startTime: "Start Time",
                 endTime: "End Time",
                 durationMinutes: "Duration",
@@ -661,7 +661,7 @@ export default function ShiftsPage() {
         }
         message={
           pendingTransitionStatus
-            ? `Are you sure you want to ${(STATUS_ACTION_LABELS[pendingTransitionStatus]?.label || pendingTransitionStatus).toLowerCase()}? This will change the event workflow state.`
+            ? `Are you sure you want to ${(STATUS_ACTION_LABELS[pendingTransitionStatus]?.label || pendingTransitionStatus).toLowerCase()}? This will change the trade workflow state.`
             : ""
         }
         confirmText="Confirm"
@@ -674,14 +674,14 @@ export default function ShiftsPage() {
               Shift Configuration
             </h1>
             <p className="text-gray-500 font-medium">
-              Define and manage event shift requirements
+              Define and manage trade shift requirements
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-3 min-w-0">
               {!selectedEnvironmentId && (
                 <span className="text-sm text-amber-600 bg-amber-50 px-4 py-2 rounded-lg shrink-0">
-                  Select an event (header or menu)
+                  Select a trade (header or menu)
                 </span>
               )}
               {selectedEnvironment && (
@@ -831,7 +831,7 @@ export default function ShiftsPage() {
                   <div className="p-12 text-center text-gray-400">
                     <Calendar className="w-12 h-12 mx-auto mb-4 opacity-50" />
                     <p className="font-medium">
-                      Select an event to view the calendar
+                      Select a trade to view the calendar
                     </p>
                   </div>
                 ) : (
@@ -924,7 +924,7 @@ export default function ShiftsPage() {
                       aria-label="Create new shift form"
                     >
                       <div className="text-sm font-medium text-gray-700 bg-gray-50 px-4 py-3 rounded-lg">
-                        Event:{" "}
+                        Trade:{" "}
                         <span className="font-bold">{selectedEnvironment.name}</span>
                       </div>
                       {eventTemplates && eventTemplates.length > 0 ? (
@@ -1287,12 +1287,12 @@ export default function ShiftsPage() {
                   >
                     {selectedEnvironment ? (
                       <div className="text-sm font-medium text-gray-700 bg-gray-50 px-4 py-3 rounded-lg">
-                        Event:{" "}
+                        Trade:{" "}
                         <span className="font-bold">{selectedEnvironment.name}</span>
                       </div>
                     ) : (
                       <div className="text-sm text-amber-600 bg-amber-50 px-4 py-3 rounded-lg">
-                        Select an event from the header first
+                        Select a trade from the header first
                       </div>
                     )}
 

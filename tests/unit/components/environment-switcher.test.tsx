@@ -45,11 +45,11 @@ describe("EnvironmentSwitcher", () => {
   it("closes on outside mousedown", () => {
     renderSwitcher();
     openPanel();
-    expect(screen.getByText("Your Environments")).toBeInTheDocument();
+    expect(screen.getByText("Your Trades")).toBeInTheDocument();
 
     fireEvent.mouseDown(document.body);
 
-    expect(screen.queryByText("Your Environments")).not.toBeInTheDocument();
+    expect(screen.queryByText("Your Trades")).not.toBeInTheDocument();
   });
 
   it("stays open on a mousedown inside the panel", () => {
@@ -58,7 +58,7 @@ describe("EnvironmentSwitcher", () => {
 
     fireEvent.mouseDown(screen.getByRole("button", { name: /Gate/ }));
 
-    expect(screen.getByText("Your Environments")).toBeInTheDocument();
+    expect(screen.getByText("Your Trades")).toBeInTheDocument();
   });
 
   it("closes on Escape", () => {
@@ -67,7 +67,7 @@ describe("EnvironmentSwitcher", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
 
-    expect(screen.queryByText("Your Environments")).not.toBeInTheDocument();
+    expect(screen.queryByText("Your Trades")).not.toBeInTheDocument();
   });
 
   it("groups two festivals with the same name separately", () => {

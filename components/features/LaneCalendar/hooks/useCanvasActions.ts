@@ -145,7 +145,7 @@ export function useCanvasActions({
         } else {
           const data = await res.json().catch(() => ({}));
           if (res.status === 403) {
-            toast.error("Shifts can't be edited in the current event state");
+            toast.error("Shifts can't be edited in the current trade state");
           } else {
             toast.error(data.error || "Failed to create shift");
           }
@@ -209,7 +209,7 @@ export function useCanvasActions({
         } else {
           const data = await res.json().catch(() => ({}));
           if (res.status === 403) {
-            toast.error("Shifts can't be edited in the current event state");
+            toast.error("Shifts can't be edited in the current trade state");
           } else {
             toast.error(data.error || "Failed to update shift");
           }
@@ -314,7 +314,7 @@ export function useCanvasActions({
         } else {
           const data = await res.json().catch(() => ({}));
           if (res.status === 403) {
-            toast.error("Shifts can't be edited in the current event state");
+            toast.error("Shifts can't be edited in the current trade state");
           } else if (data.details && Array.isArray(data.details)) {
             const detailMsg = data.details
               .map((d: { message?: string }) => d.message)

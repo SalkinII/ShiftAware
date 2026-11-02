@@ -236,7 +236,7 @@ describe("password fields after a save", () => {
 
     fireEvent.click(screen.getAllByRole("button", { name: "Reset" })[0]);
     fireEvent.change(screen.getByLabelText("Trade admin password"), { target: { value: "new-secret" } });
-    fireEvent.click(screen.getByRole("button", { name: "Update Environment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update Trade" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));

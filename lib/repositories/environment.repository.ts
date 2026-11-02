@@ -49,12 +49,12 @@ export class EnvironmentRepository extends BaseRepository {
         include: { shifts: { select: { id: true } }, config: true },
       });
       if (!event) {
-        this.throwFormattedException("NOT_FOUND", `Event ${id} not found`);
+        this.throwFormattedException("NOT_FOUND", `Trade ${id} not found`);
       }
       return toEnvironmentRecord(event);
     } catch (error) {
       if (error instanceof RepositoryError) throw error;
-      throw this.handlePrismaError(error, "Failed to fetch event with shifts");
+      throw this.handlePrismaError(error, "Failed to fetch trade with shifts");
     }
   }
 
@@ -66,7 +66,7 @@ export class EnvironmentRepository extends BaseRepository {
       });
 
       if (!event) {
-        this.throwFormattedException("NOT_FOUND", `Event ${id} not found`);
+        this.throwFormattedException("NOT_FOUND", `Trade ${id} not found`);
       }
 
       return toEnvironmentRecord(event);
@@ -74,7 +74,7 @@ export class EnvironmentRepository extends BaseRepository {
       if (error instanceof Error && error.message.includes("not found")) {
         throw error;
       }
-      throw this.handlePrismaError(error, "Failed to fetch event");
+      throw this.handlePrismaError(error, "Failed to fetch trade");
     }
   }
 
@@ -87,7 +87,7 @@ export class EnvironmentRepository extends BaseRepository {
       });
       return rows.map((row) => toEnvironmentRecord(row));
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to fetch events");
+      throw this.handlePrismaError(error, "Failed to fetch trades");
     }
   }
 
@@ -100,7 +100,7 @@ export class EnvironmentRepository extends BaseRepository {
         }),
       );
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to create event");
+      throw this.handlePrismaError(error, "Failed to create trade");
     }
   }
 
@@ -121,7 +121,7 @@ export class EnvironmentRepository extends BaseRepository {
         versions: { admin: row.adminPwVersion, member: row.memberPwVersion },
       };
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to update event");
+      throw this.handlePrismaError(error, "Failed to update trade");
     }
   }
 
@@ -129,7 +129,7 @@ export class EnvironmentRepository extends BaseRepository {
     try {
       return await prisma.environment.delete({ where: { id } });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to delete event");
+      throw this.handlePrismaError(error, "Failed to delete trade");
     }
   }
 
@@ -189,7 +189,7 @@ export class EnvironmentRepository extends BaseRepository {
         });
       });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to permanently delete event");
+      throw this.handlePrismaError(error, "Failed to permanently delete trade");
     }
   }
 
@@ -202,7 +202,7 @@ export class EnvironmentRepository extends BaseRepository {
       });
       return rows.map((row) => toEnvironmentRecord(row));
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to fetch events with stats");
+      throw this.handlePrismaError(error, "Failed to fetch trades with stats");
     }
   }
 
@@ -232,7 +232,7 @@ export class EnvironmentRepository extends BaseRepository {
       });
       return fallback && toEnvironmentRecord(fallback);
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to fetch current event");
+      throw this.handlePrismaError(error, "Failed to fetch current trade");
     }
   }
 
@@ -261,7 +261,7 @@ export class EnvironmentRepository extends BaseRepository {
         );
       });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to create event with config");
+      throw this.handlePrismaError(error, "Failed to create trade with config");
     }
   }
 }

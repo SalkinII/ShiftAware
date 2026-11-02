@@ -47,9 +47,9 @@ export async function assertEventStatusAllows(
   client: Prisma.TransactionClient = prisma,
 ): Promise<void> {
   const event = await client.environment.findUnique({ where: { id: environmentId }, select: { status: true } });
-  if (!event) throw new StatusGuardError("Event not found");
+  if (!event) throw new StatusGuardError("Trade not found");
   if (!PERMISSION_MAP[event.status]?.[action]) {
-    throw new StatusGuardError(`Action not allowed: event status is ${event.status}`);
+    throw new StatusGuardError(`Action not allowed: trade status is ${event.status}`);
   }
 }
 

@@ -96,7 +96,7 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
           },
         );
         if (res.ok) {
-          toast.success("Template unassigned from event");
+          toast.success("Template unassigned from trade");
           loadTemplates();
         } else {
           const error = await res.json();
@@ -110,7 +110,7 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
           body: JSON.stringify({ templateId }),
         });
         if (res.ok) {
-          toast.success("Template assigned to event");
+          toast.success("Template assigned to trade");
           loadTemplates();
         } else {
           const error = await res.json();
@@ -213,7 +213,7 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
   if (!selectedEnvironmentId) {
     return (
       <div className="text-center py-8 text-gray-500">
-        Please select an event from the header dropdown to manage templates.
+        Please select a trade from the header dropdown to manage templates.
       </div>
     );
   }
@@ -230,7 +230,7 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
             Shift Templates
           </h3>
           <p className="text-sm text-gray-500">
-            Assign templates from the festival library to this event, or add new ones to the library
+            Assign templates from the festival library to this trade, or add new ones to the library
           </p>
         </div>
         {!editingId && festivalId && (
@@ -309,7 +309,7 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
           Global Templates
         </h4>
         <p className="text-sm text-gray-500 mb-4">
-          Check templates to assign them to this event
+          Check templates to assign them to this trade
         </p>
         <div className="space-y-2">
           {globalTemplates.length === 0 ? (

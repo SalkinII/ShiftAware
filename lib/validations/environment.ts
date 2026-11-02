@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Base object schema (without cross-field refinement) so .partial() works
 const environmentBaseSchema = z.object({
-  name: z.string().min(1, "Event name is required").max(100),
+  name: z.string().min(1, "Trade name is required").max(100),
   status: z
     .enum([
       "PLANNING",
@@ -42,7 +42,7 @@ const passwordField = z.string().min(8, "Password must be at least 8 characters"
 export const updateEnvironmentSchema = environmentBaseSchema
   .partial()
   .extend({
-    id: z.string().min(1, "Event ID is required"),
+    id: z.string().min(1, "Trade ID is required"),
     adminPassword: passwordField,
     memberPassword: passwordField,
   })

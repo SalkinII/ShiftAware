@@ -238,7 +238,7 @@ export function DistributionSettings() {
 
   const handlePreview = async () => {
     if (!selectedEnvironmentId) {
-      toast.error("Please select an event first");
+      toast.error("Please select a trade first");
       return;
     }
 
@@ -311,7 +311,7 @@ export function DistributionSettings() {
 
   const handleSave = async () => {
     if (!selectedEnvironmentId) {
-      toast.error("Please select an event first");
+      toast.error("Please select a trade first");
       return;
     }
 
@@ -353,7 +353,7 @@ export function DistributionSettings() {
   if (!selectedEnvironmentId) {
     return (
       <div className="text-center py-8 text-gray-500">
-        Please select an event from the header dropdown to configure allocation
+        Please select a trade from the header dropdown to configure allocation
         settings.
       </div>
     );
@@ -813,7 +813,7 @@ export function DistributionSettings() {
         {selectedEnvironment &&
           !canRunAlgorithm(selectedEnvironment.status as EnvironmentStatus) && (
             <p className="text-sm text-gray-400 pt-4 border-t">
-              Algorithm can only run when event status is &quot;Assigning&quot;.
+              Algorithm can only run when trade status is &quot;Assigning&quot;.
               Current status:{" "}
               {selectedEnvironment.status.replace(/_/g, " ").toLowerCase()}
             </p>

@@ -55,7 +55,7 @@ export class ShiftTemplateRepository extends BaseRepository {
         orderBy: { createdAt: "desc" },
       });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to fetch event templates");
+      throw this.handlePrismaError(error, "Failed to fetch trade templates");
     }
   }
 

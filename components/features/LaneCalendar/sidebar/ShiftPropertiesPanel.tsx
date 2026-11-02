@@ -151,7 +151,7 @@ export function ShiftPropertiesPanel({
       onUpdated();
     } else {
       if (res.status === 403) {
-        toast.error("Shifts can't be edited in the current event state");
+        toast.error("Shifts can't be edited in the current trade state");
       } else {
         toast.error("Failed to update shift");
       }
@@ -254,7 +254,7 @@ export function ShiftPropertiesPanel({
       onUpdated();
     } else {
       if (res.status === 403) {
-        toast.error("Shifts can't be deleted in the current event state");
+        toast.error("Shifts can't be deleted in the current trade state");
       } else {
         toast.error("Failed to delete shift");
       }

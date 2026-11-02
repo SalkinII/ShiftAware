@@ -20,7 +20,7 @@ export class EnvironmentMetadataRepository extends BaseRepository {
         eventSpecific: [],
       };
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to fetch event templates");
+      throw this.handlePrismaError(error, "Failed to fetch trade templates");
     }
   }
 
@@ -42,7 +42,7 @@ export class EnvironmentMetadataRepository extends BaseRepository {
         where: { environmentId_templateId: { environmentId, templateId } },
       });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to find event template");
+      throw this.handlePrismaError(error, "Failed to find trade template");
     }
   }
 
@@ -52,7 +52,7 @@ export class EnvironmentMetadataRepository extends BaseRepository {
         where: { environmentId_templateId: { environmentId, templateId } },
       });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to delete event template");
+      throw this.handlePrismaError(error, "Failed to delete trade template");
     }
   }
 
@@ -83,7 +83,7 @@ export class EnvironmentMetadataRepository extends BaseRepository {
       });
       return requirements.map((r) => ({ ...r.definition, required: r.required }));
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to fetch event attributes");
+      throw this.handlePrismaError(error, "Failed to fetch trade attributes");
     }
   }
 

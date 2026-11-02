@@ -133,7 +133,7 @@ describe("SetupPage festival and trades", () => {
     render(<SetupPage />);
 
     expect(((await screen.findByLabelText("Festival name")) as HTMLInputElement).value).toBe("Moonrise");
-    expect((screen.getByLabelText(/Environment Name/) as HTMLInputElement).value).toBe("Stage");
+    expect((screen.getByLabelText(/Trade Name/) as HTMLInputElement).value).toBe("Stage");
   });
 
   it("selecting a trade in the list selects it in the header context", async () => {
@@ -149,7 +149,7 @@ describe("SetupPage festival and trades", () => {
     ctx.selectedEnvironmentId = "env-bar";
     const { rerender } = render(<SetupPage />);
     expect(((await screen.findByLabelText("Festival name")) as HTMLInputElement).value).toBe("Starlight");
-    expect((screen.getByLabelText(/Environment Name/) as HTMLInputElement).value).toBe("Bar");
+    expect((screen.getByLabelText(/Trade Name/) as HTMLInputElement).value).toBe("Bar");
 
     ctx.selectedEnvironmentId = "env-stage";
     rerender(<SetupPage />);
@@ -158,7 +158,7 @@ describe("SetupPage festival and trades", () => {
       expect((screen.getByLabelText("Festival name") as HTMLInputElement).value).toBe("Moonrise"),
     );
     expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("fest-2");
-    expect((screen.getByLabelText(/Environment Name/) as HTMLInputElement).value).toBe("Stage");
+    expect((screen.getByLabelText(/Trade Name/) as HTMLInputElement).value).toBe("Stage");
     expect(screen.queryByDisplayValue("Bar")).toBeNull();
     expect(screen.queryByDisplayValue("Starlight")).toBeNull();
     expect(screen.getByRole("button", { name: /Stage/ }).getAttribute("aria-current")).toBe("true");
@@ -176,7 +176,7 @@ describe("SetupPage festival and trades", () => {
     await waitFor(() =>
       expect((screen.getByLabelText("Festival name") as HTMLInputElement).value).toBe("Starlight"),
     );
-    expect(screen.queryByLabelText(/Environment Name/)).toBeNull();
+    expect(screen.queryByLabelText(/Trade Name/)).toBeNull();
   });
 
   it("with no trade selected there is no editable form", async () => {
@@ -185,7 +185,7 @@ describe("SetupPage festival and trades", () => {
 
     expect(await screen.findByRole("button", { name: /Gate/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Update/ })).toBeNull();
-    expect(screen.queryByLabelText(/Environment Name/)).toBeNull();
+    expect(screen.queryByLabelText(/Trade Name/)).toBeNull();
     expect(screen.queryByText(/Select an environment from the header/)).toBeNull();
   });
 
@@ -195,7 +195,7 @@ describe("SetupPage festival and trades", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "+ New trade" }));
 
-    expect((screen.getByLabelText(/Environment Name/) as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText(/Trade Name/) as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText(/Start Date/) as HTMLInputElement).value).toBe("2026-06-20");
     expect((screen.getByLabelText(/End Date/) as HTMLInputElement).value).toBe("2026-06-24");
   });
@@ -221,7 +221,7 @@ describe("SetupPage festival and trades", () => {
 
     render(<SetupPage />);
 
-    expect((screen.getByLabelText(/Environment Name/) as HTMLInputElement).value).toBe("Bar");
+    expect((screen.getByLabelText(/Trade Name/) as HTMLInputElement).value).toBe("Bar");
     expect(screen.getByLabelText("Trade admin password")).toBeTruthy();
     expect(screen.getByLabelText("Member password")).toBeTruthy();
     expect(screen.queryByRole("combobox")).toBeNull();
@@ -236,7 +236,7 @@ describe("SetupPage festival and trades", () => {
 
     render(<SetupPage />);
 
-    expect(screen.queryByLabelText(/Environment Name/)).toBeNull();
+    expect(screen.queryByLabelText(/Trade Name/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Update|Create/ })).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
   });

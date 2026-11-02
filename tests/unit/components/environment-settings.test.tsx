@@ -63,10 +63,10 @@ describe("EnvironmentSettings", () => {
     ctx.environments = [];
   });
 
-  it("labels the submit button Create Environment while creating one", () => {
+  it("labels the submit button Create Trade while creating one", () => {
     render(<EnvironmentSettings festival={fest1} mode="new" onDone={vi.fn()} />);
 
-    expect(screen.getByRole("button", { name: "Create Environment" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create Trade" })).toBeTruthy();
   });
 
   it("a new trade starts with the festival's dates", () => {
@@ -80,7 +80,7 @@ describe("EnvironmentSettings", () => {
     render(<EnvironmentSettings festival={fest1} mode="edit" onDone={vi.fn()} />);
 
     expect(screen.queryByRole("button", { name: /Update/ })).toBeNull();
-    expect(screen.queryByLabelText(/Environment Name/)).toBeNull();
+    expect(screen.queryByLabelText(/Trade Name/)).toBeNull();
     expect(screen.queryByText(/Select an environment from the header/)).toBeNull();
   });
 
@@ -89,7 +89,7 @@ describe("EnvironmentSettings", () => {
     ctx.environments = [bar, stage];
     render(<EnvironmentSettings festival={fest1} mode="edit" onDone={vi.fn()} />);
 
-    expect(screen.queryByLabelText(/Environment Name/)).toBeNull();
+    expect(screen.queryByLabelText(/Trade Name/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Update/ })).toBeNull();
   });
 
@@ -124,7 +124,7 @@ describe("EnvironmentSettings", () => {
 
     ctx.selectedEnvironmentId = "env-stage";
     rerender(<EnvironmentSettings festival={fest2} mode="edit" onDone={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Update Environment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update Trade" }));
 
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
     const [url, init] = fetchSpy.mock.calls[0];
@@ -140,8 +140,8 @@ describe("EnvironmentSettings", () => {
     const onDone = vi.fn();
     render(<EnvironmentSettings festival={fest1} mode="new" onDone={onDone} />);
 
-    fireEvent.change(screen.getByLabelText(/Environment Name/), { target: { value: "Kiosk" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create Environment" }));
+    fireEvent.change(screen.getByLabelText(/Trade Name/), { target: { value: "Kiosk" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create Trade" }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     const [url, init] = fetchSpy.mock.calls[0];

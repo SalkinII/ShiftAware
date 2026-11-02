@@ -596,10 +596,10 @@ export default function UserCalendarPage() {
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
         <Calendar className="w-16 h-16 text-gray-400 mb-4" />
         <h2 className="text-xl font-bold text-gray-900 mb-2">
-          No Event Selected
+          No Trade Selected
         </h2>
         <p className="text-gray-500 mb-6">
-          Go to the identity page to select your event.
+          Go to the identity page to select your trade.
         </p>
         <a
           href="/app/identity"
@@ -632,7 +632,7 @@ export default function UserCalendarPage() {
           </p>
           {selectedEnvironment && (
             <p className="text-xs text-gray-400 mt-1">
-              Event:{" "}
+              Trade:{" "}
               <span className="font-medium text-gray-600">
                 {selectedEnvironment.name}
               </span>

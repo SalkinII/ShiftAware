@@ -189,7 +189,7 @@ export class ShiftRepository extends BaseRepository {
         orderBy: { startTime: "asc" },
       });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to fetch shifts for event");
+      throw this.handlePrismaError(error, "Failed to fetch shifts for trade");
     }
   }
 

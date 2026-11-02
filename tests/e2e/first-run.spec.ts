@@ -31,10 +31,10 @@ test("first run: admin builds a festival, a member joins and answers, admin sees
 
   // 3. Create the environment "Bar" inside it
   await admin.getByRole("button", { name: "+ New trade" }).click();
-  await admin.getByLabel("Environment Name", { exact: true }).fill("Bar");
+  await admin.getByLabel("Trade Name", { exact: true }).fill("Bar");
   await admin.getByLabel("Start Date", { exact: true }).fill("2026-07-01");
   await admin.getByLabel("End Date", { exact: true }).fill("2026-07-03");
-  await admin.getByRole("button", { name: "Create Environment" }).click();
+  await admin.getByRole("button", { name: "Create Trade" }).click();
 
   const environments = await (await admin.request.get("/api/environments")).json();
   const bar = environments.data.find((e: { name: string }) => e.name === "Bar");

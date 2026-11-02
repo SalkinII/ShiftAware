@@ -84,6 +84,6 @@ describe("SchedulePage – status transition confirmation", () => {
 
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText(/change the event workflow state/i)).toBeInTheDocument();
+    expect(screen.getByText(/change the trade workflow state/i)).toBeInTheDocument();
   });
 });

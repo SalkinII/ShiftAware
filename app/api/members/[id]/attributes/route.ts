@@ -49,7 +49,7 @@ export const POST = withAccess("any", () => "session", async (request: Request,
 
   if (!definition) {
     return createNotFoundResponse(
-      `Attribute definition '${validated.key}' not found for this event`,
+      `Attribute definition '${validated.key}' not found for this trade`,
     );
   }
 

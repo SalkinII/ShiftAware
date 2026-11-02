@@ -55,7 +55,7 @@ export const POST = withAccess("member", byEnvironmentPath, async (request: Requ
   if (existing) {
     return createErrorResponse(
       null,
-      "Member already registered for this event",
+      "Member already registered for this trade",
       409,
     );
   }

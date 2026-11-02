@@ -443,7 +443,7 @@ describe("DistributionHeatmap", () => {
     );
 
     const cell = await screen.findByTitle(/blocked/);
-    expect(cell.title).toContain("another event");
+    expect(cell.title).toContain("another trade");
   });
 
   it("renders a blackout_window-blocked cell as blocked", async () => {

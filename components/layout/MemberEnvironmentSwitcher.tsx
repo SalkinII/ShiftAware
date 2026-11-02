@@ -72,7 +72,7 @@ export function MemberEnvironmentSwitcher() {
       `/api/environments/${environmentId}/members/${selectedMemberId}/missing-attributes`,
     ).catch(() => null);
     if (!res?.ok) {
-      toast.error("Could not check this environment's questions. Try again.");
+      toast.error("Could not check this trade's questions. Try again.");
       return;
     }
     const { missing, answers } = (await res.json()).data;

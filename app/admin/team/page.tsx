@@ -18,7 +18,7 @@ export default function TeamPage() {
 
   const tabs = [
     { id: "directory" as TabType, label: "Member Directory", icon: UserCog },
-    { id: "members" as TabType, label: "Event Members", icon: Users },
+    { id: "members" as TabType, label: "Trade Members", icon: Users },
     {
       id: "allocation" as TabType,
       label: "Allocation & Distribution",
@@ -75,9 +75,9 @@ export default function TeamPage() {
               />
             ) : (
               <div className="text-center py-8 text-gray-500">
-                <p className="font-medium">No event selected</p>
+                <p className="font-medium">No trade selected</p>
                 <p className="text-sm mt-1">
-                  Choose an event using the selector in the header (desktop) or
+                  Choose a trade using the selector in the header (desktop) or
                   the menu sidebar (mobile).
                 </p>
               </div>
@@ -97,9 +97,9 @@ export default function TeamPage() {
           ) : (
             <Card className="p-6">
               <div className="text-center py-8 text-gray-500">
-                <p className="font-medium">No event selected</p>
+                <p className="font-medium">No trade selected</p>
                 <p className="text-sm mt-1">
-                  Choose an event using the selector in the header (desktop) or
+                  Choose a trade using the selector in the header (desktop) or
                   the menu sidebar (mobile).
                 </p>
               </div>

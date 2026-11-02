@@ -39,6 +39,6 @@ describe("MemberListByEvent – remove member confirmation", () => {
 
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText(/remove this member from the event/i)).toBeInTheDocument();
+    expect(screen.getByText(/remove this member from the trade/i)).toBeInTheDocument();
   });
 });

@@ -100,9 +100,9 @@ describe("TeamPage – Member Directory tab", () => {
     expect(screen.getByTestId("member-management")).toBeInTheDocument();
   });
 
-  it("renames the event-scoped tab to Event Members", () => {
+  it("renames the event-scoped tab to Trade Members", () => {
     render(<TeamPage />);
-    expect(screen.getByText("Event Members")).toBeInTheDocument();
+    expect(screen.getByText("Trade Members")).toBeInTheDocument();
     expect(screen.queryByText("Team Members")).not.toBeInTheDocument();
   });
 });

@@ -11,7 +11,7 @@ export const GET = withAccess("any", () => "session", async (_request, _ctx, acc
   const event = await environmentRepo.findCurrent({ environmentIds: access.accessibleEnvironmentIds });
 
   if (!event) {
-    return createNotFoundResponse("Event");
+    return createNotFoundResponse("Trade");
   }
 
   return createSuccessResponse(event);

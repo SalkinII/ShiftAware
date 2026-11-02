@@ -44,7 +44,7 @@ export const POST = withAccess("envAdmin", byEnvironmentPath, async (request: Re
       targetStatus === "OPEN_FOR_PREFERENCES"
     ) {
       if (!event.shifts || event.shifts.length === 0) {
-        throw new Error("Cannot publish: event must have at least 1 shift");
+        throw new Error("Cannot publish: trade must have at least 1 shift");
       }
     }
   }

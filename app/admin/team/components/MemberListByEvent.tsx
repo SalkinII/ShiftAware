@@ -139,7 +139,7 @@ export function MemberListByEvent({
       });
 
       if (res.ok) {
-        toast.success("Member added to event");
+        toast.success("Member added to trade");
         setShowAddPicker(false);
         if (attributeDefinitions.length > 0) {
           setPendingAttributeMember({ memberId, alias: memberAlias });
@@ -198,7 +198,7 @@ export function MemberListByEvent({
       );
 
       if (res.ok) {
-        toast.success("Member removed from event");
+        toast.success("Member removed from trade");
         loadMembers();
       } else {
         const error = await res.json();
@@ -245,7 +245,7 @@ export function MemberListByEvent({
         );
       }
 
-      toast.success("Member created and registered for event");
+      toast.success("Member created and registered for trade");
       setShowCreateForm(false);
       loadMembers();
     } catch (error) {
@@ -298,7 +298,7 @@ export function MemberListByEvent({
       <div className="grid gap-3">
         {filteredMembers.length === 0 ? (
           <Card className="p-8 text-center text-gray-500">
-            No members registered for this event yet
+            No members registered for this trade yet
           </Card>
         ) : (
           filteredMembers.map((member) => (
@@ -412,10 +412,10 @@ export function MemberListByEvent({
         <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
           <Card className="max-w-md w-full bg-white p-6">
             <h3 className="text-lg font-bold text-gray-900 mb-1">
-              Event Attributes for {pendingAttributeMember.alias}
+              Trade Attributes for {pendingAttributeMember.alias}
             </h3>
             <p className="text-sm text-gray-500 mb-4">
-              Fill in event-specific attributes. You can skip and edit later.
+              Fill in trade-specific attributes. You can skip and edit later.
             </p>
             <div className="space-y-4 max-h-80 overflow-y-auto">
               {attributeDefinitions.map((attr) => (
@@ -472,7 +472,7 @@ export function MemberListByEvent({
         onClose={() => setPendingRemoveId(null)}
         onConfirm={confirmRemoveMember}
         title="Remove member"
-        message="Remove this member from the event? Their shifts will be unassigned."
+        message="Remove this member from the trade? Their shifts will be unassigned."
         confirmText="Remove"
         variant="destructive"
       />

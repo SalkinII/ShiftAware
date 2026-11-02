@@ -109,7 +109,7 @@ export const DELETE = withAccess("festivalAdmin", byEnvironmentPath, async (requ
 
   const event = await environmentRepo.findById(id);
   if (!event) {
-    return createNotFoundResponse("Event");
+    return createNotFoundResponse("Trade");
   }
 
   await assertEventStatusAllows(id, "EVENT_DELETE");

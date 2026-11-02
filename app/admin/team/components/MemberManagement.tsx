@@ -334,7 +334,7 @@ export function MemberManagement() {
         }}
         onConfirm={confirmDelete}
         title="Deactivate Member"
-        message={`Are you sure you want to deactivate "${deleteDialog.memberName}"? This will remove all their shift assignments, preferences, and event registrations for active events. Completed event history is preserved. This action can be reversed by reactivating the member, but assignments will need to be replanned.`}
+        message={`Are you sure you want to deactivate "${deleteDialog.memberName}"? This will remove all their shift assignments, preferences, and trade registrations for active trades. Completed trade history is preserved. This action can be reversed by reactivating the member, but assignments will need to be replanned.`}
         confirmText="Deactivate"
         cancelText="Cancel"
         variant="destructive"
@@ -354,7 +354,7 @@ export function MemberManagement() {
         }}
         onConfirm={confirmPermanentDelete}
         title="Permanently Delete Member"
-        message={`This will permanently delete "${permanentDeleteDialog.memberName}" and remove all their preferences, assignments, and event registrations. This cannot be undone.`}
+        message={`This will permanently delete "${permanentDeleteDialog.memberName}" and remove all their preferences, assignments, and trade registrations. This cannot be undone.`}
         confirmText="Delete Permanently"
         cancelText="Cancel"
         variant="destructive"

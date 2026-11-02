@@ -96,12 +96,12 @@ export function EnvironmentSwitcher({
       >
         {activeEnvironment
           ? `${activeEnvironment.festivalName} › ${activeEnvironment.name}`
-          : "Select an environment"}
+          : "Select a trade"}
         <ChevronDown className="w-4 h-4 text-gray-400" />
       </button>
       {open && (
         <div className="absolute z-20 mt-1 w-80 rounded-lg border border-gray-200 bg-white shadow-lg p-2">
-          <p className="px-2 py-1 text-xs font-semibold text-gray-400 uppercase">Your Environments</p>
+          <p className="px-2 py-1 text-xs font-semibold text-gray-400 uppercase">Your Trades</p>
           {myGroups.map((group) => (
             <div key={group.festivalId}>
               {showFestivalHeadings && (

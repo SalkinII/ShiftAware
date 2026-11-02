@@ -47,7 +47,7 @@ export const POST = withAccess("envAdmin", byEnvironmentPath, async (request: Re
   if (existing) {
     return createErrorResponse(
       null,
-      "Template already assigned to this event",
+      "Template already assigned to this trade",
       409,
     );
   }

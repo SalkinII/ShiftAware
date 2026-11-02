@@ -19,7 +19,7 @@ export class EnvironmentConfigRepository extends BaseRepository {
         },
       });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to fetch event config");
+      throw this.handlePrismaError(error, "Failed to fetch trade config");
     }
   }
 
@@ -42,7 +42,7 @@ export class EnvironmentConfigRepository extends BaseRepository {
         },
       });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to upsert event config");
+      throw this.handlePrismaError(error, "Failed to upsert trade config");
     }
   }
 }

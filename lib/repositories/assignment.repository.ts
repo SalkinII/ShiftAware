@@ -104,7 +104,7 @@ export class AssignmentRepository extends BaseRepository {
     } catch (error) {
       throw this.handlePrismaError(
         error,
-        "Failed to delete assignments for event",
+        "Failed to delete assignments for trade",
       );
     }
   }
@@ -250,7 +250,7 @@ export class AssignmentRepository extends BaseRepository {
         },
       });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to fetch cross-environment assignments");
+      throw this.handlePrismaError(error, "Failed to fetch cross-trade assignments");
     }
   }
 }
