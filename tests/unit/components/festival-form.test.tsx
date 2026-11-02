@@ -5,6 +5,19 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { FestivalForm } from "@/app/admin/setup/components/FestivalForm";
 
+// Creating festivals is the global admin's; these tests run as the global admin.
+vi.mock("@/lib/auth-client", () => ({
+  useAuthSummary: () => ({
+    authenticated: true,
+    roles: ["global"],
+    accessibleEnvironmentIds: "all",
+    festivalAdminIds: [],
+    tradeAdminIds: [],
+    isAdmin: true,
+    loading: false,
+  }),
+}));
+
 const starlight = {
   id: "fest-1",
   name: "Starlight",
@@ -58,5 +71,24 @@ describe("FestivalForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /create festival/i }));
 
     expect(await screen.findByText("End date must be after start date")).toBeTruthy();
+  });
+
+  it("shows the trades a festival date change would strand", async () => {
+    global.fetch = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        return {
+          ok: false,
+          status: 409,
+          json: async () => ({ error: "Conflict", message: "Trades outside the new dates: Bar, Gate", code: "CONFLICT" }),
+        };
+      }
+      return { ok: true, json: async () => ({ data: [starlight] }) };
+    }) as any;
+
+    render(<FestivalForm selectedFestivalId="fest-1" onSelect={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText(/end date/i), { target: { value: "2026-06-22" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save festival" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Trades outside the new dates: Bar, Gate");
   });
 });

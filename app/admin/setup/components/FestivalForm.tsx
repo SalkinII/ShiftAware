@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PasswordSetting } from "@/components/ui/PasswordSetting";
 import { unwrapApiResponse } from "@/lib/api-errors";
 import { useAuthSummary } from "@/lib/auth-client";
 
-interface FestivalListItem {
+export interface FestivalListItem {
   id: string;
   name: string;
   startDate: string;
@@ -24,6 +24,8 @@ interface FestivalFields {
 interface FestivalFormProps {
   selectedFestivalId: string | null;
   onSelect: (id: string) => void;
+  /** Rendered below the bar for the selected festival, with its current dates. */
+  children?: (festival: FestivalListItem) => ReactNode;
 }
 
 const emptyFields: FestivalFields = { name: "", startDate: "", endDate: "" };
@@ -39,7 +41,10 @@ async function readError(res: Response): Promise<string> {
   return body.message ?? body.error ?? "Failed to save festival";
 }
 
-export function FestivalForm({ selectedFestivalId, onSelect }: FestivalFormProps) {
+/** The festival bar: picker, "New festival" for the global admin, and the selected festival's fields. */
+export function FestivalForm({ selectedFestivalId, onSelect, children }: FestivalFormProps) {
+  const { roles, loading: authLoading } = useAuthSummary();
+  const isGlobal = roles.includes("global");
   const [festivals, setFestivals] = useState<FestivalListItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [creatingNew, setCreatingNew] = useState(false);
@@ -53,11 +58,12 @@ export function FestivalForm({ selectedFestivalId, onSelect }: FestivalFormProps
     refresh();
   }, [refresh]);
 
-  if (!loaded) return <div className="text-gray-500">Loading festivals...</div>;
+  if (!loaded || authLoading) return <div className="text-gray-500">Loading festivals...</div>;
 
   const selected = festivals.find((festival) => festival.id === selectedFestivalId) ?? null;
 
-  if (festivals.length === 0 || creatingNew) {
+  // Only the global admin creates festivals (POST /api/festivals needs global).
+  if (isGlobal && (festivals.length === 0 || creatingNew)) {
     return (
       <FestivalCreateForm
         isFirst={festivals.length === 0}
@@ -70,6 +76,8 @@ export function FestivalForm({ selectedFestivalId, onSelect }: FestivalFormProps
       />
     );
   }
+
+  if (festivals.length === 0) return <p className="text-sm text-gray-500">No festival available.</p>;
 
   return (
     <div className="space-y-6">
@@ -94,12 +102,15 @@ export function FestivalForm({ selectedFestivalId, onSelect }: FestivalFormProps
             ))}
           </select>
         </div>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setCreatingNew(true)}>
-          + New festival
-        </Button>
+        {isGlobal && (
+          <Button type="button" variant="secondary" size="sm" onClick={() => setCreatingNew(true)}>
+            + New festival
+          </Button>
+        )}
       </div>
 
       {selected && <FestivalEditForm key={selected.id} festival={selected} onSaved={refresh} />}
+      {selected && children?.(selected)}
     </div>
   );
 }
@@ -198,7 +209,8 @@ function FestivalEditForm({
   const [saving, setSaving] = useState(false);
   const [adminPassword, setAdminPassword] = useState("");
   const [savedCount, setSavedCount] = useState(0);
-  const { roles } = useAuthSummary();
+  const { roles, festivalAdminIds } = useAuthSummary();
+  const canSetAdminPassword = roles.includes("global") || festivalAdminIds.includes(festival.id);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -243,7 +255,7 @@ function FestivalEditForm({
           onChange={(e) => setFields({ ...fields, endDate: e.target.value })}
         />
       </div>
-      {roles.includes("global") && (
+      {canSetAdminPassword && (
         <PasswordSetting
           key={savedCount}
           label="Festival admin password"

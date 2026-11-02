@@ -13,6 +13,7 @@ const auth = vi.hoisted(() => ({
     roles: [] as string[],
     accessibleEnvironmentIds: "all" as string[] | "all",
     festivalAdminIds: [] as string[],
+    tradeAdminIds: [] as string[],
     isAdmin: false,
     loading: false,
   },
@@ -61,6 +62,7 @@ const bar = {
 beforeEach(() => {
   auth.summary.roles = [];
   auth.summary.festivalAdminIds = [];
+  auth.summary.tradeAdminIds = [];
   ctx.environments = [bar];
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: [festival] }), { status: 200 })));
 });
@@ -78,9 +80,18 @@ describe("festival admin password field", () => {
     expect(await screen.findByLabelText("Festival admin password")).toBeTruthy();
   });
 
-  it("is hidden from a festival admin", async () => {
+  it("shows for the festival admin of that festival", async () => {
     auth.summary.roles = ["festivalAdmin"];
     auth.summary.festivalAdminIds = ["fest-1"];
+
+    render(<FestivalForm selectedFestivalId="fest-1" onSelect={vi.fn()} />);
+
+    expect(await screen.findByLabelText("Festival admin password")).toBeTruthy();
+  });
+
+  it("is hidden from a festival admin of another festival", async () => {
+    auth.summary.roles = ["festivalAdmin"];
+    auth.summary.festivalAdminIds = ["fest-other"];
 
     render(<FestivalForm selectedFestivalId="fest-1" onSelect={vi.fn()} />);
 
@@ -94,16 +105,27 @@ describe("trade password fields", () => {
     auth.summary.roles = ["festivalAdmin"];
     auth.summary.festivalAdminIds = ["fest-1"];
 
-    render(<EnvironmentSettings festivalId="fest-1" />);
+    render(<EnvironmentSettings festival={festival} mode="edit" onDone={vi.fn()} />);
 
     expect(screen.getByLabelText("Trade admin password")).toBeTruthy();
     expect(screen.getByLabelText("Member password")).toBeTruthy();
   });
 
-  it("are hidden from a trade admin", () => {
+  it("show for the trade admin of that trade", () => {
     auth.summary.roles = ["envAdmin"];
+    auth.summary.tradeAdminIds = ["env-bar"];
 
-    render(<EnvironmentSettings festivalId="fest-1" />);
+    render(<EnvironmentSettings festival={festival} mode="edit" onDone={vi.fn()} />);
+
+    expect(screen.getByLabelText("Trade admin password")).toBeTruthy();
+    expect(screen.getByLabelText("Member password")).toBeTruthy();
+  });
+
+  it("are hidden from a trade admin of another trade", () => {
+    auth.summary.roles = ["envAdmin"];
+    auth.summary.tradeAdminIds = ["env-other"];
+
+    render(<EnvironmentSettings festival={festival} mode="edit" onDone={vi.fn()} />);
 
     expect(screen.queryByLabelText("Trade admin password")).toBeNull();
     expect(screen.queryByLabelText("Member password")).toBeNull();
@@ -210,7 +232,7 @@ describe("password fields after a save", () => {
     ctx.environments = [{ ...bar, adminPasswordSet: true, memberPasswordSet: true }];
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { id: "env-bar" } }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
-    render(<EnvironmentSettings festivalId="fest-1" />);
+    render(<EnvironmentSettings festival={festival} mode="edit" onDone={vi.fn()} />);
 
     fireEvent.click(screen.getAllByRole("button", { name: "Reset" })[0]);
     fireEvent.change(screen.getByLabelText("Trade admin password"), { target: { value: "new-secret" } });

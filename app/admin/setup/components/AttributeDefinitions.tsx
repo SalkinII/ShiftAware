@@ -39,11 +39,12 @@ const emptyForm = {
   required: false,
 };
 
-export function AttributeDefinitions() {
+export function AttributeDefinitions({ festivalId: festivalIdProp }: { festivalId?: string | null } = {}) {
   const toast = useToast();
   const { selectedEnvironmentId, selectedEnvironment } = useEnvironmentContext();
   const { roles, festivalAdminIds } = useAuthSummary();
-  const festivalId = selectedEnvironment?.festivalId ?? null;
+  // The setup page passes its festival; without it, the selected trade's festival.
+  const festivalId = festivalIdProp ?? selectedEnvironment?.festivalId ?? null;
   // Creating and editing questions belongs to the festival admin of this trade's festival, or the global admin.
   const canManageLibrary =
     roles.includes("global") || (festivalId !== null && festivalAdminIds.includes(festivalId));
