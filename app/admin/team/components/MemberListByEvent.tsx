@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { unwrapApiResponse } from "@/lib/api-errors";
 import { ProfileDetailCard } from "@/components/features/Identity/ProfileDetailCard";
+import { PoolSearch } from "@/components/features/Team/PoolSearch";
 import { AttributeValueField } from "@/components/features/Identity/AttributeValueField";
 import {
   CreateProfileForm,
@@ -40,7 +41,6 @@ export function MemberListByEvent({
 }: MemberListByEventProps) {
   const toast = useToast();
   const [members, setMembers] = useState<Member[]>([]);
-  const [allMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddPicker, setShowAddPicker] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -255,10 +255,6 @@ export function MemberListByEvent({
     }
   }
 
-  const unregisteredMembers = allMembers.filter(
-    (m) => !m.environmentRegistrations || m.environmentRegistrations.length === 0,
-  );
-
   const filteredMembers = members.filter((m) =>
     m.alias.toLowerCase().includes(searchQuery.toLowerCase()),
   );
@@ -369,31 +365,12 @@ export function MemberListByEvent({
             <h3 className="text-lg font-bold text-gray-900 mb-4">
               Add Existing Member
             </h3>
-            <div className="max-h-96 overflow-y-auto space-y-2">
-              {allMembers.length === 0 ? (
-                <p className="text-gray-500 text-center py-4">
-                  No members exist yet. Create members first.
-                </p>
-              ) : unregisteredMembers.length === 0 ? (
-                <p className="text-gray-500 text-center py-4">
-                  All members are already registered for this event
-                </p>
-              ) : (
-                unregisteredMembers.map((member) => (
-                  <button
-                    key={member.id}
-                    onClick={() => handleAddMember(member.id, member.alias)}
-                    className="w-full p-3 rounded-lg border border-gray-200 hover:border-primary-300 hover:bg-primary-50 transition-all flex items-center gap-3 text-left"
-                  >
-                    <span className="text-2xl">{member.avatarId}</span>
-                    <div>
-                      <div className="font-medium text-gray-900">
-                        {member.alias}
-                      </div>
-                    </div>
-                  </button>
-                ))
-              )}
+            <div className="max-h-96 overflow-y-auto">
+              <PoolSearch
+                environmentId={environmentId}
+                excludeIds={members.map((m) => m.id)}
+                onPick={(m) => handleAddMember(m.id, m.alias)}
+              />
             </div>
             <div className="mt-4 flex justify-end">
               <Button

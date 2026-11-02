@@ -17,6 +17,7 @@ import {
 } from "@/lib/domain/event-status";
 import type { EnvironmentStatus } from "@prisma/client";
 import { ProfileDetailCard } from "@/components/features/Identity/ProfileDetailCard";
+import { PoolSearch } from "@/components/features/Team/PoolSearch";
 
 interface ShiftPropertiesPanelProps {
   shiftId: string;
@@ -171,8 +172,8 @@ export function ShiftPropertiesPanel({
     }
   };
 
-  const handleAddAssignment = async () => {
-    if (!selectedMemberToAdd || !shift) return;
+  const bookMember = async (memberId: string, alias: string) => {
+    if (!shift) return;
     const res = await fetch("/api/assignments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -181,22 +182,61 @@ export function ShiftPropertiesPanel({
         assignments: [
           {
             shiftId: shiftId,
-            teamMemberId: selectedMemberToAdd,
+            teamMemberId: memberId,
             role: "TEAM_MEMBER",
             assignmentType: "MANUAL",
           },
         ],
       }),
     });
-    if (res.ok) {
-      toast.success("Member assigned");
-      setSelectedMemberToAdd("");
-      fetchShift();
-      onUpdated();
-    } else {
+    if (!res.ok) {
       const json = await res.json().catch(() => ({}));
       toast.error(json.message || json.error || "Failed to assign member");
+      return;
     }
+    const json = await res.json().catch(() => ({}));
+    const created = json.data || json;
+    const registered = Array.isArray(created)
+      ? created.some((a: any) => a.registered === true)
+      : created?.registered === true;
+
+    let missingAnswers = false;
+    if (registered) {
+      try {
+        const checkRes = await fetch(
+          `/api/environments/${shift.environmentId}/members/${memberId}/missing-attributes`,
+        );
+        if (checkRes.ok) {
+          const checkJson = await checkRes.json();
+          const missing = (checkJson.data || checkJson)?.missing;
+          missingAnswers = Array.isArray(missing) && missing.length > 0;
+        }
+      } catch {
+        // A failed check never blocks or reports on the booking.
+      }
+    }
+
+    if (registered) {
+      const message = `${alias} added to ${shift.environment?.name ?? "this trade"}`;
+      if (missingAnswers) {
+        toast.warning(`${message} (required questions not answered yet)`);
+      } else {
+        toast.success(message);
+      }
+    } else {
+      toast.success("Member assigned");
+    }
+    setSelectedMemberToAdd("");
+    fetchShift();
+    onUpdated();
+  };
+
+  const handleAddAssignment = async () => {
+    if (!selectedMemberToAdd) return;
+    const alias =
+      availableMembers.find((m: any) => m.id === selectedMemberToAdd)?.alias ??
+      "Member";
+    await bookMember(selectedMemberToAdd, alias);
   };
 
   const handleDelete = async () => {
@@ -454,9 +494,10 @@ export function ShiftPropertiesPanel({
 
           {/* Add Member Button */}
           {canManualAssign &&
-            availableMembers.length > 0 &&
             (shift?.assignments?.length || 0) < (shift?.capacity || 0) && (
-              <div className="mt-2">
+              <div className="mt-2 space-y-3">
+                {availableMembers.length > 0 && (
+                <div>
                 <select
                   value={selectedMemberToAdd}
                   onChange={(e) => setSelectedMemberToAdd(e.target.value)}
@@ -483,6 +524,16 @@ export function ShiftPropertiesPanel({
                     }
                   </Button>
                 )}
+                </div>
+                )}
+                <PoolSearch
+                  environmentId={shift.environmentId}
+                  excludeIds={[
+                    ...availableMembers.map((m: any) => m.id),
+                    ...(shift.assignments || []).map((a: any) => a.teamMemberId),
+                  ]}
+                  onPick={(m) => bookMember(m.id, m.alias)}
+                />
               </div>
             )}
         </div>
