@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { PasswordSetting } from "@/components/ui/PasswordSetting";
 import { FestivalForm } from "@/app/admin/setup/components/FestivalForm";
 import { EnvironmentSettings } from "@/app/admin/setup/components/EnvironmentSettings";
@@ -145,5 +145,81 @@ describe("PasswordSetting", () => {
     expect(onChange).toHaveBeenCalledWith("");
     expect(screen.queryByLabelText("Pw")).toBeNull();
     expect(screen.getByText("Set ✓")).toBeTruthy();
+  });
+});
+
+describe("password fields after a save", () => {
+  function mockFestivalFetch(adminPasswordSet: boolean) {
+    const fest = { ...festival, adminPasswordSet };
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "PUT"
+        ? new Response(JSON.stringify({ data: fest }), { status: 200 })
+        : new Response(JSON.stringify({ data: [fest] }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  function putBodies(fetchMock: ReturnType<typeof mockFestivalFetch>) {
+    return fetchMock.mock.calls
+      .filter(([, init]) => init?.method === "PUT")
+      .map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>);
+  }
+
+  it("festival replace: returns to Set and the next save sends no password", async () => {
+    auth.summary.roles = ["global"];
+    const fetchMock = mockFestivalFetch(true);
+    render(<FestivalForm selectedFestivalId="fest-1" onSelect={vi.fn()} />);
+
+    await screen.findByText("Set ✓");
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    fireEvent.change(screen.getByLabelText("Festival admin password"), { target: { value: "new-secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save festival" }));
+
+    await waitFor(() => expect(putBodies(fetchMock)).toHaveLength(1));
+    expect(putBodies(fetchMock)[0].adminPassword).toBe("new-secret");
+    await waitFor(() => expect(screen.getByText("Set ✓")).toBeTruthy());
+    expect(screen.queryByLabelText("Festival admin password")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save festival" }));
+    await waitFor(() => expect(putBodies(fetchMock)).toHaveLength(2));
+    expect(putBodies(fetchMock)[1]).not.toHaveProperty("adminPassword");
+  });
+
+  it("festival first-time set: the next save sends no password", async () => {
+    auth.summary.roles = ["global"];
+    const fetchMock = mockFestivalFetch(false);
+    render(<FestivalForm selectedFestivalId="fest-1" onSelect={vi.fn()} />);
+
+    const input = (await screen.findByLabelText("Festival admin password")) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "first-secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save festival" }));
+
+    await waitFor(() => expect(putBodies(fetchMock)).toHaveLength(1));
+    expect(putBodies(fetchMock)[0].adminPassword).toBe("first-secret");
+    await waitFor(() =>
+      expect((screen.getByLabelText("Festival admin password") as HTMLInputElement).value).toBe(""),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save festival" }));
+    await waitFor(() => expect(putBodies(fetchMock)).toHaveLength(2));
+    expect(putBodies(fetchMock)[1]).not.toHaveProperty("adminPassword");
+  });
+
+  it("trade replace: returns to Set after the save", async () => {
+    auth.summary.roles = ["global"];
+    ctx.environments = [{ ...bar, adminPasswordSet: true, memberPasswordSet: true }];
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: { id: "env-bar" } }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<EnvironmentSettings festivalId="fest-1" />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Reset" })[0]);
+    fireEvent.change(screen.getByLabelText("Trade admin password"), { target: { value: "new-secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Update Environment" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(body.adminPassword).toBe("new-secret");
+    await waitFor(() => expect(screen.queryByLabelText("Trade admin password")).toBeNull());
+    expect(screen.getAllByText("Set ✓")).toHaveLength(2);
   });
 });

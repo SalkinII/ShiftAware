@@ -25,6 +25,7 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
   const { roles, festivalAdminIds } = useAuthSummary();
   const [adminPassword, setAdminPassword] = useState("");
   const [memberPassword, setMemberPassword] = useState("");
+  const [savedCount, setSavedCount] = useState(0);
   const canSetTradePasswords =
     roles.includes("global") || festivalAdminIds.includes(selectedEnvironment?.festivalId ?? "");
   const [deleteEnvironmentDialog, setDeleteEnvironmentDialog] = useState<{
@@ -98,6 +99,7 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
         toast.success(isCreatingNew ? "Environment created" : "Environment updated");
         setAdminPassword("");
         setMemberPassword("");
+        setSavedCount((n) => n + 1);
         await refreshEnvironments();
         if (isCreatingNew) {
           const newId = result?.id;
@@ -249,12 +251,14 @@ export function EnvironmentSettings({ festivalId }: { festivalId: string }) {
       {canSetTradePasswords && !isCreatingNew && selectedEnvironmentId && (
         <div className="grid grid-cols-2 gap-4">
           <PasswordSetting
+            key={`admin-${savedCount}`}
             label="Trade admin password"
             isSet={!!selectedEnvironment?.adminPasswordSet}
             value={adminPassword}
             onChange={setAdminPassword}
           />
           <PasswordSetting
+            key={`member-${savedCount}`}
             label="Member password"
             isSet={!!selectedEnvironment?.memberPasswordSet}
             value={memberPassword}

@@ -197,6 +197,7 @@ function FestivalEditForm({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [adminPassword, setAdminPassword] = useState("");
+  const [savedCount, setSavedCount] = useState(0);
   const { roles } = useAuthSummary();
 
   async function handleSubmit(e: FormEvent) {
@@ -210,6 +211,8 @@ function FestivalEditForm({
         body: JSON.stringify({ ...fields, ...(adminPassword ? { adminPassword } : {}) }),
       });
       if (res.ok) {
+        setAdminPassword("");
+        setSavedCount((n) => n + 1);
         await onSaved();
       } else {
         setError(await readError(res));
@@ -242,6 +245,7 @@ function FestivalEditForm({
       </div>
       {roles.includes("global") && (
         <PasswordSetting
+          key={savedCount}
           label="Festival admin password"
           isSet={!!festival.adminPasswordSet}
           value={adminPassword}
