@@ -1,9 +1,9 @@
 import { withAccess } from "@/lib/api/withAccess";
 import { assertPasswordAvailable, hashPassword } from "@/lib/auth/passwords";
+import { refreshOwnGrant } from "@/lib/auth/refresh-grant";
 import { createAuditLog } from "@/lib/utils/audit";
 import {
   createErrorResponse,
-  createForbiddenResponse,
   createNotFoundResponse,
   createSuccessResponse,
 } from "@/lib/api-errors";
@@ -13,7 +13,7 @@ import { FestivalRepository } from "@/lib/repositories/festival.repository";
 export const PUT = withAccess(
   "festivalAdmin",
   async (_request, ctx) => ({ festivalId: (await ctx.params).id }),
-  async (request: Request, routeCtx: { params: Promise<{ id: string }> }, access) => {
+  async (request: Request, routeCtx: { params: Promise<{ id: string }> }) => {
     const { id } = await routeCtx.params;
 
     const festivalRepo = new FestivalRepository();
@@ -39,9 +39,6 @@ export const PUT = withAccess(
     };
 
     if (adminPassword !== undefined) {
-      if (access.roleIn("global") !== "global") {
-        return createForbiddenResponse("Only the global admin sets festival admin passwords");
-      }
       if (adminPassword === null) {
         data.adminPasswordHash = null;
       } else {
@@ -51,7 +48,10 @@ export const PUT = withAccess(
       data.adminPwVersion = { increment: 1 };
     }
 
-    const after = await festivalRepo.update(id, data);
+    const { record: after, adminPwVersion } = await festivalRepo.update(id, data);
+
+    // Whoever may reach this route may set the password; keep their own grant valid
+    if (adminPassword !== undefined) await refreshOwnGrant({ festivalId: id }, adminPwVersion);
 
     await createAuditLog({
       action: "UPDATE",

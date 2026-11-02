@@ -136,7 +136,7 @@ describe("PUT /api/festivals/[id]", () => {
   it("audits the row before and after the update", async () => {
     const updated = { ...festival, name: "Starlight Meadow" };
     repo.findById.mockResolvedValue(festival);
-    repo.update.mockResolvedValue(updated);
+    repo.update.mockResolvedValue({ record: updated, adminPwVersion: 0 });
     const { PUT } = await import("@/app/api/festivals/[id]/route");
 
     const res = await PUT(

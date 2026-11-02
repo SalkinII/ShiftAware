@@ -118,6 +118,23 @@ export class EnvironmentRepository extends BaseRepository {
     }
   }
 
+  // Same write as update, but also returns the password versions that write produced.
+  async updateWithVersions(id: string, data: Prisma.EnvironmentUpdateInput) {
+    try {
+      const row = await prisma.environment.update({
+        where: { id },
+        data,
+        include: { config: true },
+      });
+      return {
+        record: toEnvironmentRecord(row),
+        versions: { admin: row.adminPwVersion, member: row.memberPwVersion },
+      };
+    } catch (error) {
+      throw this.handlePrismaError(error, "Failed to update event");
+    }
+  }
+
   async delete(id: string) {
     try {
       return await prisma.environment.delete({ where: { id } });

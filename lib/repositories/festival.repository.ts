@@ -52,6 +52,7 @@ export class FestivalRepository extends BaseRepository {
     }
   }
 
+  // Returns the public record plus the admin password version this write produced.
   async update(
     id: string,
     data: Partial<{
@@ -61,9 +62,14 @@ export class FestivalRepository extends BaseRepository {
       adminPasswordHash: string | null;
       adminPwVersion: { increment: number };
     }>,
-  ): Promise<FestivalSummary> {
+  ): Promise<{ record: FestivalSummary; adminPwVersion: number }> {
     try {
-      return toFestivalSummary(await prisma.festival.update({ where: { id }, data, select: festivalRecord }));
+      const row = await prisma.festival.update({
+        where: { id },
+        data,
+        select: { ...festivalRecord, adminPwVersion: true },
+      });
+      return { record: toFestivalSummary(row), adminPwVersion: row.adminPwVersion };
     } catch (error) {
       throw this.handlePrismaError(error, "Failed to update festival");
     }

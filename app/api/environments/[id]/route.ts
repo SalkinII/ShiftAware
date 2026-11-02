@@ -1,11 +1,11 @@
 import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { assertPasswordAvailable, hashPassword } from "@/lib/auth/passwords";
+import { refreshOwnGrant } from "@/lib/auth/refresh-grant";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import { assertEventStatusAllows } from "@/lib/domain/event-status";
 import {
   createErrorResponse,
   createSuccessResponse,
-  createForbiddenResponse,
   createNotFoundResponse,
 } from "@/lib/api-errors";
 import { createAuditLog } from "@/lib/utils/audit";
@@ -24,7 +24,7 @@ export const GET = withAccess("member", byEnvironmentPath, async (request: Reque
 export const PUT = withAccess(
   "envAdmin",
   byEnvironmentPath,
-  async (request: Request, routeCtx: { params: Promise<{ id: string }> }, access) => {
+  async (request: Request, routeCtx: { params: Promise<{ id: string }> }) => {
     const { id } = await routeCtx.params;
     const body = await request.json();
 
@@ -38,14 +38,6 @@ export const PUT = withAccess(
     }
 
     const { startDate, endDate, adminPassword, memberPassword, ...eventFields } = validation.data;
-
-    // Trade passwords are set by the festival admin of the trade's festival, or by the global admin
-    if (adminPassword !== undefined || memberPassword !== undefined) {
-      const role = access.roleIn({ environmentId: id });
-      if (role !== "festivalAdmin" && role !== "global") {
-        return createForbiddenResponse("Only the festival admin or the global admin sets trade passwords");
-      }
-    }
 
     // Convert date strings to Date objects for Prisma
     const eventData: Record<string, unknown> = { ...eventFields };
@@ -75,7 +67,11 @@ export const PUT = withAccess(
     }
 
     await assertEventStatusAllows(id, "EVENT_MUTATE");
-    const event = await environmentRepo.update(id, eventData as any);
+    const { record: event, versions } = await environmentRepo.updateWithVersions(id, eventData as any);
+
+    // Whoever may reach this route may set the passwords; keep their own grants valid
+    if (adminPassword !== undefined) await refreshOwnGrant({ environmentId: id, kind: "admin" }, versions.admin);
+    if (memberPassword !== undefined) await refreshOwnGrant({ environmentId: id, kind: "member" }, versions.member);
 
     // The audit entry records which fields changed, never the passwords themselves
     await createAuditLog({
