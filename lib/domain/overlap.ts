@@ -1,6 +1,7 @@
 import type { Prisma, Shift } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { validateShiftOverlap } from "@/lib/algorithm/validator";
+import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 
 export class ConflictError extends Error {
   constructor(message: string) {
@@ -21,7 +22,7 @@ export async function assertNoCrossTradeOverlap(
     where: { environmentId: shift.environmentId },
     select: { balanceThresholds: true },
   });
-  const minRestHours = (config?.balanceThresholds as { minRestHours?: number } | null)?.minRestHours ?? 8;
+  const { minRestHours } = resolveShiftLimits(config);
 
   const otherTrades = await client.assignment.findMany({
     where: {

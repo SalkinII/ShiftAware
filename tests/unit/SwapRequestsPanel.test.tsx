@@ -47,7 +47,6 @@ const mockRequests = [
       role: "TEAM_LEAD",
       shift: {
         template: null,
-        type: "SUPER",
         startTime: "2026-06-22T08:00:00.000Z",
         endTime: "2026-06-22T16:00:00.000Z",
       },
@@ -75,7 +74,6 @@ const mockRequests = [
     },
     toShift: {
       template: null,
-      type: "SUPER",
       startTime: "2026-06-22T08:00:00.000Z",
       endTime: "2026-06-22T16:00:00.000Z",
       capacity: 2,
