@@ -1,4 +1,4 @@
-import { Shift, Assignment, Role } from "@prisma/client";
+import { Assignment, Role } from "@prisma/client";
 import {
   AssignmentState,
   AlgorithmResult,
@@ -46,12 +46,13 @@ function shuffle<T>(items: T[], random: () => number): T[] {
  * Runs the assignment algorithm to assign team members to shifts.
  *
  * The algorithm operates in three phases:
- * 1. **Preference Matching**: Assigns members to their preferred shifts (sorted by priority)
- * 2. **Score-Based Filling**: Fills remaining shifts using a scoring system that considers:
- *    - Preference match (64% weight)
- *    - Workload fairness (27% weight)
- *    - Core shift coverage (9% weight)
- * 3. **Validation**: Checks constraints (minimum shifts, gender balance, capacity)
+ * 1. **Preferred shifts**: Each member, in shuffled order, is booked on up to ten of their WANT shifts
+ *    where they can be assigned.
+ * 2. **Score-based filling**: Each shift still below capacity is filled with the best-scoring eligible
+ *    member. The score weighs preference match and workload fairness with the weights from the event
+ *    config, by default preferenceMatch 0.7 and workloadFairness 0.3.
+ * 3. **Validation**: Reports members below the minimum shifts, rest-period conflicts and unmet balance
+ *    rules as violations. Capacity is not a phase-3 check: phases 1 and 2 never book a shift past it.
  *
  * @param members - Array of team members with their preferences and existing assignments
  * @param shifts - Array of shifts with their requirements and capacity
