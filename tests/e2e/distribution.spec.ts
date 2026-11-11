@@ -3,6 +3,8 @@ import { LoginPage } from "./pages/LoginPage";
 
 // Precondition: the seeded database. Bar is seeded in OPEN_FOR_PREFERENCES, and a preview needs ASSIGNING,
 // so the test moves Bar there and puts it back afterwards.
+// WARNING: the test COMMITS assignments to the database. Reseed the dev database before any rerun
+// (npx prisma migrate reset --force), otherwise a second run finds no proposed cells.
 
 type TradeRow = { id: string; name: string; status: string };
 
@@ -46,15 +48,15 @@ test.describe("Distribution preview, PDF and commit", () => {
     const bar = (await listTrades(page)).find((trade) => trade.name === "Bar");
     expect(bar, "seeded trade Bar").toBeTruthy();
     if (!bar) return;
-    const originalStatus = bar.status;
-    // A run that was interrupted can leave Bar in another status; bring it to ASSIGNING from wherever it is
-    await moveTradeTo(page, bar, bar.status, "ASSIGNING");
 
     try {
+      // A run that was interrupted can leave Bar in another status; bring it to ASSIGNING from wherever it is
+      await moveTradeTo(page, bar, bar.status, "ASSIGNING");
+
       // Team, Availability Heatmap, for Bar
       await page.goto("/admin/team");
       await headerSwitcher(page).click();
-      await page.locator("header").getByRole("button", { name: /Bar/ }).click();
+      await page.locator("header").getByRole("button", { name: /^[●○] Bar/ }).click();
       await expect(headerSwitcher(page)).toContainText("› Bar");
       await page.getByRole("button", { name: "Availability Heatmap" }).click();
       await expect(page.getByRole("button", { name: "Export PDF" })).toBeVisible();
@@ -62,7 +64,7 @@ test.describe("Distribution preview, PDF and commit", () => {
       // Preview all: proposed cells appear, with the summary bar
       await page.getByRole("button", { name: "Preview all" }).click();
       const proposed = page.locator('[data-state="proposed"]');
-      await expect(proposed.first()).toBeVisible();
+      await expect(proposed.first(), "preview proposes cells; a previous run's commit needs a DB reset").toBeVisible();
       await expect(page.getByTestId("preview-summary-bar")).toContainText(/filled \d+\/\d+/);
 
       // Export PDF during a preview downloads a Preview file
@@ -93,9 +95,9 @@ test.describe("Distribution preview, PDF and commit", () => {
     } finally {
       // Restore the seeded status; committed assignments belong to the dev database and are reset with it
       const restore = await page.request.post(`/api/environments/${bar.id}/transition`, {
-        data: { targetStatus: STATUS_ORDER[STATUS_ORDER.indexOf("ASSIGNING") - 1] },
+        data: { targetStatus: "OPEN_FOR_PREFERENCES" },
       });
-      expect(restore.ok(), `restore Bar towards ${originalStatus}`).toBeTruthy();
+      expect(restore.ok(), "restore Bar to OPEN_FOR_PREFERENCES").toBeTruthy();
     }
   });
 });
