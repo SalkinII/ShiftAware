@@ -141,7 +141,7 @@ Manual bookings (`assignments: [...]`) stay on the same route, unchanged.
 1. **Header:** trade name; "PREVIEW, not committed" with the seed, or "Final distribution"; generation time.
 2. **Summary:** shifts filled x/y, open slots, violations by kind.
 3. **Shifts by day:** template, time range, assigned (final) or proposed (preview) members, filled/capacity. For each shift with open slots: the members who are eligible but not assigned, and counts of blocked members per `canAssign` reason.
-4. **Members:** the PDF members table shows Min and Max as separate columns beside Assigned and Violations (a null max prints "none"). The on-screen analysis table shows Assigned as "x of min–max" (or "x of min+" without a max) and has no Min or Max column.
+4. **Members:** the PDF members table shows Assigned as the bare count, with Min and Max as separate columns beside it and Violations (a null max prints "none"). The on-screen analysis table shows Assigned as "x of min–max" (or "x of min+" without a max) and has no Min or Max column.
 
 The eligibility data comes from the same `canAssign` the heatmap uses, evaluated against the final or the proposed assignment state.
 

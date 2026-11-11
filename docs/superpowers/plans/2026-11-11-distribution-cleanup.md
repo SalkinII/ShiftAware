@@ -26,7 +26,7 @@
 
 1. **Data changes between preview and commit** (another admin edits a preference or books a cell): commit answers 409 with the exact copy and writes nothing. Pinned in Task 8.
 2. **Trade status changes while a preview is open** (Assigning → Finalized): commit is refused by the status guard, the heatmap shows the error toast and leaves preview mode. Pinned in Tasks 8 and 9.
-3. **No max configured:** analysis, heatmap and PDF show "of min+" / "∞", never `null` or `Infinity` text. Pinned in Tasks 7 and 11.
+3. **No max configured:** analysis and heatmap show "of min+" / "∞", and the PDF prints "none" in its Max column, never `null` or `Infinity` text. Pinned in Tasks 7 and 11.
 4. **Shift without a template** (Unassigned lane): label `"Unassigned"`, appears under an `"Unassigned"` heatmap filter option, matches no allocation rule, still gets filled by the optimizer. Pinned in Task 1.
 5. **Scoped preview drops a member's current shifts:** cells show **dropped**, and commit deletes only the scoped members' assignments, never anyone else's. Pinned in Tasks 8 and 10.
 

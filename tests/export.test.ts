@@ -115,12 +115,12 @@ describe("exportDistributionReport", () => {
     expect(texts).toContain("Generated on: 2026-06-26 10:00");
   });
 
-  it("renders x of min+ when there is no maximum and x of min–max otherwise", () => {
+  it("prints the bare count in Assigned, the limits in Min and Max, and none for a null max", () => {
     exportDistributionReport(sampleReport);
     const [, membersCfg] = autoTableMock.mock.calls[1];
     expect(membersCfg.head[0]).toEqual(["Member", "Assigned", "Min", "Max", "Violations"]);
-    expect(membersCfg.body[0][1]).toBe("2 of 1+");
-    expect(membersCfg.body[1][1]).toBe("1 of 2–5");
+    expect(membersCfg.body[0].slice(1, 4)).toEqual([2, 1, "none"]);
+    expect(membersCfg.body[1].slice(1, 4)).toEqual([1, 2, 5]);
     expect(membersCfg.body[1][4]).toBe("Below minimum (1/2)");
   });
 

@@ -4,10 +4,6 @@ import { format } from "date-fns";
 import { formatTimestamp } from "@/lib/utils/date-format";
 import type { DistributionReport } from "@/lib/domain/distribution-report";
 
-function formatLimits(m: { minShifts: number; maxShifts: number | null }): string {
-  return m.maxShifts === null ? `${m.minShifts}+` : `${m.minShifts}–${m.maxShifts}`;
-}
-
 // Plain table-cell labels for the reasons canAssign blocks a member
 const REASON_SHORT_LABEL: Record<string, string> = {
   max_shifts: "at maximum",
@@ -113,7 +109,7 @@ export function exportDistributionReport(report: DistributionReport) {
     head: [["Member", "Assigned", "Min", "Max", "Violations"]],
     body: report.members.map((m) => [
       m.alias,
-      `${m.assigned} of ${formatLimits(m)}`,
+      m.assigned,
       m.minShifts,
       m.maxShifts ?? "none",
       m.violations.length > 0 ? m.violations.join("; ") : "None",
