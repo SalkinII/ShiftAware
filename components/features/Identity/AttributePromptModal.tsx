@@ -10,6 +10,7 @@ interface AttributePromptModalProps {
   initialValues?: Record<string, unknown>;
   onSubmit: (attributes: Record<string, unknown>) => void | Promise<void>;
   onCancel?: () => void;
+  tradeWindow?: { start: string; end: string };
 }
 
 export function AttributePromptModal({
@@ -17,6 +18,7 @@ export function AttributePromptModal({
   initialValues = {},
   onSubmit,
   onCancel,
+  tradeWindow,
 }: AttributePromptModalProps) {
   const [values, setValues] = useState<Record<string, unknown>>(initialValues);
   const [saving, setSaving] = useState(false);
@@ -56,6 +58,7 @@ export function AttributePromptModal({
                 attr={attr as any}
                 value={values[attr.name]}
                 onChange={(v) => handleChange(attr.name, v)}
+                tradeWindow={tradeWindow}
               />
             </div>
           ))}

@@ -31,11 +31,13 @@ interface Member {
 interface MemberListByEventProps {
   environmentId: string;
   eventName: string;
+  tradeWindow?: { start: string; end: string };
 }
 
 export function MemberListByEvent({
   environmentId,
   eventName,
+  tradeWindow,
 }: MemberListByEventProps) {
   const toast = useToast();
   const [members, setMembers] = useState<Member[]>([]);
@@ -396,6 +398,7 @@ export function MemberListByEvent({
             <CreateProfileForm
               environmentId={environmentId}
               onSubmit={handleCreateMember}
+              tradeWindow={tradeWindow}
             />
           </Card>
         </div>
@@ -406,6 +409,7 @@ export function MemberListByEvent({
           definitions={attributeDefinitions}
           onSubmit={handleSaveAttributes}
           onCancel={handleSkipAttributes}
+          tradeWindow={tradeWindow}
         />
       )}
 
@@ -416,6 +420,7 @@ export function MemberListByEvent({
         onUpdate={loadMembers}
         environmentId={environmentId}
         attributeDefinitions={attributeDefinitions}
+        tradeWindow={tradeWindow}
       />
 
       <ConfirmDialog

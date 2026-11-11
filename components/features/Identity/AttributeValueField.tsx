@@ -29,6 +29,8 @@ interface AttributeValueFieldProps {
   value: unknown;
   onChange?: (value: unknown) => void;
   readOnly?: boolean;
+  /** Trade dates (ISO); new availability windows default to these instead of now. */
+  tradeWindow?: { start: string; end: string };
 }
 
 function parseTimeConstraint(value: unknown): TimeConstraintValue {
@@ -65,7 +67,15 @@ function TimeConstraintDisplay({ value }: { value: unknown }) {
   );
 }
 
-function TimeConstraintEditor({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
+function TimeConstraintEditor({
+  value,
+  onChange,
+  tradeWindow,
+}: {
+  value: unknown;
+  onChange: (v: unknown) => void;
+  tradeWindow?: { start: string; end: string };
+}) {
   const parsed = parseTimeConstraint(value);
   const [confirmedRow, setConfirmedRow] = useState<string | null>(null);
 
@@ -131,7 +141,9 @@ function TimeConstraintEditor({ value, onChange }: { value: unknown; onChange: (
               ...parsed,
               availabilityWindows: [
                 ...parsed.availabilityWindows,
-                { arriveAfter: new Date().toISOString(), leaveBefore: new Date().toISOString() },
+                tradeWindow
+                  ? { arriveAfter: tradeWindow.start, leaveBefore: tradeWindow.end }
+                  : { arriveAfter: new Date().toISOString(), leaveBefore: new Date().toISOString() },
               ],
             })
           }
@@ -216,9 +228,9 @@ function TimeConstraintEditor({ value, onChange }: { value: unknown; onChange: (
   );
 }
 
-export function AttributeValueField({ attr, value, onChange, readOnly }: AttributeValueFieldProps) {
+export function AttributeValueField({ attr, value, onChange, readOnly, tradeWindow }: AttributeValueFieldProps) {
   if (attr.type === "TIME_CONSTRAINT") {
-    return readOnly ? <TimeConstraintDisplay value={value} /> : <TimeConstraintEditor value={value} onChange={onChange!} />;
+    return readOnly ? <TimeConstraintDisplay value={value} /> : <TimeConstraintEditor value={value} onChange={onChange!} tradeWindow={tradeWindow} />;
   }
 
   if (readOnly) {

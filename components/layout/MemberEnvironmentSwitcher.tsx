@@ -48,6 +48,8 @@ export function MemberEnvironmentSwitcher() {
       .catch(() => setFestivalNames({}));
   }, []);
 
+  const pendingEnvironment = environments.find((e) => e.id === pendingQuestions?.environmentId);
+
   const toSummary = (environment: EnvironmentSummary) => ({
     id: environment.id,
     name: environment.name,
@@ -144,6 +146,9 @@ export function MemberEnvironmentSwitcher() {
             initialValues={pendingQuestions.initialValues}
             onSubmit={submitAnswers}
             onCancel={() => setPendingQuestions(null)}
+            tradeWindow={
+              pendingEnvironment ? { start: pendingEnvironment.startDate, end: pendingEnvironment.endDate } : undefined
+            }
           />,
           document.body,
         )}

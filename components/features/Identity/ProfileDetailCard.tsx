@@ -33,6 +33,7 @@ interface ProfileDetailCardProps {
   environmentId?: string;
   attributeDefinitions?: AttributeDefinition[];
   variant?: "modal" | "inline";
+  tradeWindow?: { start: string; end: string };
 }
 
 function AttributeList({
@@ -80,6 +81,7 @@ export function ProfileDetailCard({
   environmentId,
   attributeDefinitions = [],
   variant = "modal",
+  tradeWindow,
 }: ProfileDetailCardProps) {
   const isInline = variant === "inline";
   const toast = useToast();
@@ -223,6 +225,7 @@ export function ProfileDetailCard({
                   onChange={(v) =>
                     setAttributeValues((prev) => ({ ...prev, [attr.name]: v }))
                   }
+                  tradeWindow={tradeWindow}
                 />
               </div>
             ))}

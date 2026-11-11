@@ -14,7 +14,11 @@ import { AttributePromptModal } from "@/components/features/Identity/AttributePr
 
 export default function IdentityPage() {
   const router = useRouter();
-  const { selectedEnvironmentId, setSelectedEnvironmentId: setContextEventId } = useEnvironmentContext();
+  const { selectedEnvironmentId, setSelectedEnvironmentId: setContextEventId, environments } = useEnvironmentContext();
+  const tradeWindowOf = (environmentId: string | null) => {
+    const environment = environments.find((e) => e.id === environmentId);
+    return environment ? { start: environment.startDate, end: environment.endDate } : undefined;
+  };
   const { accessibleEnvironmentIds } = useAuthSummary();
   // Profiles are listed and created in one trade: the one the session chose, else the first one it reaches
   const reachable = accessibleEnvironmentIds === "all" ? null : accessibleEnvironmentIds;
@@ -194,6 +198,7 @@ export default function IdentityPage() {
                   <CreateProfileForm
                     environmentId={identityEnvironmentId}
                     onSubmit={handleCreateProfile}
+                    tradeWindow={tradeWindowOf(identityEnvironmentId)}
                   />
                 ) : (
                   <p className="text-sm text-gray-500">
@@ -214,6 +219,7 @@ export default function IdentityPage() {
               <AttributePromptModal
                 definitions={missingDefinitions}
                 initialValues={initialAttributeValues}
+                tradeWindow={tradeWindowOf(pendingEventId)}
                 onSubmit={handleAttributeSubmit}
                 onCancel={() => {
                   setShowAttributeModal(false);

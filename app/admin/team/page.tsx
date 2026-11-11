@@ -72,6 +72,11 @@ export default function TeamPage() {
               <MemberListByEvent
                 environmentId={selectedEnvironmentId}
                 eventName={selectedEnvironment?.name || ""}
+                tradeWindow={
+                  selectedEnvironment
+                    ? { start: selectedEnvironment.startDate, end: selectedEnvironment.endDate }
+                    : undefined
+                }
               />
             ) : (
               <div className="text-center py-8 text-gray-500">

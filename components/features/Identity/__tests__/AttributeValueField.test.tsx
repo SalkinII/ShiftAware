@@ -51,6 +51,29 @@ describe("AttributeValueField — TIME_CONSTRAINT", () => {
   });
 });
 
+describe("AttributeValueField — availability window default", () => {
+  const tradeWindow = { start: "2026-06-19T10:00:00.000Z", end: "2026-06-22T18:00:00.000Z" };
+
+  it("defaults a new window to the trade's start and end", () => {
+    const onChange = vi.fn();
+    render(
+      <AttributeValueField attr={timeConstraintAttr} value={undefined} onChange={onChange} tradeWindow={tradeWindow} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /add availability window/i }));
+    const parsed = JSON.parse(onChange.mock.calls[0][0]);
+    expect(parsed.availabilityWindows[0]).toEqual({ arriveAfter: tradeWindow.start, leaveBefore: tradeWindow.end });
+  });
+
+  it("defaults both ends to now without a tradeWindow", () => {
+    const onChange = vi.fn();
+    render(<AttributeValueField attr={timeConstraintAttr} value={undefined} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: /add availability window/i }));
+    const w = JSON.parse(onChange.mock.calls[0][0]).availabilityWindows[0];
+    expect(Math.abs(new Date(w.arriveAfter).getTime() - Date.now())).toBeLessThan(1000);
+    expect(Math.abs(new Date(w.leaveBefore).getTime() - Date.now())).toBeLessThan(1000);
+  });
+});
+
 describe("AttributeValueField — existing types (regression)", () => {
   it("still renders a TEXT field the same as before", () => {
     const onChange = vi.fn();

@@ -9,6 +9,7 @@ interface CreateProfileFormProps {
   onSubmit: (profileData: ProfileData) => void;
   // The trade the new profile is registered into
   environmentId: string;
+  tradeWindow?: { start: string; end: string };
 }
 
 export interface ProfileData {
@@ -33,6 +34,7 @@ interface AttributeDefinition {
 export function CreateProfileForm({
   onSubmit,
   environmentId,
+  tradeWindow,
 }: CreateProfileFormProps) {
   const [formData, setFormData] = useState<FormState>({
     alias: "",
@@ -127,6 +129,7 @@ export function CreateProfileForm({
                   attr={attr}
                   value={formData.attributes?.[attr.name]}
                   onChange={(v) => handleAttributeChange(attr.name, v)}
+                  tradeWindow={tradeWindow}
                 />
               </div>
             ))
