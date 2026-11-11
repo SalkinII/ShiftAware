@@ -97,13 +97,11 @@ For new panels, use the `GlassPanel` structure from DESIGN.md §8.
 | `LaneCalendar/LaneCalendarCanvas`           | React Flow schedule canvas        | ✓ (editable) | ✓ (readOnly) |
 | `TemplatePalette`                           | Drag source for creating shifts   | ✓            | —            |
 | `LaneCalendar/sidebar/ShiftPropertiesPanel` | Edit shift, manage assignments    | ✓            | —            |
-| `AlgorithmResultsModal`                     | Display algorithm preview results | ✓            | —            |
-| `SwapInterface`                             | Swap request workflow             | —            | ✓            |
 | `ConflictWizard`                            | Conflict detection and resolution | ✓            | —            |
 | `Identity/ProfileDetailCard`                | Member profile card (editable for admins via `editable` prop — alias, avatar, event attributes incl. Availability Window) | ✓ | ✓ |
 | `ShiftPropertiesPanel/ShiftPreferencePanel` | Three-state preference toggle (Want/Neutral/Don't want); Neutral deletes the preference | — | ✓ |
 
-Distribution heatmap + analysis (`DistributionControlCenter`, `DistributionHeatmap`, `AnalysisTable`) lives under `app/admin/events/[id]/distribution/components/` — mounted event-scoped in the Team Management "Availability Heatmap" tab, and standalone at `/admin/events/[id]/distribution`. Superseded the old `components/features/AvailabilityHeatmap` (role-only eligibility, no click-to-assign) — that component and `GET /api/members/availability` were deleted.
+Distribution heatmap + analysis (`DistributionControlCenter`, `DistributionHeatmap`, `AnalysisTable`) lives under `app/admin/team/components/distribution/` — mounted in the Team Management "Availability Heatmap" tab, which also draws the allocation preview (`PreviewSummaryBar`). Superseded the old `components/features/AvailabilityHeatmap` (role-only eligibility, no click-to-assign) — that component and `GET /api/members/availability` were deleted.
 
 ---
 
@@ -115,7 +113,7 @@ These rules address recurring patterns where ad-hoc solutions have caused duplic
 
 - **Never** resolve lane or shift color inside a component.
 - **Always** accept `color: string` as a prop — a resolved hex value from `deriveLanesFromTemplates()`.
-- **Never** import `getLaneColor()` or `getPaletteColor()` in a component. These are internal to `lib/types/lane.ts` and `lib/utils/palette.ts`.
+- **Never** import `getPaletteColor()` in a component. It is internal to `lib/utils/palette.ts`.
 
 ### Shift display
 

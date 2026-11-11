@@ -182,21 +182,16 @@ backgroundColor: ${color}1A   /* 10% opacity tint */
 backgroundImage: var(--lane-stripe)
 ```
 
-### Algorithm Results Modal
+### Distribution Preview
 
-**Structure:** Full-screen modal with gradient header and three content sections.
+**Structure:** Drawn in the heatmap tab of the Team page, with a summary bar above the grid.
 
-- Summary bar: total assignments count, violation count, preference satisfaction %
-- Violations list: severity badges (hard/soft), constraint type, message
-- Per-shift breakdown: grouped by template type, alias + score per member
-- Member coverage: each member → shift count, average score
+- Toolbar: "Preview all", "Preview N selected", "Commit preview", "Discard", "Export PDF"
+- Summary bar: assignment count and violations of the uncommitted preview
+- Analysis table: per member Assigned, Violations
 
-**Key classes:**
-bg-gradient-to-r from-primary-500 to-primary-600 (header)
-Severity badges reuse ConflictWizard badge pattern
-
-**Triggered by:** "Preview" button in DistributionSettings, only in ASSIGNING status
-**File:** components/features/AlgorithmResultsModal.tsx
+**Triggered by:** the toolbar buttons, only in ASSIGNING status
+**Files:** app/admin/team/components/distribution/DistributionControlCenter.tsx, PreviewSummaryBar.tsx
 
 ### User List View (Calendar)
 
@@ -235,9 +230,7 @@ Domain-level components in `components/features/`. Before building a new feature
 | `TemplatePalette`                           | Drag source for creating shifts from templates            | Admin schedule (above canvas)     |
 | `LaneCalendar/sidebar/ShiftPropertiesPanel` | Edit and view shift details, manage assignments           | Admin schedule sidebar            |
 | `SwapRequestsPanel`                         | Admin swap queue (approve/decline); shown only in ASSIGNING/FINALIZED; calendar sidebar animates width when empty | Admin schedule                    |
-| `AlgorithmResultsModal`                     | Display algorithm preview results                         | Admin team (DistributionSettings) |
-| `SwapInterface`                             | Swap request workflow with conflict detection             | User calendar                     |
-| `DistributionControlCenter`                 | Eligibility heatmap + analysis table, click-to-assign, redistribute | Admin team ("Availability Heatmap" tab), `/admin/events/[id]/distribution` |
+| `DistributionControlCenter`                 | Eligibility heatmap + analysis table, click-to-assign, preview / commit | Admin team ("Availability Heatmap" tab) |
 | `ConflictWizard`                            | Conflict detection and resolution flow                    | Admin team                        |
 | `Identity/ProfileDetailCard`                | Read-only member profile card (avatar, alias, attributes) | Canvas sidebar, team views        |
 | `ShiftPropertiesPanel/ShiftPreferencePanel` | User preference three-state toggle (Want / Neutral / Don't want) on a shift | — | ✓ |

@@ -192,12 +192,8 @@ Configure constraints for the allocation algorithm and trigger allocation here.
 2. Set **Max shifts per person** and **Min rest hours** between shifts.
 3. Add **Attribute rules** to enforce staffing constraints (e.g. "all Bar shifts require first-aid attribute").
 4. Click **Save Configuration** to save your settings.
-5. When the trade is in the **Assigning** stage:
-   - Click **Preview Assignment** to see proposed assignments in a preview modal without saving them.
-   - Click **Run Assignment** to execute the algorithm and save the results.
+5. Run the algorithm from the **Availability Heatmap** tab (see below); this tab only saves settings.
 6. Review results on the Shift Schedule page; make manual adjustments as needed via the Shift Properties panel.
-
-> The algorithm buttons only appear when the trade status is "Assigning".
 
 **Availability Heatmap tab**
 
@@ -206,7 +202,7 @@ A matrix of every registered member versus every shift in the trade, for manual 
 - Each cell shows a member's eligibility for a shift (eligible, preferred, assigned, conflicting, or blocked). Hover any cell to see the reason (e.g. blocked by max shifts, capacity, an overlapping shift, a filter rule, or an Availability Window constraint).
 - Click a cell to assign or unassign that member; clicking a blocked cell asks for confirmation before overriding the constraint.
 - Filter by shift type, member name, or a team attribute using the controls above the grid. The attribute value dropdown lists every value the attribute definition allows (e.g. both Yes/No for a Boolean attribute, or all defined choices for a Select/Multi Select attribute) — not just values already used by a member.
-- Select multiple members (checkboxes) and click **Redistribute** to preview and apply a rebalance across just those members.
+- When the trade is in the **Assigning** stage, the toolbar above the grid runs the algorithm: **Preview all** shows proposed assignments in the grid without saving them; tick members (checkboxes) and click **Preview N selected** to preview just those members. **Commit preview** saves the result, **Discard** drops it, and **Export PDF** downloads the distribution report. If data changed since the preview, committing is refused with "Data changed since preview, preview again"; preview again.
 
 ---
 

@@ -192,7 +192,7 @@ ShiftTemplate (Global)
 
 TeamMember (Global)
   ├── alias (unique identifier)
-  ├── avatarId, experienceLevel
+  ├── avatarId
   ├── capabilities (TEAM_MEMBER | SHIFT_LEAD | SUPER)
   └── attributes (via TeamMemberAttribute) - dynamic properties like gender
   ├── EnvironmentRegistration → which events they're registered for
@@ -329,7 +329,7 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
 ### Journey D: Running Allocation Algorithm (ASSIGNING)
 
 ```
-/admin/team (Allocation tab)
+/admin/team (Allocation tab, then Availability Heatmap tab)
      │
      ├─[1]─ GET /api/environments/{id}/config ► Load algorithm weights
      │
@@ -338,15 +338,17 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
      │
      ├─[3]─ PUT /api/environments/{id}/config ► Save weights
      │
-     ├─[4]─ Click "Preview Assignment"
+     ├─[4]─ Heatmap tab: "Preview all" (or tick members, "Preview N selected")
      │      │
-     │      └── POST /api/assignments?preview=true&environmentId=X
-     │          └── Returns proposed assignments WITHOUT saving
+     │      └── POST /api/assignments { environmentId, dryRun: true, scope }
+     │          └── Returns proposed assignments + seed + inputHash WITHOUT saving
      │
-     ├─[5]─ Click "Run Assignment"
+     ├─[5]─ Click "Commit preview"
      │      │
-     │      └── POST /api/assignments?environmentId=X
-     │          └── lib/domain/allocation.runAllocation() saves to DB
+     │      └── POST /api/assignments { environmentId, seed, inputHash }
+     │          ├── lib/domain/allocation.runAllocation() saves to DB
+     │          ├── 400 if seed / inputHash missing
+     │          └── 409 "Data changed since preview, preview again" if stale
      │
      └─[6]─ Admin clicks "Finalize Schedule"
             │
@@ -443,9 +445,8 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
 | DistributionSettings  | Load config     | GET /api/environments/{id}/config             | EventsService      | EnvironmentRepository      | EnvironmentConfig                    |
 | DistributionSettings  | Save config     | PUT /api/environments/{id}/config             | EventsService      | EnvironmentRepository      | EnvironmentConfig                    |
 | DistributionSettings  | Load attributes | GET /api/environments/{id}/attributes         | EventsService      | EnvironmentRepository      | AttributeDefinition       |
-| DistributionSettings  | Preview         | POST /api/assignments?preview=true      | AssignmentsService | AssignmentRepository | -                              |
-| DistributionSettings  | Run Algorithm   | POST /api/assignments                   | AssignmentsService | AssignmentRepository | Assignment                     |
-| AlgorithmResultsModal | Display results | (receives AlgorithmResult from preview) | -                  | -                    | -                              |
+| DistributionControlCenter | Preview     | POST /api/assignments (dryRun, scope)   | AssignmentsService | AssignmentRepository | -                              |
+| DistributionControlCenter | Commit preview | POST /api/assignments (seed, inputHash) | AssignmentsService | AssignmentRepository | Assignment                  |
 
 ---
 
@@ -477,7 +478,6 @@ app/
 
 components/
 ├── features/
-│   ├── AlgorithmResultsModal.tsx      # Preview results (v3.8)
 │   ├── LaneCalendar/                  # React Flow canvas (@xyflow/react 12)
 │   │   ├── LaneCalendarCanvas.tsx     # Main wrapper + exportToPng()
 │   │   ├── nodes/                     # LaneZoneNode, ShiftBlockNode, DaySeparatorNode, HourGridNode
@@ -488,7 +488,6 @@ components/
 │   ├── TemplatePalette/
 │   ├── Identity/
 │   │   └── ProfileDetailCard.tsx      # Read-only member info on avatar click
-│   ├── SwapInterface/
 │   └── ConflictWizard/
 ├── layout/
 └── ui/
@@ -526,7 +525,7 @@ lib/
 │   └── useMemberContext.ts
 ├── utils/
 │   ├── audit.ts               # createAuditLog
-│   └── export.ts              # exportScheduleToPDF
+│   └── export.ts              # exportDistributionReport
 ├── types/
 │   └── lane.ts                # Lane type + deriveLanesFromTemplates()
 ├── validations/
