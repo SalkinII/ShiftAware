@@ -75,7 +75,7 @@ async function loadAllocationContext(
     .sort((a, b) => a.startTime.getTime() - b.startTime.getTime() || compareIds(a.id, b.id))
     .map((s) => ({ ...s, requiredRoles: [...s.requiredRoles].sort((a, b) => compareIds(a.role, b.role)) }));
   const assignableShifts = shifts.filter((s) => s.capacity > 0);
-  const tradeShiftIds = new Set(shifts.map((s) => s.id));
+  const assignableShiftIds = new Set(assignableShifts.map((s) => s.id));
 
   const registrations = await client.environmentRegistration.findMany({
     where: {
@@ -91,14 +91,15 @@ async function loadAllocationContext(
       },
     },
   });
-  // Only this trade's preferences: the optimizer's top-10 WANT slice must not be spent on other trades
+  // Only preferences for this trade's assignable shifts: the optimizer's top-10 WANT slice must not be
+  // spent on other trades or on capacity-0 marker shifts
   const members = registrations
     .map((r) => r.member)
     .sort((a, b) => compareIds(a.id, b.id))
     .map((m) => ({
       ...m,
       preferences: m.preferences
-        .filter((p) => tradeShiftIds.has(p.shiftId))
+        .filter((p) => assignableShiftIds.has(p.shiftId))
         .sort((a, b) => compareIds(a.shiftId, b.shiftId)),
     }));
   const memberIds = members.map((m) => m.id);

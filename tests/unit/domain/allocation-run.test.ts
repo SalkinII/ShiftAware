@@ -249,6 +249,23 @@ describe("runAllocation preferences", () => {
     // Phase 1 gives m1 the wanted s3; without the filter Phase 2 would fill s0 first and hit the max
     expect(result.assignments).toEqual([{ shiftId: "s3", teamMemberId: "m1", role: "TEAM_MEMBER" }]);
   });
+
+  it("does not spend the top-10 WANT slice on capacity-0 marker shifts", async () => {
+    state.fixture.memberIds = ["m1"];
+    // Ten marker shifts in this trade whose ids sort before the wanted assignable shift
+    const markers = Array.from({ length: 10 }, (_, i) => ({ id: `k${i}`, day: 2, capacity: 0 }));
+    state.fixture.shifts = [{ id: "s0", day: 1, capacity: 1 }, ...markers, { id: "s3", day: 3, capacity: 1 }];
+    state.fixture.preferences = [
+      ...markers.map((m) => ({ teamMemberId: "m1", shiftId: m.id, wantLevel: "WANT" })),
+      { teamMemberId: "m1", shiftId: "s3", wantLevel: "WANT" },
+    ];
+    state.fixture.config.balanceThresholds = { minRestHours: 0, maxShiftsPerPerson: 1 };
+
+    const result = await preview();
+
+    // Phase 1 gives m1 the wanted s3; without the filter Phase 2 would fill s0 first and hit the max
+    expect(result.assignments).toEqual([{ shiftId: "s3", teamMemberId: "m1", role: "TEAM_MEMBER" }]);
+  });
 });
 
 describe("runAllocation commit", () => {
