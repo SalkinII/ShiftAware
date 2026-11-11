@@ -383,7 +383,7 @@ export function MemberListByEvent({
       {/* Create New Member Modal */}
       {showCreateForm && (
         <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <Card className="max-w-lg w-full bg-white p-6 max-h-[90vh] overflow-y-auto">
+          <Card className="max-w-xl w-full bg-white p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-lg font-bold text-gray-900">
                 Create New Member
