@@ -17,6 +17,7 @@ const db = vi.hoisted(() => ({
 
 vi.mock("@/lib/db", () => ({ prisma: db }));
 import { createManualAssignment } from "@/lib/domain/allocation";
+import { expectLockedBefore, lockedEnvironments } from "../env-lock-assert";
 
 const barShift = {
   id: "shift-bar-1",
@@ -106,7 +107,7 @@ describe("createManualAssignment pulls a pool member in", () => {
     expect(db.assignment.create).not.toHaveBeenCalled();
   });
 
-  it("locks the member row first and runs the checks and writes through the transaction client", async () => {
+  it("locks the trade, then the member row, and runs the checks and writes through the transaction client", async () => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([]),
       shift: { findUnique: vi.fn().mockResolvedValue(barShift) },
@@ -125,7 +126,17 @@ describe("createManualAssignment pulls a pool member in", () => {
 
     await createManualAssignment({ shiftId: "shift-bar-1", teamMemberId: "m1" });
 
-    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.shift.findUnique.mock.invocationCallOrder[0]);
+    // Only the shift's trade id is read before the lock; the trade is locked before the member row
+    expect(tx.shift.findUnique.mock.calls[0][0]).toEqual({ where: { id: "shift-bar-1" }, select: { environmentId: true } });
+    expect(lockedEnvironments(tx.$queryRaw, "booking")).toEqual(["env-bar"]);
+    expect(tx.$queryRaw.mock.calls[1][0].join("?")).toBe('SELECT id FROM "TeamMember" WHERE id = ? FOR UPDATE');
+    expectLockedBefore(tx.$queryRaw, "booking", "env-bar", [
+      tx.environment.findUnique,
+      tx.environmentRegistration.findUnique,
+      tx.assignment.findMany,
+      tx.assignment.create,
+    ]);
+    expect(tx.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(tx.shift.findUnique.mock.invocationCallOrder[1]);
     expect(tx.environment.findUnique).toHaveBeenCalled();
     expect(tx.assignment.findMany).toHaveBeenCalled();
     expect(tx.environmentConfig.findUnique).toHaveBeenCalled();

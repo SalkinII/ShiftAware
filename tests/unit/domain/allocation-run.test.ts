@@ -94,6 +94,7 @@ vi.mock("@/lib/db", () => {
       create: vi.fn(),
     },
     attributeDefinition: { findMany: vi.fn(async () => []) },
+    $queryRaw: vi.fn(async () => []),
     $transaction: vi.fn(async (fn: any) => fn(db)),
   });
   return { prisma: db };
@@ -108,6 +109,7 @@ import { BadRequestError } from "@/lib/auth/access";
 import { ConflictError } from "@/lib/domain/overlap";
 import { StatusGuardError } from "@/lib/domain/event-status";
 import { Prisma } from "@prisma/client";
+import { expectLockedBefore, lockedEnvironments } from "../env-lock-assert";
 
 const tx = { assignment: db.assignment };
 
@@ -342,6 +344,26 @@ describe("runAllocation commit", () => {
     });
     const created = tx.assignment.create.mock.calls.map(([args]: any) => args.data);
     expect(created.every((a: Booking) => scope.memberIds.includes(a.teamMemberId))).toBe(true);
+  });
+
+  it("locks the trade's Environment row before the status check, the load and the writes", async () => {
+    const p = await preview();
+    expect(db.$queryRaw).not.toHaveBeenCalled();
+    vi.clearAllMocks();
+    db.$transaction.mockImplementation(async (fn: any) => fn(db));
+    tx.assignment.create.mockImplementation(async (args: any) => ({ id: "a", ...args.data }));
+
+    await runAllocation("env-1", { dryRun: false, seed: p.seed, inputHash: p.inputHash });
+
+    expect(lockedEnvironments(db.$queryRaw, "row")).toEqual(["env-1"]);
+    expectLockedBefore(db.$queryRaw, "row", "env-1", [
+      db.environment.findUnique,
+      db.environmentConfig.findUnique,
+      db.shift.findMany,
+      db.assignment.findMany,
+      tx.assignment.deleteMany,
+      tx.assignment.create,
+    ]);
   });
 
   it("refuses while the trade is finalized and writes nothing", async () => {

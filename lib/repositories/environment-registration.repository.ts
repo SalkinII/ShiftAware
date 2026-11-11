@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { BaseRepository } from "./base.repository";
+import { lockEnvironmentForBookingWrite } from "./environment-lock";
 
 export class EnvironmentRegistrationRepository extends BaseRepository {
   async listRegistrations(environmentId: string) {
@@ -83,6 +84,7 @@ export class EnvironmentRegistrationRepository extends BaseRepository {
   async deleteRegistrationWithCleanup(environmentId: string, memberId: string) {
     try {
       return await prisma.$transaction(async (tx) => {
+        await lockEnvironmentForBookingWrite(tx, environmentId);
         const memberSwaps = await tx.swapRequest.findMany({
           where: {
             requesterId: memberId,

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { BaseRepository } from "./base.repository";
+import { lockEnvironmentsForBookingWrite } from "./environment-lock";
 import { publicEnvironment } from "./public-environment";
 import type { Prisma } from "@prisma/client";
 
@@ -125,6 +126,8 @@ export class TeamMemberRepository extends BaseRepository {
           select: { environmentId: true },
         });
         const environmentIds = registrations.map((r) => r.environmentId);
+        // Lock every trade whose bookings this removes, in a fixed order, before touching them
+        await lockEnvironmentsForBookingWrite(tx, environmentIds);
 
         for (const environmentId of environmentIds) {
           const memberSwaps = await tx.swapRequest.findMany({
@@ -172,6 +175,15 @@ export class TeamMemberRepository extends BaseRepository {
   async permanentDelete(id: string) {
     try {
       return await prisma.$transaction(async (tx) => {
+        // Lock every trade the member still holds a booking in, before the bookings are removed
+        const bookedTrades = await tx.shift.findMany({
+          where: { assignments: { some: { teamMemberId: id } } },
+          select: { environmentId: true },
+        });
+        await lockEnvironmentsForBookingWrite(
+          tx,
+          bookedTrades.map((s) => s.environmentId),
+        );
         await tx.auditLog.updateMany({
           where: { userId: id },
           data: { userId: null },

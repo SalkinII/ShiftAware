@@ -1,5 +1,6 @@
 import { withAccess } from "@/lib/api/withAccess";
 import { prisma } from "@/lib/db";
+import { lockEnvironmentForBookingWrite } from "@/lib/repositories/environment-lock";
 import {
   AuditAction,
   EntityType,
@@ -507,6 +508,10 @@ async function rollbackAssignment(
   const before = auditLog.before as unknown as AssignmentBeforeAfter | null;
   const after = auditLog.after as unknown as AssignmentBeforeAfter | null;
 
+  // Lock the trade whose bookings the rollback writes, before reading or writing them
+  const environmentId = await environmentOfAssignmentRollback(tx, auditLog, before);
+  if (environmentId) await lockEnvironmentForBookingWrite(tx, environmentId);
+
   switch (auditLog.action) {
     case AuditAction.CREATE:
       // Delete the assignment
@@ -611,6 +616,25 @@ async function rollbackAssignment(
         `Unsupported action for assignment rollback: ${auditLog.action}`,
       );
   }
+}
+
+// The trade of the booking a rollback writes: the existing booking's for a CREATE or UPDATE,
+// the recorded shift's for a DELETE. Null when neither exists; the rollback then reports that itself.
+async function environmentOfAssignmentRollback(
+  tx: Prisma.TransactionClient,
+  auditLog: AuditLog,
+  before: AssignmentBeforeAfter | null,
+): Promise<string | null> {
+  if (auditLog.action === AuditAction.DELETE) {
+    if (!before?.shiftId) return null;
+    const shift = await tx.shift.findUnique({ where: { id: before.shiftId }, select: { environmentId: true } });
+    return shift?.environmentId ?? null;
+  }
+  const row = await tx.assignment.findUnique({
+    where: { id: auditLog.entityId },
+    select: { shift: { select: { environmentId: true } } },
+  });
+  return row?.shift.environmentId ?? null;
 }
 
 async function rollbackPreference(

@@ -4,9 +4,9 @@ import { publicEnvironment } from "./public-environment";
 import type { Prisma } from "@prisma/client";
 
 export class AssignmentRepository extends BaseRepository {
-  async findById(id: string) {
+  async findById(id: string, client: Prisma.TransactionClient = prisma) {
     try {
-      const assignment = await prisma.assignment.findUnique({
+      const assignment = await client.assignment.findUnique({
         where: { id },
         include: {
           shift: {
@@ -32,9 +32,9 @@ export class AssignmentRepository extends BaseRepository {
     }
   }
 
-  async findAll(where?: Prisma.AssignmentWhereInput) {
+  async findAll(where?: Prisma.AssignmentWhereInput, client: Prisma.TransactionClient = prisma) {
     try {
-      return await prisma.assignment.findMany({
+      return await client.assignment.findMany({
         where,
         include: {
           shift: {
@@ -59,9 +59,9 @@ export class AssignmentRepository extends BaseRepository {
     return this.findAll({ shift: { environmentId } });
   }
 
-  async delete(id: string) {
+  async delete(id: string, client: Prisma.TransactionClient = prisma) {
     try {
-      return await prisma.assignment.delete({
+      return await client.assignment.delete({
         where: { id },
       });
     } catch (error) {
@@ -168,47 +168,50 @@ export class AssignmentRepository extends BaseRepository {
       isLead: boolean;
       notes: string | null;
     },
+    // A caller that already holds a transaction passes it; the swap then runs inside it
+    client?: Prisma.TransactionClient,
   ) {
-    try {
-      return await prisma.$transaction(async (tx) => {
-        // Delete existing assignments
-        await tx.assignment.deleteMany({
-          where: { id: { in: [assignment1Id, assignment2Id] } },
-        });
-
-        // Create swapped assignments
-        const newA1 = await tx.assignment.create({
-          data: {
-            shiftId: a1Data.shiftId,
-            teamMemberId: a1Data.teamMemberId,
-            role: a1Data.role as any,
-            isLead: a1Data.isLead,
-            assignmentType: "SWAP",
-            notes: a1Data.notes,
-          },
-          include: {
-            shift: true,
-            teamMember: true,
-          },
-        });
-
-        const newA2 = await tx.assignment.create({
-          data: {
-            shiftId: a2Data.shiftId,
-            teamMemberId: a2Data.teamMemberId,
-            role: a2Data.role as any,
-            isLead: a2Data.isLead,
-            assignmentType: "SWAP",
-            notes: a2Data.notes,
-          },
-          include: {
-            shift: true,
-            teamMember: true,
-          },
-        });
-
-        return [newA1, newA2];
+    const run = async (tx: Prisma.TransactionClient) => {
+      // Delete existing assignments
+      await tx.assignment.deleteMany({
+        where: { id: { in: [assignment1Id, assignment2Id] } },
       });
+
+      // Create swapped assignments
+      const newA1 = await tx.assignment.create({
+        data: {
+          shiftId: a1Data.shiftId,
+          teamMemberId: a1Data.teamMemberId,
+          role: a1Data.role as any,
+          isLead: a1Data.isLead,
+          assignmentType: "SWAP",
+          notes: a1Data.notes,
+        },
+        include: {
+          shift: true,
+          teamMember: true,
+        },
+      });
+
+      const newA2 = await tx.assignment.create({
+        data: {
+          shiftId: a2Data.shiftId,
+          teamMemberId: a2Data.teamMemberId,
+          role: a2Data.role as any,
+          isLead: a2Data.isLead,
+          assignmentType: "SWAP",
+          notes: a2Data.notes,
+        },
+        include: {
+          shift: true,
+          teamMember: true,
+        },
+      });
+
+      return [newA1, newA2];
+    };
+    try {
+      return client ? await run(client) : await prisma.$transaction(run);
     } catch (error) {
       throw this.handlePrismaError(error, "Failed to swap assignments");
     }

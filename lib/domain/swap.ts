@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { assertNoCrossTradeOverlap } from "@/lib/domain/overlap";
+import { lockEnvironmentForBookingWrite } from "@/lib/repositories/environment-lock";
 import { SwapRequestRepository } from "@/lib/repositories/swap-request.repository";
 
 const swapRepo = new SwapRequestRepository();
@@ -28,41 +29,46 @@ export async function createSwapRequest(fromAssignmentId: string, toShiftId: str
 export async function approveSwapRequest(id: string) {
   const existing = await swapRepo.findById(id);
   if (existing.status === "MATCHED") {
-    let matchId: string;
-    let matchedFromAssignmentId: string;
-    if (existing.matchedWithId) {
-      const matchedWith = await prisma.swapRequest.findUnique({
-        where: { id: existing.matchedWithId },
-        include: { fromAssignment: true },
+    // Both bookings move within the trade of the target shift; lock it before reading them
+    return prisma.$transaction(async (tx) => {
+      await lockEnvironmentForBookingWrite(tx, existing.toShift.environmentId);
+      let matchId: string;
+      let matchedFromAssignmentId: string;
+      if (existing.matchedWithId) {
+        const matchedWith = await tx.swapRequest.findUnique({
+          where: { id: existing.matchedWithId },
+          include: { fromAssignment: true },
+        });
+        if (!matchedWith) throw new Error("Matched swap request not found");
+        matchId = existing.matchedWithId;
+        matchedFromAssignmentId = matchedWith.fromAssignmentId;
+      } else if (existing.matchedBy) {
+        matchId = existing.matchedBy.id;
+        matchedFromAssignmentId = existing.matchedBy.fromAssignmentId;
+      } else {
+        throw new Error("MATCHED swap request has no counterpart");
+      }
+      // Each member takes the other's shift, so each must be free of overlaps in every other trade
+      const fromAssignment = await tx.assignment.findUnique({
+        where: { id: existing.fromAssignmentId },
+        include: { shift: true },
       });
-      if (!matchedWith) throw new Error("Matched swap request not found");
-      matchId = existing.matchedWithId;
-      matchedFromAssignmentId = matchedWith.fromAssignmentId;
-    } else if (existing.matchedBy) {
-      matchId = existing.matchedBy.id;
-      matchedFromAssignmentId = existing.matchedBy.fromAssignmentId;
-    } else {
-      throw new Error("MATCHED swap request has no counterpart");
-    }
-    // Each member takes the other's shift, so each must be free of overlaps in every other trade
-    const fromAssignment = await prisma.assignment.findUnique({
-      where: { id: existing.fromAssignmentId },
-      include: { shift: true },
-    });
-    const matchedFrom = await prisma.assignment.findUnique({
-      where: { id: matchedFromAssignmentId },
-      include: { shift: true },
-    });
-    const toShift = await prisma.shift.findUnique({ where: { id: existing.toShiftId } });
-    if (!fromAssignment || !matchedFrom || !toShift) throw new Error("Swap shifts not found");
-    await assertNoCrossTradeOverlap(fromAssignment.teamMemberId, toShift);
-    await assertNoCrossTradeOverlap(matchedFrom.teamMemberId, fromAssignment.shift);
+      const matchedFrom = await tx.assignment.findUnique({
+        where: { id: matchedFromAssignmentId },
+        include: { shift: true },
+      });
+      const toShift = await tx.shift.findUnique({ where: { id: existing.toShiftId } });
+      if (!fromAssignment || !matchedFrom || !toShift) throw new Error("Swap shifts not found");
+      await assertNoCrossTradeOverlap(fromAssignment.teamMemberId, toShift, {}, tx);
+      await assertNoCrossTradeOverlap(matchedFrom.teamMemberId, fromAssignment.shift, {}, tx);
 
-    await swapRepo.executeApprovedSwap(
-      id, matchId, existing.fromAssignmentId, matchedFromAssignmentId,
-      existing.toShiftId, existing.fromAssignment.shiftId,
-    );
-    return { swapped: true, fromAssignmentId: existing.fromAssignmentId, toShiftId: existing.toShiftId };
+      await swapRepo.executeApprovedSwap(
+        id, matchId, existing.fromAssignmentId, matchedFromAssignmentId,
+        existing.toShiftId, fromAssignment.shiftId,
+        tx,
+      );
+      return { swapped: true, fromAssignmentId: existing.fromAssignmentId, toShiftId: existing.toShiftId };
+    });
   } else {
     await swapRepo.update(id, { status: "APPROVED" });
     return swapRepo.findById(id);

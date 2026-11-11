@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { expectLockedBefore } from "../env-lock-assert";
 import {
   EnvironmentStatus,
   RegistrationStatus,
@@ -693,6 +694,7 @@ describe("EnvironmentRepository", () => {
       };
 
       const mockTx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
         shift: {
           findMany: vi.fn().mockResolvedValue(mockShiftIds),
           deleteMany: vi.fn().mockResolvedValue({ count: 2 }),
@@ -768,6 +770,13 @@ describe("EnvironmentRepository", () => {
       });
 
       // Verify order: shifts collected first, event deleted last
+      // The trade's booking lock comes before any read or write of its shifts and bookings
+      expectLockedBefore(mockTx.$queryRaw, "booking", environmentId, [
+        mockTx.shift.findMany,
+        mockTx.assignment.deleteMany,
+        mockTx.environment.delete,
+      ]);
+
       const shiftFindOrder = mockTx.shift.findMany.mock.invocationCallOrder[0];
       const shiftDelOrder = mockTx.shift.deleteMany.mock.invocationCallOrder[0];
       const eventDelOrder = mockTx.environment.delete.mock.invocationCallOrder[0];
@@ -789,6 +798,7 @@ describe("EnvironmentRepository", () => {
       };
 
       const mockTx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
         shift: {
           findMany: vi.fn().mockResolvedValue([]),
           deleteMany: vi.fn(),
@@ -835,6 +845,7 @@ describe("EnvironmentRepository", () => {
       };
 
       const mockTx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
         swapRequest: {
           findMany: vi.fn().mockResolvedValue([{ id: "swap-1" }]),
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -878,6 +889,10 @@ describe("EnvironmentRepository", () => {
       expect(mockTx.environmentRegistration.delete).toHaveBeenCalledWith({
         where: { memberId_environmentId: { memberId, environmentId } },
       });
+      expectLockedBefore(mockTx.$queryRaw, "booking", environmentId, [
+        mockTx.swapRequest.findMany,
+        mockTx.assignment.deleteMany,
+      ]);
     });
 
     it("skips swap cleanup when member has no swaps in the event", async () => {
@@ -885,6 +900,7 @@ describe("EnvironmentRepository", () => {
       const memberId = "member-no-swaps";
 
       const mockTx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
         swapRequest: {
           findMany: vi.fn().mockResolvedValue([]),
           updateMany: vi.fn(),

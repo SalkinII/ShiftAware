@@ -19,6 +19,7 @@ vi.mock("@/lib/db", () => {
     },
     attributeDefinition: { findMany: vi.fn().mockResolvedValue([]) },
   };
+  db.$queryRaw = vi.fn().mockResolvedValue([]);
   db.$transaction = vi.fn().mockImplementation(async (fn: any) => fn(db));
   return { prisma: db };
 });

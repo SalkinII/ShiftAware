@@ -133,8 +133,20 @@ export class SwapRequestRepository extends BaseRepository {
     matchedFromAssignmentId: string,
     toShiftId: string,
     fromShiftId: string,
+    // A caller that holds a transaction passes it; the same writes then run inside it, in this order
+    client?: Prisma.TransactionClient,
   ) {
     try {
+      if (client) {
+        await client.assignment.update({ where: { id: fromAssignmentId }, data: { shiftId: toShiftId } });
+        await client.assignment.update({ where: { id: matchedFromAssignmentId }, data: { shiftId: fromShiftId } });
+        await client.swapRequest.updateMany({
+          where: { id: { in: [requestId, matchedWithId] } },
+          data: { matchedWithId: null },
+        });
+        await client.swapRequest.deleteMany({ where: { id: { in: [requestId, matchedWithId] } } });
+        return;
+      }
       await prisma.$transaction([
         // Swap the assignments to their new shifts
         prisma.assignment.update({

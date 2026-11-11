@@ -10,6 +10,8 @@ import { BadRequestError } from "@/lib/auth/access";
 import { createRandom, newSeed } from "@/lib/algorithm/random";
 import type { CrossEventAssignment } from "@/lib/algorithm/cross-event-conflicts";
 import type { Violation } from "@/lib/algorithm/types";
+import { lockEnvironmentForBookingWrite, lockEnvironmentRow } from "@/lib/repositories/environment-lock";
+import { environmentOfAssignment } from "@/lib/domain/route-scopes";
 import { Prisma, type Assignment } from "@prisma/client";
 
 const assignmentRepo = new AssignmentRepository();
@@ -278,6 +280,8 @@ export async function runAllocation(
   try {
     return await prisma.$transaction(
       async (tx) => {
+        // First statement: no booking writer or status change can interleave with the commit
+        await lockEnvironmentRow(tx, environmentId);
         await assertEventStatusAllows(environmentId, "ASSIGNMENT_ALGORITHM", tx);
         const ctx = await loadAllocationContext(tx, environmentId, scope);
         if (ctx.inputHash !== expectedHash) throw new ConflictError(STALE_PREVIEW);
@@ -325,6 +329,10 @@ export async function createManualAssignment(data: {
 }) {
   // Booking a pool member registers them in the shift's trade; both writes commit together, after every check
   return prisma.$transaction(async (tx) => {
+    // The shift's trade decides the lock; a shift never moves to another trade
+    const shiftTrade = await tx.shift.findUnique({ where: { id: data.shiftId }, select: { environmentId: true } });
+    if (!shiftTrade) throw new Error("Shift not found");
+    await lockEnvironmentForBookingWrite(tx, shiftTrade.environmentId);
     // Serialise bookings of one member: the overlap check below must not interleave with another booking of them
     await tx.$queryRaw`SELECT id FROM "TeamMember" WHERE id = ${data.teamMemberId} FOR UPDATE`;
     const shiftRecord = await tx.shift.findUnique({
@@ -357,45 +365,54 @@ export async function createManualAssignment(data: {
   });
 }
 
+// A booking's trade is read before the lock to know which trade to lock; its shift never moves to another trade.
 export async function deleteAssignment(assignmentId: string) {
-  const assignment = await assignmentRepo.findById(assignmentId);
-  await assertEventStatusAllows(assignment.shift.environmentId, "ASSIGNMENT_MANUAL");
-  const directRequests = await prisma.swapRequest.findMany({
-    where: { fromAssignmentId: assignmentId },
-    select: { matchedWithId: true },
-  });
-  const partnerIds = directRequests.map((sr) => sr.matchedWithId).filter((id): id is string => id !== null);
-  if (partnerIds.length > 0) {
-    await prisma.swapRequest.updateMany({
-      where: { id: { in: partnerIds } },
-      data: { status: "PENDING", matchedWithId: null },
+  const environmentId = await environmentOfAssignment(assignmentId);
+  return prisma.$transaction(async (tx) => {
+    await lockEnvironmentForBookingWrite(tx, environmentId);
+    const assignment = await assignmentRepo.findById(assignmentId, tx);
+    await assertEventStatusAllows(assignment.shift.environmentId, "ASSIGNMENT_MANUAL", tx);
+    const directRequests = await tx.swapRequest.findMany({
+      where: { fromAssignmentId: assignmentId },
+      select: { matchedWithId: true },
     });
-  }
-  return assignmentRepo.delete(assignmentId);
+    const partnerIds = directRequests.map((sr) => sr.matchedWithId).filter((id): id is string => id !== null);
+    if (partnerIds.length > 0) {
+      await tx.swapRequest.updateMany({
+        where: { id: { in: partnerIds } },
+        data: { status: "PENDING", matchedWithId: null },
+      });
+    }
+    return assignmentRepo.delete(assignmentId, tx);
+  });
 }
 
 export async function swapAssignments(assignment1Id: string, assignment2Id: string) {
-  const a1 = await assignmentRepo.findById(assignment1Id);
-  const a2 = await assignmentRepo.findById(assignment2Id);
-  const environmentId = a1.shift.environmentId;
-  await assertEventStatusAllows(environmentId, "ASSIGNMENT_MANUAL");
-  if (a1.shiftId === a2.shiftId) {
-    throw new Error(
-      "Cannot swap assignments on the same shift. Assignments must be on different shifts.",
+  const environmentId = await environmentOfAssignment(assignment1Id);
+  return prisma.$transaction(async (tx) => {
+    await lockEnvironmentForBookingWrite(tx, environmentId);
+    const a1 = await assignmentRepo.findById(assignment1Id, tx);
+    const a2 = await assignmentRepo.findById(assignment2Id, tx);
+    await assertEventStatusAllows(environmentId, "ASSIGNMENT_MANUAL", tx);
+    if (a1.shiftId === a2.shiftId) {
+      throw new Error(
+        "Cannot swap assignments on the same shift. Assignments must be on different shifts.",
+      );
+    }
+    const allAssignments = await assignmentRepo.findAll({ shift: { environmentId } }, tx);
+    if (allAssignments.find((a) => a.shiftId === a1.shiftId && a.teamMemberId === a2.teamMemberId && a.id !== a1.id)) {
+      throw new Error("Member is already assigned to this shift. Cannot swap.");
+    }
+    if (allAssignments.find((a) => a.shiftId === a2.shiftId && a.teamMemberId === a1.teamMemberId && a.id !== a2.id)) {
+      throw new Error("Member is already assigned to this shift. Cannot swap.");
+    }
+    await assertNoCrossTradeOverlap(a2.teamMemberId, a1.shift, {}, tx);
+    await assertNoCrossTradeOverlap(a1.teamMemberId, a2.shift, {}, tx);
+    return assignmentRepo.swapAssignments(
+      assignment1Id, assignment2Id,
+      { shiftId: a1.shiftId, teamMemberId: a2.teamMemberId, role: a1.role, isLead: a1.isLead, notes: a1.notes },
+      { shiftId: a2.shiftId, teamMemberId: a1.teamMemberId, role: a2.role, isLead: a2.isLead, notes: a2.notes },
+      tx,
     );
-  }
-  const allAssignments = await assignmentRepo.findAll({ shift: { environmentId } });
-  if (allAssignments.find((a) => a.shiftId === a1.shiftId && a.teamMemberId === a2.teamMemberId && a.id !== a1.id)) {
-    throw new Error("Member is already assigned to this shift. Cannot swap.");
-  }
-  if (allAssignments.find((a) => a.shiftId === a2.shiftId && a.teamMemberId === a1.teamMemberId && a.id !== a2.id)) {
-    throw new Error("Member is already assigned to this shift. Cannot swap.");
-  }
-  await assertNoCrossTradeOverlap(a2.teamMemberId, a1.shift);
-  await assertNoCrossTradeOverlap(a1.teamMemberId, a2.shift);
-  return assignmentRepo.swapAssignments(
-    assignment1Id, assignment2Id,
-    { shiftId: a1.shiftId, teamMemberId: a2.teamMemberId, role: a1.role, isLead: a1.isLead, notes: a1.notes },
-    { shiftId: a2.shiftId, teamMemberId: a1.teamMemberId, role: a2.role, isLead: a2.isLead, notes: a2.notes },
-  );
+  });
 }

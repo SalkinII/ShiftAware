@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { expectLockedBefore, lockedEnvironments } from "../env-lock-assert";
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
 import { publicEnvironment } from "@/lib/repositories/public-environment";
 
@@ -416,6 +417,8 @@ describe("TeamMemberRepository", () => {
       };
 
       const mockTx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
+        shift: { findMany: vi.fn().mockResolvedValue([{ environmentId: "event-b" }, { environmentId: "event-a" }]) },
         auditLog: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
         swapRequest: {
           findMany: vi.fn().mockResolvedValue(mockSwapIds),
@@ -434,6 +437,15 @@ describe("TeamMemberRepository", () => {
       const result = await repo.permanentDelete(memberId);
 
       expect(result).toEqual(deletedMember);
+
+      // Every trade the member holds a booking in is locked, in id order, before any write
+      expect(lockedEnvironments(mockTx.$queryRaw, "booking")).toEqual(["event-a", "event-b"]);
+      expectLockedBefore(mockTx.$queryRaw, "booking", "event-a", [
+        mockTx.auditLog.updateMany,
+        mockTx.swapRequest.findMany,
+        mockTx.assignment.deleteMany,
+        mockTx.teamMember.delete,
+      ]);
 
       // Step 1: AuditLog nullified first
       expect(mockTx.auditLog.updateMany).toHaveBeenCalledWith({
@@ -495,6 +507,8 @@ describe("TeamMemberRepository", () => {
       const memberId = "member-no-swaps";
 
       const mockTx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
+        shift: { findMany: vi.fn().mockResolvedValue([{ environmentId: "event-b" }, { environmentId: "event-a" }]) },
         auditLog: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
         swapRequest: {
           findMany: vi.fn().mockResolvedValue([]),
@@ -533,6 +547,7 @@ describe("TeamMemberRepository", () => {
       };
 
       const mockTx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
         environmentRegistration: {
           findMany: vi.fn().mockResolvedValue([{ environmentId: "event-1" }]),
           delete: vi.fn().mockResolvedValue({}),
@@ -589,11 +604,17 @@ describe("TeamMemberRepository", () => {
         where: { id: memberId },
         data: { isActive: false },
       });
+      expectLockedBefore(mockTx.$queryRaw, "booking", "event-1", [
+        mockTx.swapRequest.findMany,
+        mockTx.assignment.deleteMany,
+        mockTx.teamMember.update,
+      ]);
     });
 
     it("skips swap cleanup when member has no swaps in the event", async () => {
       const memberId = "member-no-swaps";
       const mockTx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
         environmentRegistration: {
           findMany: vi.fn().mockResolvedValue([{ environmentId: "event-1" }]),
           delete: vi.fn().mockResolvedValue({}),
@@ -623,6 +644,7 @@ describe("TeamMemberRepository", () => {
     it("skips all event cleanup when member has no non-COMPLETED registrations", async () => {
       const memberId = "member-no-events";
       const mockTx = {
+        $queryRaw: vi.fn().mockResolvedValue([]),
         environmentRegistration: {
           findMany: vi.fn().mockResolvedValue([]),
           delete: vi.fn(),

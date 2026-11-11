@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { BaseRepository, RepositoryError } from "./base.repository";
+import { lockEnvironmentForBookingWrite } from "./environment-lock";
 import type { Prisma } from "@prisma/client";
 
 import { publicEnvironment } from "./public-environment";
@@ -42,9 +43,9 @@ function toEnvironmentRecord<T extends EnvironmentPasswordColumns>(row: T) {
 }
 
 export class EnvironmentRepository extends BaseRepository {
-  async findByIdWithShifts(id: string) {
+  async findByIdWithShifts(id: string, client: Prisma.TransactionClient = prisma) {
     try {
-      const event = await prisma.environment.findUnique({
+      const event = await client.environment.findUnique({
         where: { id },
         include: { shifts: { select: { id: true } }, config: true },
       });
@@ -58,9 +59,9 @@ export class EnvironmentRepository extends BaseRepository {
     }
   }
 
-  async findById(id: string) {
+  async findById(id: string, client: Prisma.TransactionClient = prisma) {
     try {
-      const event = await prisma.environment.findUnique({
+      const event = await client.environment.findUnique({
         where: { id },
         include: { config: true },
       });
@@ -104,14 +105,18 @@ export class EnvironmentRepository extends BaseRepository {
     }
   }
 
-  async update(id: string, data: Prisma.EnvironmentUpdateInput) {
-    return (await this.updateWithVersions(id, data)).record;
+  async update(id: string, data: Prisma.EnvironmentUpdateInput, client: Prisma.TransactionClient = prisma) {
+    return (await this.updateWithVersions(id, data, client)).record;
   }
 
   // Same write as update, but also returns the password versions that write produced.
-  async updateWithVersions(id: string, data: Prisma.EnvironmentUpdateInput) {
+  async updateWithVersions(
+    id: string,
+    data: Prisma.EnvironmentUpdateInput,
+    client: Prisma.TransactionClient = prisma,
+  ) {
     try {
-      const row = await prisma.environment.update({
+      const row = await client.environment.update({
         where: { id },
         data,
         include: { config: true },
@@ -136,6 +141,7 @@ export class EnvironmentRepository extends BaseRepository {
   async permanentDelete(id: string) {
     try {
       return await prisma.$transaction(async (tx) => {
+        await lockEnvironmentForBookingWrite(tx, id);
         const shifts = await tx.shift.findMany({
           where: { environmentId: id },
           select: { id: true },

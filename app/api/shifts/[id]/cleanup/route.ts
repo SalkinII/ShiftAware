@@ -1,6 +1,7 @@
 import { withAccess } from "@/lib/api/withAccess";
 import { byShiftPath } from "@/lib/domain/route-scopes";
 import { prisma } from "@/lib/db";
+import { lockEnvironmentForBookingWrite } from "@/lib/repositories/environment-lock";
 import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
@@ -16,31 +17,31 @@ export const DELETE = withAccess("envAdmin", byShiftPath, async (request: Reques
   { params }: { params: Promise<{ id: string }> },) => {
   const { id: shiftId } = await params;
 
-  // Get shift before deletion for audit log
-  const shift = await prisma.shift.findUnique({
-    where: { id: shiftId },
-    include: {
-      requiredRoles: true,
-      assignments: {
-        include: { teamMember: true },
-      },
-      preferences: {
-        include: { teamMember: true },
-      },
-    },
-  });
-
-  if (!shift) {
+  // The shift's trade decides the lock; a shift never moves to another trade
+  const shiftTrade = await prisma.shift.findUnique({ where: { id: shiftId }, select: { environmentId: true } });
+  if (!shiftTrade) {
     return createNotFoundResponse("Shift");
   }
 
-  // Get counts for reporting
-  const assignmentCount = shift.assignments.length;
-  const preferenceCount = shift.preferences.length;
-  const roleCount = shift.requiredRoles.length;
-
   // Force delete everything in a transaction
-  await prisma.$transaction(async (tx) => {
+  const shift = await prisma.$transaction(async (tx) => {
+    await lockEnvironmentForBookingWrite(tx, shiftTrade.environmentId);
+
+    // Get shift before deletion for audit log
+    const shift = await tx.shift.findUnique({
+      where: { id: shiftId },
+      include: {
+        requiredRoles: true,
+        assignments: {
+          include: { teamMember: true },
+        },
+        preferences: {
+          include: { teamMember: true },
+        },
+      },
+    });
+    if (!shift) return null;
+
     // Delete assignments first
     await tx.assignment.deleteMany({
       where: { shiftId },
@@ -60,7 +61,17 @@ export const DELETE = withAccess("envAdmin", byShiftPath, async (request: Reques
     await tx.shift.delete({
       where: { id: shiftId },
     });
+    return shift;
   });
+
+  if (!shift) {
+    return createNotFoundResponse("Shift");
+  }
+
+  // Get counts for reporting
+  const assignmentCount = shift.assignments.length;
+  const preferenceCount = shift.preferences.length;
+  const roleCount = shift.requiredRoles.length;
 
   // Create audit log
   await createAuditLog({

@@ -3,6 +3,7 @@ import { BadRequestError } from "@/lib/auth/access";
 import { environmentOfResolution } from "@/lib/domain/route-scopes";
 import { prisma } from "@/lib/db";
 import { assertNoCrossTradeOverlap } from "@/lib/domain/overlap";
+import { lockEnvironmentForBookingWrite } from "@/lib/repositories/environment-lock";
 import { createAuditLog } from "@/lib/utils/audit";
 import { getShiftLabel } from "@/lib/domain/shift-label";
 import { AuditAction, EntityType } from "@prisma/client";
@@ -50,7 +51,11 @@ export const POST = withAccess("envAdmin", resolutionTrade, async (request: Requ
     after?: unknown;
   }[] = [];
 
+  // The trade the resolution writes to; a shift or booking never moves to another trade
+  const environmentId = await environmentOfResolution(resolution);
+
   const result = await prisma.$transaction(async (tx) => {
+    await lockEnvironmentForBookingWrite(tx, environmentId);
     switch (resolution.action) {
       case "UNASSIGN":
         if (

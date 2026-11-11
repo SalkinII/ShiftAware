@@ -9,6 +9,8 @@ import {
   createSuccessResponse,
 } from "@/lib/api-errors";
 import { createAuditLog } from "@/lib/utils/audit";
+import { prisma } from "@/lib/db";
+import { lockEnvironmentRow } from "@/lib/repositories/environment-lock";
 import { AuditAction, EntityType } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
 
@@ -20,37 +22,45 @@ export const POST = withAccess("envAdmin", byEnvironmentPath, async (request: Re
   const body = await request.json();
   const { targetStatus } = eventTransitionSchema.parse(body);
 
-  const eventBefore = await environmentRepo.findById(environmentId);
-  const oldStatus = eventBefore.status;
+  // A status change must not interleave with an allocation commit or a booking write of this trade
+  const { oldStatus, updated } = await prisma.$transaction(async (tx) => {
+    await lockEnvironmentRow(tx, environmentId);
 
-  const event = await environmentRepo.findByIdWithShifts(environmentId);
+    const eventBefore = await environmentRepo.findById(environmentId, tx);
+    const oldStatus = eventBefore.status;
 
-  if (!isValidTransition(event.status, targetStatus)) {
-    throw new Error(
-      `Invalid transition: cannot go from ${event.status} to ${targetStatus}`,
+    const event = await environmentRepo.findByIdWithShifts(environmentId, tx);
+
+    if (!isValidTransition(event.status, targetStatus)) {
+      throw new Error(
+        `Invalid transition: cannot go from ${event.status} to ${targetStatus}`,
+      );
+    }
+
+    // Forward-transition prerequisites
+    const currentIdx = STATUS_ORDER.indexOf(event.status);
+    const targetIdx = STATUS_ORDER.indexOf(
+      targetStatus as (typeof STATUS_ORDER)[number],
     );
-  }
+    const isForward = targetIdx > currentIdx;
 
-  // Forward-transition prerequisites
-  const currentIdx = STATUS_ORDER.indexOf(event.status);
-  const targetIdx = STATUS_ORDER.indexOf(
-    targetStatus as (typeof STATUS_ORDER)[number],
-  );
-  const isForward = targetIdx > currentIdx;
-
-  if (isForward) {
-    if (
-      event.status === "PLANNING" &&
-      targetStatus === "OPEN_FOR_PREFERENCES"
-    ) {
-      if (!event.shifts || event.shifts.length === 0) {
-        throw new Error("Cannot publish: trade must have at least 1 shift");
+    if (isForward) {
+      if (
+        event.status === "PLANNING" &&
+        targetStatus === "OPEN_FOR_PREFERENCES"
+      ) {
+        if (!event.shifts || event.shifts.length === 0) {
+          throw new Error("Cannot publish: trade must have at least 1 shift");
+        }
       }
     }
-  }
 
-  const updated = await environmentRepo.update(environmentId, {
-    status: targetStatus as Prisma.EnvironmentUpdateInput["status"],
+    const updated = await environmentRepo.update(
+      environmentId,
+      { status: targetStatus as Prisma.EnvironmentUpdateInput["status"] },
+      tx,
+    );
+    return { oldStatus, updated };
   });
 
   await createAuditLog({
