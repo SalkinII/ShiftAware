@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { HeatmapCell } from "./HeatmapCell";
 import { RedistributeOverlay } from "./RedistributeOverlay";
 import { deriveCellState, CellState } from "../hooks/useCellState";
+import { formatDay, formatTime, formatRange } from "@/lib/utils/date-format";
 import { getShiftLabel } from "@/lib/domain/shift-label";
 import type { ShiftWithRelations, AssignmentState, Violation } from "@/lib/algorithm/types";
 import { unwrapApiResponse } from "@/lib/api-errors";
@@ -337,27 +338,17 @@ export function DistributionHeatmap({
               {visibleShifts.map((s) => {
                 const start = new Date(s.startTime);
                 const end = new Date(s.endTime);
-                const weekday = start.toLocaleDateString("en-US", {
-                  weekday: "short",
-                });
-                const dayMonth = `${start.getMonth() + 1}/${start.getDate()}`;
-                const startTime = start.toLocaleTimeString("en-GB", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                });
-                const endTime = end.toLocaleTimeString("en-GB", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                });
+                const day = formatDay(start);
+                const startTime = formatTime(start);
                 return (
                   <th
                     key={s.id}
                     className="w-14 text-center px-0.5 align-bottom"
-                    title={`${getShiftLabel(s)} · ${weekday} ${dayMonth} ${startTime}–${endTime}`}
+                    title={`${getShiftLabel(s)} · ${formatRange(start, end)}`}
                   >
                     <div className="flex flex-col leading-tight">
                       <span className="text-[9px] text-gray-500">
-                        {weekday} {dayMonth}
+                        {day}
                       </span>
                       <span className="text-[10px] font-medium">
                         {startTime}

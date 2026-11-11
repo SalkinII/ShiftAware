@@ -1,6 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
+process.env.TZ = "UTC";
+
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
@@ -563,5 +565,36 @@ describe("DistributionHeatmap", () => {
     );
 
     expect(await screen.findByTitle("eligible")).toBeInTheDocument();
+  });
+
+  it("shows the column header date as en-GB, not US month/day", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          ...heatmapData,
+          shifts: [
+            {
+              ...heatmapData.shifts[0],
+              startTime: "2026-06-21T07:45:00.000Z",
+              endTime: "2026-06-21T13:45:00.000Z",
+            },
+          ],
+        }),
+      ),
+    );
+    const { container } = render(
+      <DistributionHeatmap
+        environmentId="evt-1"
+        previewData={null}
+        highlightMemberId={null}
+        onMemberSelect={vi.fn()}
+      />,
+    );
+
+    await screen.findByTitle("eligible");
+    const header = container.querySelector("thead")!;
+    expect(header.textContent).toContain("Sun 21 Jun");
+    expect(header.textContent).not.toContain("6/21");
   });
 });

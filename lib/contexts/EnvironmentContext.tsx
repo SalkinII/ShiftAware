@@ -7,6 +7,8 @@ import React, {
   useEffect,
   useCallback,
 } from "react";
+import { format } from "date-fns";
+import { enGB } from "date-fns/locale";
 import { unwrapApiResponse } from "@/lib/api-errors";
 
 export interface EnvironmentSummary {
@@ -151,7 +153,7 @@ export function useEnvironmentContext(): EnvironmentContextState {
 }
 
 /**
- * Format event dates for display (e.g., "Jun 26-29")
+ * Format event dates for display (e.g., "26-29 Jun")
  */
 export function formatEnvironmentDateRange(
   startDate: string,
@@ -160,13 +162,13 @@ export function formatEnvironmentDateRange(
   const start = new Date(startDate);
   const end = new Date(endDate);
 
-  const startMonth = start.toLocaleDateString("en-US", { month: "short" });
-  const endMonth = end.toLocaleDateString("en-US", { month: "short" });
+  const startMonth = format(start, "MMM", { locale: enGB });
+  const endMonth = format(end, "MMM", { locale: enGB });
   const startDay = start.getDate();
   const endDay = end.getDate();
 
   if (startMonth === endMonth) {
-    return `${startMonth} ${startDay}-${endDay}`;
+    return `${startDay}-${endDay} ${startMonth}`;
   }
-  return `${startMonth} ${startDay} - ${endMonth} ${endDay}`;
+  return `${startDay} ${startMonth} - ${endDay} ${endMonth}`;
 }

@@ -1,0 +1,21 @@
+import { format } from "date-fns";
+import { enGB } from "date-fns/locale";
+
+type DateInput = Date | string;
+
+const toDate = (d: DateInput): Date => (d instanceof Date ? d : new Date(d));
+
+/** e.g. "Sun 21 Jun" */
+export function formatDay(d: DateInput): string {
+  return format(toDate(d), "EEE d MMM", { locale: enGB });
+}
+
+/** 24-hour time, e.g. "07:45" */
+export function formatTime(d: DateInput): string {
+  return format(toDate(d), "HH:mm", { locale: enGB });
+}
+
+/** e.g. "Sun 21 Jun 07:45–13:45" (end time only, no end day) */
+export function formatRange(start: DateInput, end: DateInput): string {
+  return `${formatDay(start)} ${formatTime(start)}–${formatTime(end)}`;
+}
