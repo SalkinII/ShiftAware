@@ -177,10 +177,11 @@ UI sliders (DistributionSettings.tsx)
 Commit: `{ "environmentId": "...", "dryRun": false, "seed": ..., "inputHash": "..." }` (plus the same scope):
 
 - Without seed and inputHash: 400
-- Recomputes the input hash; if it differs: 409 "Data changed since preview, preview again", nothing written
-- Otherwise reruns with the seed, which reproduces the preview, and replaces the assignments in one transaction (with a scope, only the scoped members' assignments)
+- In one serializable transaction: rechecks the trade status, reloads the inputs and recomputes the input hash; if it differs: 409 "Data changed since preview, preview again", nothing written
+- Otherwise reruns with the seed, which reproduces the preview, and replaces the assignments in the same transaction (with a scope, only the scoped members' assignments)
+- A serialization failure from a concurrent write (Prisma P2034, Postgres 40001) gets the same 409
 
-Inputs are loaded in a fixed order (members by id, shifts by start time and id, preferences by shift id), so the seed alone decides the shuffles. A scoped run counts the bookings of members outside the scope as fixed.
+Inputs are loaded in a fixed order (members by id, shifts by start time and id, preferences by shift id), so the seed alone decides the shuffles. Only preferences for this trade's shifts are loaded, so the top-10 WANT slice is not spent on other trades. A scoped run passes the bookings of members outside the scope, with their roles and attributes, as fixed: they fill coverage, roles and balance rules, and count toward the workload average.
 
 ---
 

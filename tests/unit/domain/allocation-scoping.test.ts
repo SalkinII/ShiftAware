@@ -36,6 +36,8 @@ vi.mock("@/lib/db", () => {
       },
       teamMember: { findMany: vi.fn() },
       environment: { findUnique: vi.fn() },
+      environmentConfig: { findUnique: vi.fn().mockResolvedValue(null) },
+      teamMemberAttribute: { findMany: vi.fn().mockResolvedValue([]) },
       assignment: { findMany: vi.fn().mockResolvedValue([]) },
       attributeDefinition: { findMany: vi.fn().mockResolvedValue([]) },
     },
@@ -53,18 +55,6 @@ vi.mock("@/lib/algorithm/optimizer", () => ({
     scores: new Map(),
     explanations: new Map(),
   }),
-}));
-
-vi.mock("@/lib/repositories/environment.repository", () => ({
-  EnvironmentRepository: class {
-    findById = vi.fn().mockResolvedValue({ id: "ev1", config: null });
-  },
-}));
-
-vi.mock("@/lib/repositories/team-member.repository", () => ({
-  TeamMemberRepository: class {
-    getAttributes = vi.fn().mockResolvedValue([]);
-  },
 }));
 
 vi.mock("@/lib/repositories/assignment.repository", () => ({

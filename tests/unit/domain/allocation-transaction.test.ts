@@ -4,33 +4,23 @@
 import { describe, it, expect, vi } from "vitest";
 
 vi.mock("@/lib/db", () => {
-  const txMock = {
-    swapRequest: {
-      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
-    },
+  // A commit reads and writes through its transaction client, here the same mock
+  const db: any = {
+    environmentRegistration: { findMany: vi.fn().mockResolvedValue([]) },
+    shift: { findMany: vi.fn().mockResolvedValue([]) },
+    environment: { findUnique: vi.fn() },
+    environmentConfig: { findUnique: vi.fn().mockResolvedValue(null) },
+    teamMemberAttribute: { findMany: vi.fn().mockResolvedValue([]) },
+    teamMember: { findMany: vi.fn() },
     assignment: {
+      findMany: vi.fn().mockResolvedValue([]),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
-      create: vi
-        .fn()
-        .mockImplementation((args: any) =>
-          Promise.resolve({ id: "a1", ...args.data }),
-        ),
+      create: vi.fn().mockImplementation((args: any) => Promise.resolve({ id: "a1", ...args.data })),
     },
+    attributeDefinition: { findMany: vi.fn().mockResolvedValue([]) },
   };
-  return {
-    prisma: {
-      $transaction: vi.fn().mockImplementation(async (fn: any) => {
-        if (typeof fn === "function") return fn(txMock);
-        return Promise.all(fn);
-      }),
-      environmentRegistration: { findMany: vi.fn().mockResolvedValue([]) },
-      shift: { findMany: vi.fn().mockResolvedValue([]) },
-      environment: { findUnique: vi.fn() },
-      teamMember: { findMany: vi.fn() },
-      assignment: { findMany: vi.fn().mockResolvedValue([]) },
-      attributeDefinition: { findMany: vi.fn().mockResolvedValue([]) },
-    },
-  };
+  db.$transaction = vi.fn().mockImplementation(async (fn: any) => fn(db));
+  return { prisma: db };
 });
 
 vi.mock("@/lib/domain/event-status", () => ({
@@ -52,18 +42,6 @@ vi.mock("@/lib/algorithm/optimizer", () => ({
     scores: new Map([["m1-s1", 0.8]]),
     explanations: new Map([["m1-s1", "good match"]]),
   }),
-}));
-
-vi.mock("@/lib/repositories/environment.repository", () => ({
-  EnvironmentRepository: class {
-    findById = vi.fn().mockResolvedValue({ id: "ev1", config: null });
-  },
-}));
-
-vi.mock("@/lib/repositories/team-member.repository", () => ({
-  TeamMemberRepository: class {
-    getAttributes = vi.fn().mockResolvedValue([]);
-  },
 }));
 
 vi.mock("@/lib/repositories/assignment.repository", () => ({

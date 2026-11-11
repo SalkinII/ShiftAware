@@ -350,9 +350,29 @@ describe("runAssignmentAlgorithm with a seeded generator", () => {
 
     const result = await runAssignmentAlgorithm([m1], [s1], {
       minShiftsPerPerson: 0,
-      fixedAssignments: [{ teamMemberId: "outside", shiftId: "s1" }],
+      fixedAssignments: [{ teamMemberId: "outside", shiftId: "s1", role: "TEAM_MEMBER" }],
     });
 
     expect(result.assignments).toEqual([]);
+  });
+
+  it("counts fixed bookings toward the workload average used for fairness", async () => {
+    const s1 = makeShift({ id: "s1", capacity: 1, startTime: new Date("2026-07-01T08:00:00Z"), endTime: new Date("2026-07-01T12:00:00Z") });
+    const s2 = makeShift({ id: "s2", capacity: 1, startTime: new Date("2026-07-02T08:00:00Z"), endTime: new Date("2026-07-02T12:00:00Z") });
+    const s3 = makeShift({ id: "s3", capacity: 1, startTime: new Date("2026-07-03T08:00:00Z"), endTime: new Date("2026-07-03T12:00:00Z") });
+    const m1 = makeMember({ id: "m1", alias: "A" });
+
+    const result = await runAssignmentAlgorithm([m1], [s1, s2, s3], {
+      minShiftsPerPerson: 0,
+      minRestMs: 0,
+      fixedAssignments: [
+        { teamMemberId: "outside", shiftId: "s1", role: "TEAM_MEMBER" },
+        { teamMemberId: "outside", shiftId: "s3", role: "TEAM_MEMBER" },
+      ],
+    });
+
+    // m1 holds 0 shifts, the outside holder 2: average 1, so fairness is 100 - 1 * 20
+    expect(result.assignments.map((a) => a.shiftId)).toEqual(["s2"]);
+    expect(result.scores.get("m1-s2")?.workloadFairness).toBe(80);
   });
 });

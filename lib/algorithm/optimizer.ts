@@ -80,16 +80,16 @@ export async function runAssignmentAlgorithm(
     allocationRules?: AllocationRule[];
     memberAttributes?: Map<string, Map<string, string>>;
     weights?: AlgorithmWeights;
-    dryRun?: boolean;
     crossEventAssignments?: CrossEventAssignment[];
     timeConstraintAttrNames?: string[];
     /** Drives both shuffles. Defaults to Math.random; pass a seeded generator for a reproducible run. */
     random?: () => number;
     /**
-     * Bookings in this trade that the run keeps, held by members it does not allocate.
-     * They count toward each shift's coverage and are not returned in the result.
+     * Bookings in this trade that the run keeps, held by members it does not allocate. They fill
+     * coverage, roles and balance rules like any assignment and are not returned in the result.
+     * Bookings outside the scope count toward the workload average and each holder's max.
      */
-    fixedAssignments?: { teamMemberId: string; shiftId: string }[];
+    fixedAssignments?: { teamMemberId: string; shiftId: string; role: string }[];
   },
 ): Promise<AlgorithmResult> {
   const random = eventConfig.random ?? Math.random;
@@ -120,12 +120,21 @@ export async function runAssignmentAlgorithm(
   members.forEach((member) => {
     state.memberShifts.set(member.id, []);
   });
-  for (const fixed of eventConfig.fixedAssignments ?? []) {
-    if (!allShiftsMap.has(fixed.shiftId)) continue;
-    state.shiftCoverage.set(fixed.shiftId, (state.shiftCoverage.get(fixed.shiftId) ?? 0) + 1);
-    state.memberShifts.set(fixed.teamMemberId, [
-      ...(state.memberShifts.get(fixed.teamMemberId) ?? []),
-      fixed.shiftId,
+  const fixed = new Set<Assignment>();
+  for (const held of eventConfig.fixedAssignments ?? []) {
+    if (!allShiftsMap.has(held.shiftId)) continue;
+    const booking = {
+      shiftId: held.shiftId,
+      teamMemberId: held.teamMemberId,
+      role: held.role as Role,
+      isLead: held.role === "SHIFT_LEAD",
+    } as Assignment;
+    fixed.add(booking);
+    state.assignments.get(held.shiftId)!.push(booking);
+    state.shiftCoverage.set(held.shiftId, (state.shiftCoverage.get(held.shiftId) ?? 0) + 1);
+    state.memberShifts.set(held.teamMemberId, [
+      ...(state.memberShifts.get(held.teamMemberId) ?? []),
+      held.shiftId,
     ]);
   }
 
@@ -391,10 +400,10 @@ export async function runAssignmentAlgorithm(
     }
   }
 
-  // Flatten assignments
+  // Flatten assignments; the fixed bookings are inputs, not results
   const allAssignments: Assignment[] = [];
   for (const assignments of state.assignments.values()) {
-    allAssignments.push(...assignments);
+    allAssignments.push(...assignments.filter((a) => !fixed.has(a)));
   }
 
   return {

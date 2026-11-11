@@ -3,26 +3,21 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// The real optimizer runs on an in-memory trade; prisma and the repositories are mocked.
+// The real optimizer runs on an in-memory trade; prisma is mocked, and a commit's transaction client is the same mock.
 type Pref = { teamMemberId: string; shiftId: string; wantLevel: string };
-type Booking = { teamMemberId: string; shiftId: string };
+type Booking = { teamMemberId: string; shiftId: string; role?: string };
 type Fixture = {
   status: string;
   memberIds: string[];
-  shifts: { id: string; day: number; capacity: number }[];
+  shifts: { id: string; day: number; capacity: number; templateId?: string; requiredRoles?: { role: string; count: number }[] }[];
   preferences: Pref[];
   bookings: Booking[];
+  attributes: Record<string, Record<string, string>>;
+  config: Record<string, unknown>;
   reverse: boolean;
 };
 
 const state = vi.hoisted(() => ({ fixture: null as unknown as Fixture }));
-
-const tx = vi.hoisted(() => ({
-  assignment: {
-    deleteMany: vi.fn(),
-    create: vi.fn(),
-  },
-}));
 
 function order<T>(items: T[]): T[] {
   return state.fixture.reverse ? [...items].reverse() : items;
@@ -37,10 +32,14 @@ function shiftRow(s: Fixture["shifts"][number]) {
     startTime: start,
     endTime: end,
     capacity: s.capacity,
-    templateId: null,
-    requiredRoles: [],
+    templateId: s.templateId ?? null,
+    requiredRoles: order(s.requiredRoles ?? []),
     preferences: [],
-    assignments: order(state.fixture.bookings.filter((b) => b.shiftId === s.id)),
+    assignments: order(
+      state.fixture.bookings
+        .filter((b) => b.shiftId === s.id)
+        .map((b) => ({ ...b, role: b.role ?? "TEAM_MEMBER" })),
+    ),
     template: null,
     environment: { id: "env-1", startDate: start, endDate: end },
   };
@@ -55,10 +54,15 @@ function memberRow(id: string) {
   };
 }
 
-vi.mock("@/lib/db", () => ({
-  prisma: {
+const db = vi.hoisted(() => ({}) as any);
+
+vi.mock("@/lib/db", () => {
+  Object.assign(db, {
     environment: {
       findUnique: vi.fn(async () => ({ status: state.fixture.status })),
+    },
+    environmentConfig: {
+      findUnique: vi.fn(async () => state.fixture.config),
     },
     environmentRegistration: {
       findMany: vi.fn(async (args: any) => {
@@ -70,23 +74,30 @@ vi.mock("@/lib/db", () => ({
     shift: {
       findMany: vi.fn(async () => order(state.fixture.shifts.map(shiftRow))),
     },
-    assignment: { findMany: vi.fn(async () => []) },
+    teamMemberAttribute: {
+      findMany: vi.fn(async (args: any) => {
+        const ids: string[] = args.where.memberId.in;
+        return order(
+          ids.flatMap((memberId) =>
+            Object.entries(state.fixture.attributes[memberId] ?? {}).map(([name, value]) => ({
+              memberId,
+              value: JSON.stringify(value),
+              definition: { name },
+            })),
+          ),
+        );
+      }),
+    },
+    assignment: {
+      findMany: vi.fn(async () => []),
+      deleteMany: vi.fn(),
+      create: vi.fn(),
+    },
     attributeDefinition: { findMany: vi.fn(async () => []) },
-    $transaction: vi.fn(async (fn: any) => fn(tx)),
-  },
-}));
-
-vi.mock("@/lib/repositories/environment.repository", () => ({
-  EnvironmentRepository: class {
-    findById = vi.fn(async () => ({ id: "env-1", config: { minShiftsPerPerson: 0, balanceThresholds: { minRestHours: 0 } } }));
-  },
-}));
-
-vi.mock("@/lib/repositories/team-member.repository", () => ({
-  TeamMemberRepository: class {
-    getAttributes = vi.fn(async () => []);
-  },
-}));
+    $transaction: vi.fn(async (fn: any) => fn(db)),
+  });
+  return { prisma: db };
+});
 
 vi.mock("@/lib/repositories/assignment.repository", () => ({
   AssignmentRepository: class {},
@@ -96,6 +107,9 @@ import { runAllocation, type AllocationPreview } from "@/lib/domain/allocation";
 import { BadRequestError } from "@/lib/auth/access";
 import { ConflictError } from "@/lib/domain/overlap";
 import { StatusGuardError } from "@/lib/domain/event-status";
+import { Prisma } from "@prisma/client";
+
+const tx = { assignment: db.assignment };
 
 function baseFixture(): Fixture {
   return {
@@ -114,6 +128,8 @@ function baseFixture(): Fixture {
       { teamMemberId: "m4", shiftId: "s3", wantLevel: "WANT" },
     ],
     bookings: [],
+    attributes: {},
+    config: { minShiftsPerPerson: 0, balanceThresholds: { minRestHours: 0 }, allocationRules: [] as unknown[] },
     reverse: false,
   };
 }
@@ -125,6 +141,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.fixture = baseFixture();
   tx.assignment.deleteMany.mockResolvedValue({ count: 0 });
+  db.$transaction.mockImplementation(async (fn: any) => fn(db));
   tx.assignment.create.mockImplementation(async (args: any) => ({ id: "a", ...args.data }));
 });
 
@@ -163,7 +180,109 @@ describe("runAllocation preview", () => {
   });
 });
 
+describe("runAllocation with bookings outside the scope", () => {
+  it("does not add a second shift lead when an outside member holds the lead", async () => {
+    state.fixture.shifts = [
+      { id: "s1", day: 1, capacity: 2, requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }, { role: "SHIFT_LEAD", count: 1 }] },
+    ];
+    state.fixture.preferences = [{ teamMemberId: "m1", shiftId: "s1", wantLevel: "WANT" }];
+    state.fixture.bookings = [{ teamMemberId: "m4", shiftId: "s1", role: "SHIFT_LEAD" }];
+
+    const result = await preview({ scope: { memberIds: ["m1"] } });
+
+    expect(result.assignments).toEqual([{ shiftId: "s1", teamMemberId: "m1", role: "TEAM_MEMBER" }]);
+  });
+
+  it("counts an outside holder toward a REQUIRE_ONE balance rule", async () => {
+    state.fixture.shifts = [{ id: "s1", day: 1, capacity: 2, templateId: "t1" }];
+    state.fixture.preferences = [{ teamMemberId: "m1", shiftId: "s1", wantLevel: "DONT_WANT" }];
+    state.fixture.bookings = [{ teamMemberId: "m4", shiftId: "s1" }];
+    state.fixture.attributes = { m1: { lang: "de" }, m4: { lang: "de" } };
+    state.fixture.config.allocationRules = [
+      { id: "r1", ruleKind: "BALANCE", shiftType: "t1", attribute: "lang", operator: "EQUALS", value: "de", balanceMode: "REQUIRE_ONE" },
+    ];
+
+    const result = await preview({ scope: { memberIds: ["m1", "m2"] } });
+
+    // m4 already meets the rule, so no reservation forces the unwilling m1 onto the shift
+    expect(result.assignments).toEqual([{ shiftId: "s1", teamMemberId: "m2", role: "TEAM_MEMBER" }]);
+    expect(result.violations.filter((v) => v.kind === "balance_rule")).toEqual([]);
+  });
+
+  it("hashes the roles and attributes of outside holders", async () => {
+    state.fixture.bookings = [{ teamMemberId: "m4", shiftId: "s1" }];
+    state.fixture.attributes = { m4: { lang: "de" } };
+    const scope = { memberIds: ["m1", "m2"] };
+    const base = (await preview({ scope })).inputHash;
+
+    state.fixture.attributes = { m4: { lang: "en" } };
+    const attrChanged = (await preview({ scope })).inputHash;
+    state.fixture.attributes = { m4: { lang: "de" } };
+    state.fixture.bookings = [{ teamMemberId: "m4", shiftId: "s1", role: "SHIFT_LEAD" }];
+    const roleChanged = (await preview({ scope })).inputHash;
+
+    expect(attrChanged).not.toBe(base);
+    expect(roleChanged).not.toBe(base);
+  });
+});
+
+describe("runAllocation preferences", () => {
+  it("spends the top-10 WANT slice on this trade's shifts only", async () => {
+    state.fixture.memberIds = ["m1"];
+    state.fixture.shifts = [
+      { id: "s0", day: 1, capacity: 1 },
+      { id: "s3", day: 3, capacity: 1 },
+    ];
+    // Twelve WANTs in another trade, sorting before the one in this trade
+    state.fixture.preferences = [
+      ...Array.from({ length: 12 }, (_, i) => ({
+        teamMemberId: "m1",
+        shiftId: `a${String(i).padStart(2, "0")}`,
+        wantLevel: "WANT",
+      })),
+      { teamMemberId: "m1", shiftId: "s3", wantLevel: "WANT" },
+    ];
+    state.fixture.config.balanceThresholds = { minRestHours: 0, maxShiftsPerPerson: 1 };
+
+    const result = await preview();
+
+    // Phase 1 gives m1 the wanted s3; without the filter Phase 2 would fill s0 first and hit the max
+    expect(result.assignments).toEqual([{ shiftId: "s3", teamMemberId: "m1", role: "TEAM_MEMBER" }]);
+  });
+});
+
 describe("runAllocation commit", () => {
+  it("runs the whole commit in one serializable transaction", async () => {
+    const p = await preview();
+
+    await runAllocation("env-1", { dryRun: false, seed: p.seed, inputHash: p.inputHash });
+
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+    expect(db.$transaction.mock.calls[0][1]).toMatchObject({
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    });
+  });
+
+  it.each([
+    ["Prisma P2034", new Prisma.PrismaClientKnownRequestError("Transaction failed due to a write conflict", { code: "P2034", clientVersion: "test" })],
+    ["Postgres 40001", Object.assign(new Error("could not serialize access"), { code: "40001" })],
+  ])("maps a serialization failure (%s) to the stale-preview conflict", async (_name, failure) => {
+    const p = await preview();
+    db.$transaction.mockRejectedValueOnce(failure);
+
+    const commit = runAllocation("env-1", { dryRun: false, seed: p.seed, inputHash: p.inputHash });
+
+    await expect(commit).rejects.toBeInstanceOf(ConflictError);
+    await expect(commit).rejects.toThrow("Data changed since preview, preview again");
+  });
+
+  it("reads nothing when the seed or hash is missing", async () => {
+    await expect(runAllocation("env-1", { dryRun: false })).rejects.toBeInstanceOf(BadRequestError);
+    expect(db.environment.findUnique).not.toHaveBeenCalled();
+    expect(db.shift.findMany).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
   it("creates exactly the previewed pairs when seed and hash match", async () => {
     const p = await preview();
 

@@ -16,9 +16,9 @@ export interface AllocationHashInput {
   }[];
   memberIds: string[];
   preferences: { teamMemberId: string; shiftId: string; wantLevel: string }[];
-  /** The trade's current bookings, of every member. */
-  assignments: { teamMemberId: string; shiftId: string }[];
-  /** memberId -> attribute name -> value */
+  /** The trade's current bookings, of every member, with their roles. */
+  assignments: { teamMemberId: string; shiftId: string; role: string }[];
+  /** memberId -> attribute name -> value, for allocated members and outside holders */
   memberAttributes: Record<string, Record<string, unknown>>;
   crossTradeAssignments: { memberId: string; shiftId: string; startTime: Date; endTime: Date }[];
   timeConstraintAttrNames: string[];
@@ -76,6 +76,7 @@ export function computeInputHash(input: AllocationHashInput): string {
     assignments: byKey(input.assignments, (a) => `${a.teamMemberId}\u0000${a.shiftId}`).map((a) => ({
       teamMemberId: a.teamMemberId,
       shiftId: a.shiftId,
+      role: a.role,
     })),
     memberAttributes: input.memberAttributes,
     crossTradeAssignments: byKey(input.crossTradeAssignments, (a) => `${a.memberId}\u0000${a.shiftId}`).map((a) => ({
