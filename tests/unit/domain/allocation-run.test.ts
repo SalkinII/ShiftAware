@@ -366,6 +366,23 @@ describe("runAllocation commit", () => {
     ]);
   });
 
+  it("does not leave a shift underfilled because of the bookings of an unregistered member in the scope", async () => {
+    // m5 holds the only slot on s1 but is not registered in the trade; the scope names m5, so the
+    // commit deletes that booking, and the run must not treat it as held
+    state.fixture.bookings = [{ teamMemberId: "m5", shiftId: "s1" }];
+    const scope = { memberIds: ["m1", "m5"] };
+    const p = await preview({ scope });
+
+    expect(p.shiftCoverage.s1).toEqual({ assigned: 1, capacity: 1 });
+    await runAllocation("env-1", { dryRun: false, scope, seed: p.seed, inputHash: p.inputHash });
+
+    expect(tx.assignment.deleteMany).toHaveBeenCalledWith({
+      where: { shift: { environmentId: "env-1" }, teamMemberId: { in: ["m1", "m5"] } },
+    });
+    const created = tx.assignment.create.mock.calls.map(([args]: any) => args.data);
+    expect(pairs(created)).toContain("m1:s1");
+  });
+
   it("refuses while the trade is finalized and writes nothing", async () => {
     const p = await preview();
     state.fixture.status = "FINALIZED";

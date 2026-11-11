@@ -118,8 +118,9 @@ async function loadAllocationContext(
       .map((a) => ({ teamMemberId: a.teamMemberId, shiftId: s.id, role: a.role as string }))
       .sort((a, b) => compareIds(a.teamMemberId, b.teamMemberId)),
   );
-  // A scoped run keeps the bookings of members outside the scope; they hold their slots and roles
-  const inScope = new Set(memberIds);
+  // A scoped run keeps the bookings of members outside the scope; they hold their slots and roles.
+  // The scope as given, not only its registered members: the commit deletes the bookings of exactly this set.
+  const inScope = new Set(scope ? scope.memberIds : memberIds);
   const fixedAssignments = scope ? currentAssignments.filter((a) => !inScope.has(a.teamMemberId)) : [];
   const holderIds = [...new Set(fixedAssignments.map((a) => a.teamMemberId))].sort(compareIds);
 
