@@ -26,7 +26,7 @@ export function DistributionControlCenter({
   eventName,
 }: Props) {
   const toast = useToast();
-  const { preview, isBusy, runPreview, commit, discard } =
+  const { preview, isBusy, runPreview, commit, discard: discardPreview } =
     useAllocationPreview(environmentId);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [selectedMemberIds, setSelectedMemberIds] = useState<Set<string>>(
@@ -44,12 +44,16 @@ export function DistributionControlCenter({
     );
   }, [runPreview, selectedCount, selectedMemberIds]);
 
+  const discard = useCallback(() => {
+    discardPreview();
+    setSelectedMemberIds(new Set());
+  }, [discardPreview]);
+
   const handleCommit = useCallback(async () => {
-    const ok = await commit();
-    if (ok) {
-      setSelectedMemberIds(new Set());
-      setRefreshKey((k) => k + 1);
-    }
+    await commit();
+    // Success or failure: the data may have changed, so drop the ticks and reload the views
+    setSelectedMemberIds(new Set());
+    setRefreshKey((k) => k + 1);
   }, [commit]);
 
   const handleExportPdf = useCallback(async () => {

@@ -21,7 +21,9 @@ vi.mock("@/lib/utils/export", () => ({
   exportDistributionAnalysisToPDF: (...args: unknown[]) => exportMock(...args),
 }));
 
-// Stand-ins: the heatmap exposes the lifted selection, the analysis table is inert.
+// Stand-ins: the heatmap exposes the lifted selection and counts its mounts
+// (a remount is how the control center makes it reload), the analysis table is inert.
+const heatmapMounts = vi.fn();
 vi.mock("../DistributionHeatmap", () => ({
   DistributionHeatmap: ({
     selectedMemberIds,
@@ -31,7 +33,11 @@ vi.mock("../DistributionHeatmap", () => ({
     selectedMemberIds: Set<string>;
     onSelectedMemberIdsChange: (ids: Set<string>) => void;
     preview: unknown;
-  }) => (
+  }) => {
+    React.useEffect(() => {
+      heatmapMounts();
+    }, []);
+    return (
     <div>
       <button
         onClick={() => onSelectedMemberIdsChange(new Set(["m1", "m2"]))}
@@ -41,7 +47,8 @@ vi.mock("../DistributionHeatmap", () => ({
       <span data-testid="has-preview">{preview ? "yes" : "no"}</span>
       <span data-testid="selected-count">{selectedMemberIds.size}</span>
     </div>
-  ),
+    );
+  },
 }));
 vi.mock("../AnalysisTable", () => ({
   AnalysisTable: () => null,
@@ -85,6 +92,7 @@ function lastBody(): Record<string, unknown> {
 describe("DistributionControlCenter – preview and commit flow", () => {
   beforeEach(() => {
     toastError.mockReset();
+    heatmapMounts.mockReset();
     exportMock.mockReset();
     fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -148,6 +156,50 @@ describe("DistributionControlCenter – preview and commit flow", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Preview all" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Commit preview" })).toBeNull();
+  });
+
+  it("clears the ticks on Discard and the button reads Preview all again", async () => {
+    fetchMock.mockResolvedValue(json(200, { data: previewBody }));
+    renderCenter();
+    fireEvent.click(screen.getByText("tick two"));
+    fireEvent.click(screen.getByRole("button", { name: "Preview 2 selected" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(screen.getByTestId("selected-count")).toHaveTextContent("0");
+    expect(screen.getByRole("button", { name: "Preview all" })).toBeInTheDocument();
+  });
+
+  it("clears the ticks and remounts the heatmap after a 409 commit", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(200, { data: previewBody }))
+      .mockResolvedValueOnce(
+        json(409, { error: "ConflictError", message: "Data changed since preview, preview again" }),
+      );
+    renderCenter();
+    fireEvent.click(screen.getByText("tick two"));
+    fireEvent.click(screen.getByRole("button", { name: "Preview 2 selected" }));
+    const commitButton = await screen.findByRole("button", { name: "Commit preview" });
+    expect(heatmapMounts).toHaveBeenCalledTimes(1);
+    fireEvent.click(commitButton);
+    await waitFor(() => expect(heatmapMounts).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId("selected-count")).toHaveTextContent("0");
+    expect(screen.getByRole("button", { name: "Preview all" })).toBeInTheDocument();
+  });
+
+  it("exports the analysis members of the trade as PDF", async () => {
+    const members = [{ id: "m1", alias: "Alice" }];
+    fetchMock.mockResolvedValue(json(200, { data: { members } }));
+    renderCenter();
+    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    await waitFor(() => expect(exportMock).toHaveBeenCalledWith("Test Event", members));
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/environments/env-1/distribution/analysis");
+  });
+
+  it("shows the server message as a toast when the PDF data cannot be fetched", async () => {
+    fetchMock.mockResolvedValue(json(500, { error: "Error", message: "Analysis unavailable" }));
+    renderCenter();
+    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Analysis unavailable"));
+    expect(exportMock).not.toHaveBeenCalled();
   });
 
   it.each([
