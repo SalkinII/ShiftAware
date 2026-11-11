@@ -147,11 +147,11 @@
     config: { minShiftsPerPerson?: number | null; balanceThresholds?: unknown } | null | undefined,
   ): ShiftLimits
   ```
-  Defaults `0`, `null`, `8`. Call sites pass `maxShifts ?? Infinity` to `canAssign`.
+  Defaults `2`, `null`, `8`. Call sites pass `maxShifts ?? Infinity` to `canAssign`.
 - Produces: analysis member shape `{ id, alias, avatarId, assignedCount, minShifts, maxShifts: number | null, byTemplate, attributes, violations }`.
 
 - [ ] **Step 1: Failing tests.**
-  - `resolveShiftLimits(null)` → `{ minShifts: 0, maxShifts: null, minRestHours: 8 }`.
+  - `resolveShiftLimits(null)` → `{ minShifts: 2, maxShifts: null, minRestHours: 8 }`.
   - `resolveShiftLimits({ minShiftsPerPerson: 0, balanceThresholds: { maxShiftsPerPerson: 5, minRestHours: 10 } })` → `{ 0, 5, 10 }`.
   - The event-config schema rejects `{ minShiftsPerPerson: 6, balanceThresholds: { maxShiftsPerPerson: 5 } }` with an issue at path `["minShiftsPerPerson"]` and message `"Min shifts cannot exceed max shifts"`; accepts min 0 with no max.
   - AnalysisTable renders the header columns `Member`, `Assigned`, `Violations` only; a row with `assignedCount 3, minShifts 2, maxShifts 5` shows `3 of 2–5`; with `maxShifts null` it shows `3 of 2+`.

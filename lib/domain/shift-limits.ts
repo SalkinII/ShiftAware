@@ -5,7 +5,7 @@ export interface ShiftLimits {
   minRestHours: number;
 }
 
-const DEFAULT_MIN_SHIFTS = 0;
+const DEFAULT_MIN_SHIFTS = 2;
 const DEFAULT_MIN_REST_HOURS = 8;
 
 function finiteNumber(value: unknown): number | undefined {

@@ -128,7 +128,7 @@ Manual bookings (`assignments: [...]`) stay on the same route, unchanged.
 
 ### B2. Shift limits
 
-- `resolveShiftLimits(config)` in `lib/domain/shift-limits.ts` returns `{ minShifts, maxShifts, minRestHours }` from `EnvironmentConfig.minShiftsPerPerson` and `balanceThresholds.maxShiftsPerPerson` / `minRestHours`. Defaults: min 0, max unlimited, rest 8 hours. The allocation service, the analysis route and the heatmap all read limits through it. The diverging fallbacks (`|| 2`, `?? 0`, `|| 12`) go.
+- `resolveShiftLimits(config)` in `lib/domain/shift-limits.ts` returns `{ minShifts, maxShifts, minRestHours }` from `EnvironmentConfig.minShiftsPerPerson` and `balanceThresholds.maxShiftsPerPerson` / `minRestHours`. Defaults: min 2, max unlimited, rest 8 hours. The allocation service, the analysis route and the heatmap all read limits through it. The diverging fallbacks (`|| 2`, `?? 0`, `|| 12`) go.
 - **Both limits count all assigned shifts in the trade.** Max stays a hard cap in `canAssign`. Min is checked after the run and reported as a `min_shifts` violation. The optimizer does not chase the minimum beyond its existing fairness weight.
 - Settings tab: "Min shifts per person" next to "Max shifts per person". The PUT sends `minShiftsPerPerson`. Zod rejects `min > max`, and the form shows the error on the field.
 - Storage is unchanged; no migration for this part.

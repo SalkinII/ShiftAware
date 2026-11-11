@@ -3,8 +3,8 @@ import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 
 describe("resolveShiftLimits", () => {
   it("returns defaults for a missing config", () => {
-    expect(resolveShiftLimits(null)).toEqual({ minShifts: 0, maxShifts: null, minRestHours: 8 });
-    expect(resolveShiftLimits(undefined)).toEqual({ minShifts: 0, maxShifts: null, minRestHours: 8 });
+    expect(resolveShiftLimits(null)).toEqual({ minShifts: 2, maxShifts: null, minRestHours: 8 });
+    expect(resolveShiftLimits(undefined)).toEqual({ minShifts: 2, maxShifts: null, minRestHours: 8 });
   });
 
   it("keeps a minimum of 0 and reads thresholds", () => {

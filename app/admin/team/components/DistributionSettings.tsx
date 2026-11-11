@@ -41,7 +41,7 @@ export function DistributionSettings() {
   const [config, setConfig] = useState<DistributionConfig>({
     fairnessWeight: 50,
     preferenceWeight: 50,
-    minShiftsPerPerson: 0,
+    minShiftsPerPerson: 2,
     maxShiftsPerPerson: null,
     minRestHours: 8,
     attributeRules: [],
