@@ -282,7 +282,7 @@
 - [ ] **Step 1: Failing tests.**
   - Build a report from a two-shift fixture (one full, one with 1 open slot), three members (one eligible but unassigned, one blocked by `time_conflict`): `summary` equals `{ filled: 2, capacity: 3, openSlots: 1, ... }`; the open shift's `eligibleUnassigned` equals `["C"]` and `blockedByReason` equals `{ time_conflict: 1 }`.
   - Preview mode with a proposal: `members` lists proposed names, `seed` is set; final mode uses current assignments and `seed` is `null`.
-  - A member with `maxShifts: null` renders `"2 of 1+"` in the members table rows produced by `exportDistributionReport` (assert on the autoTable body passed to a mocked `autoTable`).
+  - A member with `maxShifts: null` has Assigned as the bare count and `"none"` in the Max column in the members table rows produced by `exportDistributionReport` (assert on the autoTable body passed to a mocked `autoTable`).
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement; delete the old export and its tests.
 - [ ] **Step 4:** Run → PASS; typecheck.
