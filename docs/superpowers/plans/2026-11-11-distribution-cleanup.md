@@ -277,7 +277,7 @@
   }): DistributionReport
   ```
   `HeatmapData` is exported from `DistributionHeatmap.tsx` (move the interface to `app/admin/team/components/distribution/types.ts`). Eligibility per open shift runs `canAssign` against the final or the proposed assignment state. Labels use `getShiftLabel`; `day` uses `formatDay`, `time` uses `formatRange` minus the day.
-- Produces: `exportDistributionReport(report: DistributionReport): void` (jsPDF): header (trade name; `"PREVIEW, not committed"` + `Seed: n`, or `"Final distribution"`; generated time), summary, one table per day (`Shift`, `Time`, `Members`, `Filled`, `Open: eligible / blocked`), members table (`Member`, `Assigned`, `Violations` with `x of min–max` / `x of min+`).
+- Produces: `exportDistributionReport(report: DistributionReport): void` (jsPDF): header (trade name; `"PREVIEW, not committed"` + `Seed: n`, or `"Final distribution"`; generated time), summary, one table per day (`Shift`, `Time`, `Members`, `Filled`, `Open: eligible / blocked`), members table (`Member`, `Assigned`, `Min`, `Max`, `Violations`; `Min` and `Max` are separate columns, and a null max prints `none`).
 
 - [ ] **Step 1: Failing tests.**
   - Build a report from a two-shift fixture (one full, one with 1 open slot), three members (one eligible but unassigned, one blocked by `time_conflict`): `summary` equals `{ filled: 2, capacity: 3, openSlots: 1, ... }`; the open shift's `eligibleUnassigned` equals `["C"]` and `blockedByReason` equals `{ time_conflict: 1 }`.
