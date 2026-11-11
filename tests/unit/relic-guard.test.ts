@@ -16,6 +16,11 @@ export const RELIC_TERMS: string[] = [
   "autoAssignUnfilled",
   "ExperienceLevel",
   "experienceLevel",
+  "experienceBalance",
+  "minExperienceMix",
+  "minGenderBalance",
+  "maxConsecutiveShifts",
+  "coreShiftCoverage",
 ];
 
 const ROOT = path.resolve(__dirname, "../..");

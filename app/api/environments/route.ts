@@ -70,11 +70,7 @@ export const POST = withAccess("festivalAdmin", festivalFromBody, async (request
         preferenceMatch: 0.7,
         workloadFairness: 0.3,
       },
-      balanceThresholds: {
-        minGenderBalance: 0.3,
-        minExperienceMix: 1,
-        maxConsecutiveShifts: 3,
-      },
+      balanceThresholds: {},
     },
   );
 

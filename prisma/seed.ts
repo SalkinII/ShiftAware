@@ -156,10 +156,8 @@ async function seedFestivalAndEnvironments() {
           create: {
             minShiftsPerPerson: 2,
             algorithmWeights: {
-              preferenceMatch: 0.35,
-              experienceBalance: 0.25,
-              workloadFairness: 0.15,
-              coreShiftCoverage: 0.05,
+              preferenceMatch: 0.7,
+              workloadFairness: 0.3,
             },
             balanceThresholds: {},
           },
