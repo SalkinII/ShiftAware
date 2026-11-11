@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { unwrapApiResponse } from "@/lib/api-errors";
 import { ProfileDetailCard } from "@/components/features/Identity/ProfileDetailCard";
 import { PoolSearch } from "@/components/features/Team/PoolSearch";
-import { AttributeValueField } from "@/components/features/Identity/AttributeValueField";
+import { AttributePromptModal } from "@/components/features/Identity/AttributePromptModal";
 import {
   CreateProfileForm,
   type ProfileData,
@@ -58,10 +58,6 @@ export function MemberListByEvent({
     memberId: string;
     alias: string;
   } | null>(null);
-  const [attributeValues, setAttributeValues] = useState<Record<string, any>>(
-    {},
-  );
-  const [savingAttributes, setSavingAttributes] = useState(false);
   const [profileCardMember, setProfileCardMember] = useState<{
     id: string;
     alias: string;
@@ -141,7 +137,6 @@ export function MemberListByEvent({
         setShowAddPicker(false);
         if (attributeDefinitions.length > 0) {
           setPendingAttributeMember({ memberId, alias: memberAlias });
-          setAttributeValues({});
         } else {
           loadMembers();
         }
@@ -154,9 +149,13 @@ export function MemberListByEvent({
     }
   }
 
-  async function handleSaveAttributes() {
+  function handleSkipAttributes() {
+    setPendingAttributeMember(null);
+    loadMembers();
+  }
+
+  async function handleSaveAttributes(attributeValues: Record<string, unknown>) {
     if (!pendingAttributeMember) return;
-    setSavingAttributes(true);
     try {
       await Promise.all(
         Object.entries(attributeValues).map(([key, value]) =>
@@ -171,9 +170,7 @@ export function MemberListByEvent({
     } catch {
       toast.error("Failed to save some attributes");
     } finally {
-      setSavingAttributes(false);
       setPendingAttributeMember(null);
-      setAttributeValues({});
       loadMembers();
     }
   }
@@ -404,55 +401,12 @@ export function MemberListByEvent({
         </div>
       )}
 
-      {/* Attribute Prompt Modal */}
       {pendingAttributeMember && (
-        <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <Card className="max-w-md w-full bg-white p-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-1">
-              Trade Attributes for {pendingAttributeMember.alias}
-            </h3>
-            <p className="text-sm text-gray-500 mb-4">
-              Fill in trade-specific attributes. You can skip and edit later.
-            </p>
-            <div className="space-y-4 max-h-80 overflow-y-auto">
-              {attributeDefinitions.map((attr) => (
-                <div key={attr.id}>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {attr.label}
-                    {attr.required && (
-                      <span className="text-red-500 ml-1">*</span>
-                    )}
-                  </label>
-                  <AttributeValueField
-                    attr={attr}
-                    value={attributeValues[attr.name]}
-                    onChange={(v) =>
-                      setAttributeValues((prev) => ({ ...prev, [attr.name]: v }))
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setPendingAttributeMember(null);
-                  setAttributeValues({});
-                  loadMembers();
-                }}
-              >
-                Skip
-              </Button>
-              <Button
-                onClick={handleSaveAttributes}
-                disabled={savingAttributes}
-              >
-                {savingAttributes ? "Saving..." : "Save Attributes"}
-              </Button>
-            </div>
-          </Card>
-        </div>
+        <AttributePromptModal
+          definitions={attributeDefinitions}
+          onSubmit={handleSaveAttributes}
+          onCancel={handleSkipAttributes}
+        />
       )}
 
       <ProfileDetailCard
