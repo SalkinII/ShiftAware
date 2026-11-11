@@ -1,6 +1,6 @@
 "use client";
 
-import { X, Circle, Star, Check, TriangleAlert } from "lucide-react";
+import { X, Circle, Star, Check, TriangleAlert, Plus, Minus } from "lucide-react";
 import { CellState } from "./hooks/useCellState";
 import { CAN_ASSIGN_REASON_LABELS, CanAssignResult } from "@/lib/algorithm/can-assign";
 
@@ -10,6 +10,15 @@ const CELL_STYLES: Record<CellState, string> = {
   preferred: "bg-green-100 hover:bg-green-200 cursor-pointer",
   assigned: "bg-blue-200 hover:bg-blue-300 cursor-pointer",
   conflict: "bg-orange-200 hover:bg-orange-300 cursor-pointer",
+  proposed: "bg-green-300 ring-2 ring-green-600 cursor-default",
+  dropped: "bg-red-200 text-red-600 ring-2 ring-red-400 line-through cursor-default",
+  kept: "bg-blue-300 ring-2 ring-blue-500 cursor-default",
+};
+
+const PREVIEW_TITLES: Partial<Record<CellState, string>> = {
+  proposed: "proposed by preview",
+  dropped: "dropped by preview",
+  kept: "kept by preview",
 };
 
 const CELL_ICONS: Record<CellState, typeof X> = {
@@ -18,6 +27,9 @@ const CELL_ICONS: Record<CellState, typeof X> = {
   preferred: Star,
   assigned: Check,
   conflict: TriangleAlert,
+  proposed: Plus,
+  dropped: Minus,
+  kept: Check,
 };
 
 interface Props {
@@ -42,7 +54,7 @@ export function HeatmapCell({
   selected,
   onToggle,
 }: Props) {
-  const title = reason ? `${state} — ${CAN_ASSIGN_REASON_LABELS[reason]}` : state;
+  const title = PREVIEW_TITLES[state] ?? (reason ? `${state} — ${CAN_ASSIGN_REASON_LABELS[reason]}` : state);
   const Icon = CELL_ICONS[state];
   return (
     <button
@@ -54,6 +66,7 @@ export function HeatmapCell({
         onToggle(memberId, shiftId, state, reason);
       }}
       title={title}
+      data-state={state}
     >
       <Icon className="w-4 h-4" />
     </button>

@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { HeatmapCell } from "./HeatmapCell";
-import { deriveCellState, CellState } from "./hooks/useCellState";
+import { PreviewSummaryBar } from "./PreviewSummaryBar";
+import { deriveCellState, derivePreviewCellState, CellState } from "./hooks/useCellState";
 import { formatDay, formatTime, formatRange } from "@/lib/utils/date-format";
 import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { getShiftLabel } from "@/lib/domain/shift-label";
@@ -219,8 +220,14 @@ export function DistributionHeatmap({
     minRestMs: shiftLimits.minRestHours * 3600000,
   };
 
+  const previewScope = preview?.scope ? new Set(preview.scope.memberIds) : null;
+  const previewPairs = new Set(
+    (preview?.assignments ?? []).map((a) => `${a.teamMemberId}:${a.shiftId}`),
+  );
+
   return (
     <div className="overflow-auto border rounded p-3">
+      {preview && <PreviewSummaryBar preview={preview} shiftCount={shifts.length} />}
       <div className="flex items-center gap-2 mb-3">
         <span className="text-sm font-medium">Heatmap</span>
         <select
@@ -368,18 +375,27 @@ export function DistributionHeatmap({
                     const memberAttrs = new Map(
                       Object.entries(member.attributes ?? {}),
                     ) as Map<string, string>;
-                    const { state: cellState, reason } = deriveCellState(
-                      member.id,
-                      shift,
-                      isAssigned,
-                      hasWant,
-                      state,
-                      canAssignConfig,
-                      data.allocationRules ?? [],
-                      allShiftsMap,
-                      memberAttrs,
-                      timeConstraintAttrNames,
-                    );
+                    const previewState = preview
+                      ? derivePreviewCellState(
+                          isAssigned,
+                          previewPairs.has(`${member.id}:${shift.id}`),
+                          previewScope === null || previewScope.has(member.id),
+                        )
+                      : null;
+                    const { state: cellState, reason } = previewState
+                      ? { state: previewState, reason: undefined }
+                      : deriveCellState(
+                          member.id,
+                          shift,
+                          isAssigned,
+                          hasWant,
+                          state,
+                          canAssignConfig,
+                          data.allocationRules ?? [],
+                          allShiftsMap,
+                          memberAttrs,
+                          timeConstraintAttrNames,
+                        );
 
                     return (
                       <td key={shift.id} className="px-0.5">

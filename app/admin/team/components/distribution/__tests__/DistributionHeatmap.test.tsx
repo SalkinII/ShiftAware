@@ -631,4 +631,141 @@ describe("DistributionHeatmap", () => {
     expect(header.textContent).toContain("Sun 21 Jun");
     expect(header.textContent).not.toContain("6/21");
   });
+
+  describe("with a preview open", () => {
+    const shift = (id: string, h: number) => ({
+      id,
+      templateId: "tpl-1",
+      template: { id: "tpl-1", name: "Mobile Night" },
+      startTime: `2026-08-0${h}T08:00:00.000Z`,
+      endTime: `2026-08-0${h}T16:00:00.000Z`,
+      capacity: 3,
+      requiredRoles: [],
+    });
+    const previewData = {
+      ...heatmapData,
+      shifts: [shift("s1", 1), shift("s2", 2)],
+      members: [
+        { id: "A", alias: "Alice", attributes: {} },
+        { id: "B", alias: "Bob", attributes: {} },
+        { id: "C", alias: "Cara", attributes: {} },
+      ],
+      assignments: [
+        { id: "a-b2", teamMemberId: "B", shiftId: "s2" },
+        { id: "a-c2", teamMemberId: "C", shiftId: "s2" },
+      ],
+    };
+    const preview = {
+      dryRun: true as const,
+      scope: { memberIds: ["A", "B"] },
+      seed: 1,
+      inputHash: "h",
+      assignments: [{ shiftId: "s1", teamMemberId: "A", role: "TEAM_MEMBER" }],
+      violations: [
+        { kind: "capacity" as const, shiftId: "s2", detail: "Shift s2 is understaffed" },
+      ],
+      ruleMatchSummaries: ["Rule X excluded 2 members"],
+      memberAliases: { A: "Alice", B: "Bob" },
+      shiftCoverage: {
+        s1: { assigned: 3, capacity: 3 },
+        s2: { assigned: 1, capacity: 3 },
+      },
+    };
+
+    function renderPreview(onSelectedChange = vi.fn()) {
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse(previewData));
+      vi.stubGlobal("fetch", fetchMock);
+      const view = render(
+        <DistributionHeatmap
+          environmentId="evt-1"
+          preview={preview}
+          selectedMemberIds={new Set<string>()}
+          onSelectedMemberIdsChange={onSelectedChange}
+          highlightMemberId={null}
+          onMemberSelect={vi.fn()}
+        />,
+      );
+      return { fetchMock, ...view };
+    }
+
+    function cell(container: HTMLElement, memberAlias: string, shiftIndex: number) {
+      const row = screen.getByText(memberAlias).closest("tr")!;
+      return row.querySelectorAll("button")[shiftIndex] as HTMLButtonElement;
+    }
+
+    it("marks proposed and dropped cells and leaves out-of-scope members alone", async () => {
+      const { container } = renderPreview();
+      await screen.findByText("Alice");
+
+      const proposed = cell(container, "Alice", 0);
+      expect(proposed.dataset.state).toBe("proposed");
+      expect(proposed.title).toBe("proposed by preview");
+      const dropped = cell(container, "Bob", 1);
+      expect(dropped.dataset.state).toBe("dropped");
+      expect(dropped.title).toBe("dropped by preview");
+      // Cara is outside the scope and keeps her normal state
+      expect(cell(container, "Cara", 1).dataset.state).not.toMatch(/proposed|dropped|kept/);
+    });
+
+    it("marks a pair in both as kept", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(previewData)));
+      const { container } = render(
+        <DistributionHeatmap
+          environmentId="evt-1"
+          preview={{
+            ...preview,
+            scope: null,
+            assignments: [{ shiftId: "s2", teamMemberId: "B", role: "TEAM_MEMBER" }],
+          }}
+          selectedMemberIds={new Set<string>()}
+          onSelectedMemberIdsChange={() => {}}
+          highlightMemberId={null}
+          onMemberSelect={vi.fn()}
+        />,
+      );
+      await screen.findByText("Bob");
+      const kept = cell(container, "Bob", 1);
+      expect(kept.dataset.state).toBe("kept");
+      expect(kept.title).toBe("kept by preview");
+      // null scope means everyone is in scope, so Cara's booking is dropped
+      expect(cell(container, "Cara", 1).dataset.state).toBe("dropped");
+    });
+
+    it("sends no request on cell click and disables member checkboxes", async () => {
+      const { fetchMock, container } = renderPreview();
+      await screen.findByText("Alice");
+      const callsBefore = fetchMock.mock.calls.length;
+
+      fireEvent.click(cell(container, "Alice", 0));
+      fireEvent.click(cell(container, "Bob", 1));
+      fireEvent.click(cell(container, "Cara", 1));
+
+      expect(fetchMock.mock.calls.length).toBe(callsBefore);
+      for (const cb of screen.getAllByRole("checkbox")) expect(cb).toBeDisabled();
+    });
+
+    it("shows the summary bar with filled count, open slots, violations and rule summaries", async () => {
+      renderPreview();
+      const bar = await screen.findByTestId("preview-summary-bar");
+      expect(bar.textContent).toContain("filled 1/2");
+      expect(bar.textContent).toContain("open slots 2");
+      expect(bar.textContent).toContain("Shift s2 is understaffed");
+      expect(bar.textContent).toContain("Rule X excluded 2 members");
+    });
+
+    it("shows no summary bar without a preview", async () => {
+      render(
+        <DistributionHeatmap
+          environmentId="evt-1"
+          preview={null}
+          selectedMemberIds={new Set<string>()}
+          onSelectedMemberIdsChange={() => {}}
+          highlightMemberId={null}
+          onMemberSelect={vi.fn()}
+        />,
+      );
+      await screen.findByText("Alice");
+      expect(screen.queryByTestId("preview-summary-bar")).not.toBeInTheDocument();
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { deriveCellState } from "../useCellState";
+import { deriveCellState, derivePreviewCellState } from "../useCellState";
 import type { AssignmentState, ShiftWithRelations } from "@/lib/algorithm/types";
 
 function makeState(overrides: Partial<AssignmentState> = {}): AssignmentState {
@@ -89,5 +89,24 @@ describe("deriveCellState", () => {
     );
 
     expect(result).toEqual({ state: "conflict", reason: "max_shifts" });
+  });
+});
+
+describe("derivePreviewCellState", () => {
+  it("returns proposed for a pair only the preview has", () => {
+    expect(derivePreviewCellState(false, true, true)).toBe("proposed");
+  });
+  it("returns dropped for a booked pair the preview omits", () => {
+    expect(derivePreviewCellState(true, false, true)).toBe("dropped");
+  });
+  it("returns kept for a pair in both", () => {
+    expect(derivePreviewCellState(true, true, true)).toBe("kept");
+  });
+  it("returns null outside the scope", () => {
+    expect(derivePreviewCellState(true, false, false)).toBeNull();
+    expect(derivePreviewCellState(false, true, false)).toBeNull();
+  });
+  it("returns null when neither booked nor proposed", () => {
+    expect(derivePreviewCellState(false, false, true)).toBeNull();
   });
 });

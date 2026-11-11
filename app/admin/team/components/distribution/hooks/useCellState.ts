@@ -1,7 +1,30 @@
 import { canAssign, CanAssignConfig, CanAssignResult } from "@/lib/algorithm/can-assign";
 import type { AllocationRule, ShiftWithRelations, AssignmentState } from "@/lib/algorithm/types";
 
-export type CellState = "blocked" | "eligible" | "preferred" | "assigned" | "conflict";
+export type CellState =
+  | "blocked"
+  | "eligible"
+  | "preferred"
+  | "assigned"
+  | "conflict"
+  | "proposed"
+  | "dropped"
+  | "kept";
+
+// Compares a preview with the current assignments for one cell.
+// null means the cell is outside the preview scope or unchanged and unbooked,
+// so the caller falls back to deriveCellState.
+export function derivePreviewCellState(
+  isAssignedNow: boolean,
+  isInPreview: boolean,
+  inScope: boolean,
+): "proposed" | "dropped" | "kept" | null {
+  if (!inScope) return null;
+  if (isInPreview && isAssignedNow) return "kept";
+  if (isInPreview) return "proposed";
+  if (isAssignedNow) return "dropped";
+  return null;
+}
 
 export interface CellStateResult {
   state: CellState;
