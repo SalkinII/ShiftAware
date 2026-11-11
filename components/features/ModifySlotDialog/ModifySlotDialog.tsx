@@ -10,7 +10,6 @@ interface ShiftTemplate {
   color?: string;
   durationMinutes: number;
   startTime: string; // "HH:mm"
-  priority: string;
   capacity: number;
   desirabilityScore?: number;
   requiredRoles?: { role: string; count: number }[];
@@ -21,7 +20,6 @@ interface ModifiedSlotData {
   startTime: string; // "HH:mm"
   endTime: string; // "HH:mm"
   capacity: number;
-  priority: string;
 }
 
 interface ModifySlotDialogProps {
@@ -45,7 +43,6 @@ export function ModifySlotDialog({
   const [startTime, setStartTime] = useState<string>("");
   const [endTime, setEndTime] = useState<string>("");
   const [capacity, setCapacity] = useState<number>(0);
-  const [priority, setPriority] = useState<string>("CORE");
 
   // Reset form when dialog opens with new template
   useEffect(() => {
@@ -63,7 +60,6 @@ export function ModifySlotDialog({
       setEndTime(format(endDate, "HH:mm"));
 
       setCapacity(template.capacity ?? 0);
-      setPriority(template.priority || "CORE");
     }
   }, [isOpen, template, targetDate]);
 
@@ -85,7 +81,6 @@ export function ModifySlotDialog({
       startTime,
       endTime,
       capacity,
-      priority,
     });
   };
 
@@ -203,37 +198,6 @@ export function ModifySlotDialog({
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
             />
           </div>
-
-          {/* Priority - Hidden as requested */}
-          {/* <div>
-            <label className="text-sm font-medium text-gray-700 mb-2 block">
-              Priority
-            </label>
-            <div className="flex gap-3">
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="priority"
-                  value="CORE"
-                  checked={priority === "CORE"}
-                  onChange={(e) => setPriority(e.target.value)}
-                  className="w-4 h-4 text-primary-600 focus:ring-primary-500"
-                />
-                <span className="text-sm text-gray-700">Core Event</span>
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="priority"
-                  value="BUFFER"
-                  checked={priority === "BUFFER"}
-                  onChange={(e) => setPriority(e.target.value)}
-                  className="w-4 h-4 text-primary-600 focus:ring-primary-500"
-                />
-                <span className="text-sm text-gray-700">Buffer</span>
-              </label>
-            </div>
-          </div> */}
         </div>
 
         {/* Footer */}

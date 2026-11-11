@@ -90,7 +90,6 @@ describe("runAllocation transaction safety", () => {
         id: "s1",
         environmentId: "ev1",
         capacity: 2,
-        priority: "CORE",
         preferences: [],
         assignments: [],
         requiredRoles: [],

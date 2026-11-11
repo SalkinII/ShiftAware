@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ShiftPriority, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 
 const idSchema = z.string().min(1);
 
@@ -17,7 +17,6 @@ export const shiftTemplateSchema = z.object({
       /^([0-1][0-9]|2[0-3]):[0-5][0-9]$/,
       "Start time must be in HH:MM format",
     ),
-  priority: z.nativeEnum(ShiftPriority).default("CORE"),
   desirabilityScore: z.number().int().min(1).max(5).default(3),
   capacity: z.number().int().nonnegative().default(0),
   color: z.string().optional(),

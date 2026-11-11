@@ -49,7 +49,6 @@ export function makeShift(
     startTime: overrides.startTime || new Date("2026-07-01T08:00:00Z"),
     endTime: overrides.endTime || new Date("2026-07-01T12:00:00Z"),
     durationMinutes: 240,
-    priority: "CORE",
     desirabilityScore: 3,
     capacity: overrides.capacity ?? 2,
     environmentId: "event-1",

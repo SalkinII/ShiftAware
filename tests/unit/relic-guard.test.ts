@@ -9,6 +9,9 @@ export const RELIC_TERMS: string[] = [
   "STATIONARY",
   "allowedLanes",
   "getLaneColor",
+  "ShiftPriority",
+  "CORE",
+  "BUFFER",
 ];
 
 const ROOT = path.resolve(__dirname, "../..");

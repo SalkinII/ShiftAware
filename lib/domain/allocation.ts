@@ -62,7 +62,6 @@ async function loadAllocationContext(
       : { preferenceMatch: 0.7, workloadFairness: 0.3 };
 
   const assignableShifts = shifts.filter((s) => s.capacity > 0);
-  const coreShifts = assignableShifts.filter((s) => s.priority === "CORE");
   const balanceThresholds =
     typeof config.balanceThresholds === "object" && config.balanceThresholds !== null
       ? (config.balanceThresholds as any)
@@ -106,7 +105,6 @@ async function loadAllocationContext(
   return {
     members,
     assignableShifts,
-    coreShifts,
     config,
     weights,
     minRestHours,
@@ -124,7 +122,6 @@ export async function runAllocation(environmentId: string, dryRun = false) {
   const {
     members,
     assignableShifts,
-    coreShifts,
     config,
     weights,
     minRestHours,
@@ -142,8 +139,7 @@ export async function runAllocation(environmentId: string, dryRun = false) {
       minShiftsPerPerson: config.minShiftsPerPerson || 2,
       maxShiftsPerPerson,
       minRestMs: minRestHours * 3600000,
-      coreShifts,
-      allocationRules,
+        allocationRules,
       weights,
       memberAttributes,
       crossEventAssignments,
@@ -211,7 +207,6 @@ export async function redistributeScoped(
   const {
     members,
     assignableShifts,
-    coreShifts,
     config,
     weights,
     minRestHours,
@@ -229,8 +224,7 @@ export async function redistributeScoped(
       minShiftsPerPerson: config.minShiftsPerPerson || 2,
       maxShiftsPerPerson,
       minRestMs: minRestHours * 3600000,
-      coreShifts,
-      allocationRules,
+        allocationRules,
       weights,
       memberAttributes,
       crossEventAssignments,

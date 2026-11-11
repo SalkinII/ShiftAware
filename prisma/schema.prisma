@@ -20,11 +20,6 @@ enum Role {
   SUPER
 }
 
-enum ShiftPriority {
-  BUFFER
-  CORE
-}
-
 enum EnvironmentStatus {
   PLANNING
   OPEN_FOR_PREFERENCES
@@ -213,7 +208,6 @@ model Shift {
   startTime         DateTime
   endTime           DateTime
   durationMinutes   Int
-  priority          ShiftPriority  @default(CORE)
   desirabilityScore Int            @default(3)
   isTemplate        Boolean        @default(false)
   templateId        String?
@@ -230,7 +224,6 @@ model Shift {
   updatedAt DateTime @updatedAt
 
   @@index([environmentId, startTime])
-  @@index([priority])
 }
 
 model ShiftRole {
@@ -332,7 +325,6 @@ model ShiftTemplate {
   name              String
   durationMinutes   Int
   startTime         String // "08:00" - time only, no date
-  priority          ShiftPriority @default(CORE)
   desirabilityScore Int           @default(3)
   capacity          Int           @default(0)
   color             String? // For UI display

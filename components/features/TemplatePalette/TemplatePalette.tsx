@@ -12,7 +12,6 @@ interface ShiftTemplate {
   name: string;
   durationMinutes: number;
   startTime: string;
-  priority: string;
   capacity: number;
   color?: string;
 }

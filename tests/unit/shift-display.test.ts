@@ -60,7 +60,6 @@ describe("Distribution heatmap shift shape", () => {
       startTime: new Date("2026-06-26T08:00:00Z"),
       endTime: new Date("2026-06-26T12:00:00Z"),
       capacity: 4,
-      priority: "CORE",
     };
     expect(shift.templateName).toBe("Morning Mobile");
   });

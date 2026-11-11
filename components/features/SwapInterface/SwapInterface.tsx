@@ -53,7 +53,6 @@ interface Assignment {
     startTime: string;
     endTime: string;
     capacity?: number;
-    priority?: string;
     environment: { name: string };
   };
   teamMember: {
@@ -294,7 +293,6 @@ export function SwapInterface({
           endTime: assignment.shift.endTime,
           durationMinutes,
           capacity: assignment.shift.capacity ?? fallbackCapacity,
-          priority: assignment.shift.priority,
           environment: assignment.shift.environment,
           assignments: [],
         });

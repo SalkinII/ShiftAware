@@ -54,7 +54,7 @@ function shuffle<T>(items: T[]): T[] {
  *
  * @param members - Array of team members with their preferences and existing assignments
  * @param shifts - Array of shifts with their requirements and capacity
- * @param eventConfig - Event configuration including minimum shifts per person, core shifts, and optional algorithm weights
+ * @param eventConfig - Event configuration including minimum shifts per person, and optional algorithm weights
  * @returns Promise resolving to algorithm result with assignments, scores, violations, and explanations
  *
  * @example
@@ -64,7 +64,6 @@ function shuffle<T>(items: T[]): T[] {
  *   shifts,
  *   {
  *     minShiftsPerPerson: 2,
- *     coreShifts: coreShiftsArray,
  *     weights: { preferenceMatch: 0.70, workloadFairness: 0.30 }
  *   }
  * );
@@ -77,7 +76,6 @@ export async function runAssignmentAlgorithm(
     minShiftsPerPerson: number;
     maxShiftsPerPerson?: number;
     minRestMs?: number;
-    coreShifts: Shift[];
     allocationRules?: AllocationRule[];
     memberAttributes?: Map<string, Map<string, string>>;
     weights?: AlgorithmWeights;
@@ -329,7 +327,6 @@ export async function runAssignmentAlgorithm(
     const minShiftViolation = validateMinimumShifts(
       member.id,
       state,
-      eventConfig.coreShifts,
       eventConfig.minShiftsPerPerson,
     );
     if (minShiftViolation) {

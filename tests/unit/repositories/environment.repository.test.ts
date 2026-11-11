@@ -3,7 +3,6 @@ import {
   EnvironmentStatus,
   RegistrationStatus,
   AttributeType,
-  ShiftPriority,
 } from "@prisma/client";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import { EnvironmentConfigRepository } from "@/lib/repositories/environment-config.repository";
@@ -463,7 +462,6 @@ describe("EnvironmentRepository", () => {
           capacity: 2,
           durationMinutes: 480,
           desirabilityScore: 3,
-          priority: ShiftPriority.CORE,
           requiredRoles: [],
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -498,7 +496,6 @@ describe("EnvironmentRepository", () => {
           capacity: 4,
           durationMinutes: 480,
           desirabilityScore: 3,
-          priority: ShiftPriority.CORE,
           requiredRoles: [],
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -519,7 +516,6 @@ describe("EnvironmentRepository", () => {
           capacity: 2,
           durationMinutes: 480,
           desirabilityScore: 3,
-          priority: ShiftPriority.CORE,
           requiredRoles: [],
           createdAt: new Date(),
           updatedAt: new Date(),

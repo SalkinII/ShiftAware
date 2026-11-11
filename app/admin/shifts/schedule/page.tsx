@@ -45,7 +45,7 @@ import { unwrapApiResponse } from "@/lib/api-errors";
 import { deriveLanesFromTemplates } from "@/lib/types/lane";
 import { getShiftDisplayInfo } from "@/lib/utils/shift-display";
 import { getShiftLabel } from "@/lib/domain/shift-label";
-import { ShiftPriority, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
@@ -72,7 +72,6 @@ interface Shift {
   startTime: string;
   endTime: string;
   durationMinutes: number;
-  priority: ShiftPriority;
   desirabilityScore: number;
   capacity: number;
   environmentId: string;
@@ -166,7 +165,6 @@ export default function ShiftsPage() {
     startTime: "",
     endTime: "",
     durationMinutes: 360,
-    priority: "CORE" as ShiftPriority,
     desirabilityScore: 3,
     capacity: 2,
     requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -421,7 +419,6 @@ export default function ShiftsPage() {
           startTime: "",
           endTime: "",
           durationMinutes: 360,
-          priority: "CORE" as ShiftPriority,
           desirabilityScore: 3,
           capacity: 2,
           requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -444,7 +441,6 @@ export default function ShiftsPage() {
                 endTime: "End Time",
                 durationMinutes: "Duration",
                 templateId: "Template",
-                priority: "Priority",
                 capacity: "Capacity",
                 requiredRoles: "Required Roles",
               };

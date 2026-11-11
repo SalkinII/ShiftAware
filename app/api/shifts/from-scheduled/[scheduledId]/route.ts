@@ -59,7 +59,6 @@ export const POST = withAccess("envAdmin", byScheduledShiftPath, async (request:
       startTime,
       endTime,
       durationMinutes: scheduledShift.template.durationMinutes,
-      priority: scheduledShift.template.priority,
       desirabilityScore: scheduledShift.template.desirabilityScore,
       capacity: scheduledShift.template.capacity,
       requiredRoles: {

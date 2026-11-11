@@ -45,7 +45,6 @@ const mockGlobalTemplate = {
   name: "Morning Shift",
   durationMinutes: 480,
   startTime: "08:00",
-  priority: "CORE",
   capacity: 5,
 };
 

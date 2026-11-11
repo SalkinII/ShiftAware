@@ -35,7 +35,6 @@ const template = {
   name: "Mobile Night",
   durationMinutes: 360,
   startTime: "00:00",
-  priority: "CORE",
   desirabilityScore: 1,
   capacity: 2,
   requiredRoles: [{ role: "TEAM_MEMBER", count: 2 }],

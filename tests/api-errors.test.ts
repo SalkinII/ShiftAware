@@ -10,7 +10,6 @@ describe("API Error Response Integration", () => {
         startTime: "2026-06-26T10:00:00.000Z",
         endTime: "2026-06-26T16:00:00.000Z",
         durationMinutes: 360,
-        priority: "CORE",
         desirabilityScore: 3,
         capacity: 2,
         requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -26,7 +25,6 @@ describe("API Error Response Integration", () => {
         startTime: "2026-06-26T10:00:00.000Z",
         endTime: "2026-06-26T16:00:00.000Z",
         durationMinutes: 360,
-        priority: "CORE",
         desirabilityScore: 3,
         capacity: 2,
         requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -46,7 +44,6 @@ describe("API Error Response Integration", () => {
         startTime: "2026-06-26T16:00:00.000Z",
         endTime: "2026-06-26T10:00:00.000Z", // Before start
         durationMinutes: 360,
-        priority: "CORE",
         desirabilityScore: 3,
         capacity: 2,
         requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -69,7 +66,6 @@ describe("API Error Response Integration", () => {
         startTime: "2026-06-26T10:00:00.000Z",
         endTime: "2026-06-26T16:00:00.000Z", // 6 hours = 360 minutes
         durationMinutes: 180, // Wrong duration
-        priority: "CORE",
         desirabilityScore: 3,
         capacity: 2,
         requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -92,7 +88,6 @@ describe("API Error Response Integration", () => {
         startTime: "2026-06-26T10:00:00.000Z",
         endTime: "2026-06-26T16:00:00.000Z",
         durationMinutes: 360,
-        priority: "CORE",
         desirabilityScore: 10, // Invalid: should be 1-5
         capacity: 2,
         requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -113,7 +108,6 @@ describe("API Error Response Integration", () => {
         startTime: "2026-06-26T10:00:00.000Z",
         endTime: "2026-06-26T16:00:00.000Z",
         durationMinutes: 360,
-        priority: "CORE",
         desirabilityScore: 3,
         capacity: 0,
         requiredRoles: [], // Empty array allowed for marker shifts

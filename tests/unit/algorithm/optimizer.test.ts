@@ -12,7 +12,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1, m2], [s1], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
     });
 
     expect(result.assignments.length).toBe(1);
@@ -24,7 +23,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1], [s1], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
     });
 
     expect(result.assignments.length).toBe(1);
@@ -41,7 +39,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1, m2], [s1], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
     });
 
     expect(result.assignments.length).toBe(1);
@@ -53,7 +50,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1], [], {
       minShiftsPerPerson: 2,
-      coreShifts: [],
     });
 
     expect(result.violations.length).toBeGreaterThan(0);
@@ -76,7 +72,6 @@ describe("runAssignmentAlgorithm", () => {
     const result = await runAssignmentAlgorithm([m1], [s1, s2], {
       minShiftsPerPerson: 0,
       minRestMs: 6 * 3600000, // 6h rest required
-      coreShifts: [],
     });
 
     // With 1h gap and 6h rest required, second shift should not be assigned
@@ -101,7 +96,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1], [s1], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
       allocationRules,
       memberAttributes,
     });
@@ -119,7 +113,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1], [s1], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
     });
 
     expect(result.assignments.length).toBe(0);
@@ -138,7 +131,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1, m2], [s1], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
     });
 
     expect(result.assignments.length).toBe(1);
@@ -153,7 +145,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1, m2, m3], [s1], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
     });
 
     expect(result.assignments.length).toBe(2);
@@ -169,7 +160,6 @@ describe("runAssignmentAlgorithm", () => {
     const result = await runAssignmentAlgorithm([m1, m2], [s1, s2, s3], {
       minShiftsPerPerson: 0,
       maxShiftsPerPerson: 1,
-      coreShifts: [],
     });
 
     expect(result.assignments.length).toBe(2);
@@ -183,7 +173,6 @@ describe("runAssignmentAlgorithm", () => {
   it("empty inputs: no members, no shifts", async () => {
     const result = await runAssignmentAlgorithm([], [], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
     });
     expect(result.assignments).toHaveLength(0);
     expect(result.violations).toHaveLength(0);
@@ -213,7 +202,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1], [s1], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
       allocationRules,
       memberAttributes,
     });
@@ -258,7 +246,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1, m2, m3], [s1], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
       allocationRules,
       memberAttributes,
     });
@@ -295,7 +282,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1, m2], [s1], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
       allocationRules,
       memberAttributes,
     });
@@ -329,7 +315,6 @@ describe("runAssignmentAlgorithm", () => {
 
     const result = await runAssignmentAlgorithm([m1, m2], [s1], {
       minShiftsPerPerson: 0,
-      coreShifts: [],
       allocationRules,
       memberAttributes,
     });

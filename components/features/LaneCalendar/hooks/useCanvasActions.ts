@@ -125,7 +125,6 @@ export function useCanvasActions({
             startTime: startTime.toISOString(),
             endTime: endTime.toISOString(),
             durationMinutes: template.durationMinutes,
-            priority: template.priority || "CORE",
             desirabilityScore: template.desirabilityScore || 3,
             capacity: template.capacity ?? 0,
             requiredRoles: template.requiredRoles || [

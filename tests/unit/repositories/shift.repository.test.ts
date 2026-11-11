@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ShiftRepository } from "@/lib/repositories/shift.repository";
 import { publicEnvironment } from "@/lib/repositories/public-environment";
-import { ShiftPriority } from "@prisma/client";
 
 // Mock the prisma client
 vi.mock("@/lib/db", () => ({
@@ -39,7 +38,6 @@ describe("ShiftRepository", () => {
       startTime: new Date("2026-06-26T10:00:00Z"),
       endTime: new Date("2026-06-26T16:00:00Z"),
       durationMinutes: 360,
-      priority: ShiftPriority.CORE,
       desirabilityScore: 3,
       capacity: 2,
       isTemplate: false,
@@ -68,7 +66,6 @@ describe("ShiftRepository", () => {
         startTime: new Date("2026-06-26T10:00:00Z"),
         endTime: new Date("2026-06-26T16:00:00Z"),
         durationMinutes: 360,
-        priority: ShiftPriority.CORE,
         desirabilityScore: 3,
         capacity: 2,
         isTemplate: false,
@@ -100,7 +97,6 @@ describe("ShiftRepository", () => {
       startTime: new Date("2026-06-26T10:00:00Z"),
       endTime: new Date("2026-06-26T16:00:00Z"),
       durationMinutes: 360,
-      priority: ShiftPriority.CORE,
       desirabilityScore: 3,
       capacity: 2,
       isTemplate: false,
@@ -125,7 +121,6 @@ describe("ShiftRepository", () => {
       startTime: new Date("2026-06-26T10:00:00Z"),
       endTime: new Date("2026-06-26T16:00:00Z"),
       durationMinutes: 360,
-      priority: ShiftPriority.CORE,
       desirabilityScore: 3,
       capacity: 3,
       isTemplate: false,
@@ -149,7 +144,6 @@ describe("ShiftRepository", () => {
       startTime: new Date("2026-06-26T10:00:00Z"),
       endTime: new Date("2026-06-26T16:00:00Z"),
       durationMinutes: 360,
-      priority: ShiftPriority.CORE,
       desirabilityScore: 3,
       capacity: 2,
       isTemplate: false,

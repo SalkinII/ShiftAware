@@ -4,7 +4,6 @@ import {
   PreferenceLevel,
   PrismaClient,
   Role,
-  ShiftPriority,
 } from "@prisma/client";
 import { hashPassword } from "@/lib/auth/passwords";
 
@@ -245,7 +244,6 @@ async function seedShiftTemplates(festivalId: string) {
       name: "Mobile Night",
       durationMinutes: 360,
       startTime: "00:00",
-      priority: ShiftPriority.CORE,
       desirabilityScore: 1,
       capacity: 2,
       color: "#1e3a8a",
@@ -255,7 +253,6 @@ async function seedShiftTemplates(festivalId: string) {
       name: "Stationary Day",
       durationMinutes: 360,
       startTime: "08:00",
-      priority: ShiftPriority.CORE,
       desirabilityScore: 3,
       capacity: 3,
       color: "#f59e0b",
@@ -268,7 +265,6 @@ async function seedShiftTemplates(festivalId: string) {
       name: "Super Shift",
       durationMinutes: 720,
       startTime: "08:00",
-      priority: ShiftPriority.CORE,
       desirabilityScore: 3,
       capacity: 1,
       color: "#8b5cf6",
@@ -311,7 +307,6 @@ async function seedShifts(
     id: string;
     startTime: string;
     durationMinutes: number;
-    priority: ShiftPriority;
     desirabilityScore: number;
     capacity: number;
     requiredRoles: { role: Role; count: number }[];
@@ -340,7 +335,6 @@ async function seedShifts(
           startTime,
           endTime,
           durationMinutes: template.durationMinutes,
-          priority: template.priority,
           desirabilityScore: template.desirabilityScore,
           capacity: template.capacity,
           isTemplate: false,
@@ -409,20 +403,19 @@ async function seedTeamMemberAttributes(genderDefId: string, canDriveDefId: stri
   }
 }
 
-// 2-4 WANT preferences per member across core shifts
+// 2-4 WANT preferences per member across shifts
 async function seedPreferences(environmentId: string) {
   const members = await prisma.teamMember.findMany();
   const allShifts = await prisma.shift.findMany({
     where: { environmentId },
     orderBy: { startTime: "asc" },
   });
-  const coreShifts = allShifts.filter((s) => s.priority === ShiftPriority.CORE);
 
   for (const member of members) {
     const count = 2 + Math.floor(Math.random() * 3);
-    const preferred = coreShifts
+    const preferred = allShifts
       .sort(() => Math.random() - 0.5)
-      .slice(0, Math.min(count, coreShifts.length));
+      .slice(0, Math.min(count, allShifts.length));
 
     for (const shift of preferred) {
       await prisma.shiftPreference.upsert({
@@ -496,7 +489,6 @@ async function main() {
         id: t.id,
         startTime: t.startTime,
         durationMinutes: t.durationMinutes,
-        priority: ShiftPriority.CORE,
         desirabilityScore: t.desirabilityScore,
         capacity: t.capacity,
         requiredRoles: t.requiredRoles.map((r) => ({

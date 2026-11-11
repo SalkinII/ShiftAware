@@ -32,7 +32,6 @@ interface Shift {
   template?: { id: string; name: string } | null;
   startTime: string;
   endTime: string;
-  priority: string;
   capacity: number;
   assignments: Assignment[];
   environment: { name: string; id: string };

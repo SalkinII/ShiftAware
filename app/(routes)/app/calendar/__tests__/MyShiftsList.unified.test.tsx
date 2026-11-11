@@ -10,7 +10,6 @@ const baseShift = {
   template: { id: "t1", name: "Bar Shift" },
   startTime: "2026-08-01T08:00:00Z",
   endTime: "2026-08-01T16:00:00Z",
-  priority: "CORE",
   capacity: 4,
   assignments: [],
   environment: { name: "Fest", id: "e1" },

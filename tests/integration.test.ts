@@ -123,11 +123,9 @@ describe("Integration Tests - Critical Flows", () => {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            type: "CORE",
             startTime: startTime.toISOString(),
             endTime: endTime.toISOString(),
             capacity: 4,
-            priority: "core",
           }),
         },
       );

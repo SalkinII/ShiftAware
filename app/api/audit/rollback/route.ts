@@ -7,7 +7,6 @@ import {
   AuditLog,
   ExperienceLevel,
   Role,
-  ShiftPriority,
   AssignmentType,
 } from "@prisma/client";
 import {
@@ -31,7 +30,6 @@ type ShiftBeforeAfter = {
   startTime?: string | Date;
   endTime?: string | Date;
   durationMinutes?: number;
-  priority?: ShiftPriority | string;
   desirabilityScore?: number;
   capacity?: number;
   requiredRoles?: Array<{ role: Role | string; count: number }>;
@@ -65,13 +63,6 @@ function isValidExperienceLevel(value: unknown): value is ExperienceLevel {
 function isValidRole(value: unknown): value is Role {
   return (
     typeof value === "string" && Object.values(Role).includes(value as Role)
-  );
-}
-
-function isValidShiftPriority(value: unknown): value is ShiftPriority {
-  return (
-    typeof value === "string" &&
-    Object.values(ShiftPriority).includes(value as ShiftPriority)
   );
 }
 
@@ -382,9 +373,6 @@ async function rollbackShift(
                 ? beforeShiftData.endTime
                 : new Date(beforeShiftData.endTime),
             durationMinutes: beforeShiftData.durationMinutes,
-            priority: isValidShiftPriority(beforeShiftData.priority)
-              ? beforeShiftData.priority
-              : ShiftPriority.CORE,
             desirabilityScore: beforeShiftData.desirabilityScore ?? 3,
             capacity: beforeShiftData.capacity,
           },
@@ -430,10 +418,6 @@ async function rollbackShift(
           ...(shiftData.durationMinutes !== undefined && {
             durationMinutes: shiftData.durationMinutes,
           }),
-          ...(shiftData.priority &&
-            isValidShiftPriority(shiftData.priority) && {
-              priority: shiftData.priority,
-            }),
           ...(shiftData.desirabilityScore !== undefined && {
             desirabilityScore: shiftData.desirabilityScore,
           }),
@@ -499,9 +483,6 @@ async function rollbackShift(
               ? deleteBeforeShiftData.endTime
               : new Date(deleteBeforeShiftData.endTime),
           durationMinutes: deleteBeforeShiftData.durationMinutes,
-          priority: isValidShiftPriority(deleteBeforeShiftData.priority)
-            ? deleteBeforeShiftData.priority
-            : ShiftPriority.CORE,
           desirabilityScore: deleteBeforeShiftData.desirabilityScore ?? 3,
           capacity: deleteBeforeShiftData.capacity,
         },

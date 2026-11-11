@@ -28,7 +28,6 @@ const mockShift = {
   startTime: "2026-06-01T08:00:00Z",
   endTime: "2026-06-01T14:00:00Z",
   durationMinutes: 360,
-  priority: "NORMAL",
   desirabilityScore: 3,
   capacity: 2,
   environmentId: "evt-1",

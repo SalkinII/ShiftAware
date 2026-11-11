@@ -23,7 +23,7 @@ describe("runAssignmentAlgorithm — distribution order", () => {
       const result = await runAssignmentAlgorithm(
         [memberA, memberB],
         [shift],
-        { minShiftsPerPerson: 0, maxShiftsPerPerson: 1, minRestMs: 0, coreShifts: [] },
+        { minShiftsPerPerson: 0, maxShiftsPerPerson: 1, minRestMs: 0 },
       );
       expect(result.assignments).toHaveLength(1);
       winners.add(result.assignments[0].teamMemberId);

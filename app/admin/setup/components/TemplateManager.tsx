@@ -16,7 +16,6 @@ interface ShiftTemplate {
   name: string;
   durationMinutes: number;
   startTime: string;
-  priority: string;
   capacity: number;
   color?: string;
   isAssigned?: boolean;
@@ -35,7 +34,6 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
     name: "",
     durationMinutes: 360,
     startTime: "08:00",
-    priority: "CORE",
     capacity: 0,
   });
 
@@ -126,8 +124,7 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
       name: "",
       durationMinutes: 360,
       startTime: "08:00",
-      priority: "CORE",
-      capacity: 0,
+        capacity: 0,
     });
   }
 
@@ -137,7 +134,6 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
       name: template.name,
       durationMinutes: template.durationMinutes,
       startTime: template.startTime,
-      priority: template.priority,
       capacity: template.capacity,
     });
   }
@@ -251,7 +247,6 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
                 setFormData({ ...formData, name: e.target.value })
               }
             />
-            {/* Priority is set by default — hidden from UI */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Input
                 label="Start Time"

@@ -30,7 +30,6 @@ describe("Correctness Benchmarks", () => {
 
       const result = await runAssignmentAlgorithm([m1, m2, m3], [s1, s2, s3], {
         minShiftsPerPerson: 0,
-        coreShifts: [],
       });
 
       // Each member gets their preferred shift
@@ -57,7 +56,6 @@ describe("Correctness Benchmarks", () => {
 
       const result = await runAssignmentAlgorithm([m1], [s1, s2], {
         minShiftsPerPerson: 0,
-        coreShifts: [],
       });
 
       // With 1 member and 2 shifts, algorithm produces valid assignment(s)
@@ -100,7 +98,6 @@ describe("Correctness Benchmarks", () => {
         [drivingShift, otherShift],
         {
           minShiftsPerPerson: 0,
-          coreShifts: [],
           allocationRules,
           memberAttributes,
         },
@@ -154,7 +151,6 @@ describe("Correctness Benchmarks", () => {
 
       const result = await runAssignmentAlgorithm([m1, m2, m3], [s1], {
         minShiftsPerPerson: 0,
-        coreShifts: [],
         allocationRules,
         memberAttributes,
       });
@@ -193,7 +189,6 @@ describe("Correctness Benchmarks", () => {
 
       const result = await runAssignmentAlgorithm([m1, m2], [s1], {
         minShiftsPerPerson: 0,
-        coreShifts: [],
         allocationRules,
         memberAttributes,
       });
@@ -232,7 +227,6 @@ describe("Correctness Benchmarks", () => {
 
       const result = await runAssignmentAlgorithm([m1, m2], [s1], {
         minShiftsPerPerson: 0,
-        coreShifts: [],
         allocationRules,
         memberAttributes,
       });
@@ -270,7 +264,6 @@ describe("Correctness Benchmarks", () => {
 
       const result = await runAssignmentAlgorithm([m1, m2], [s1, s2], {
         minShiftsPerPerson: 0,
-        coreShifts: [],
         weights: prefWeights,
       });
 
@@ -300,7 +293,6 @@ describe("Correctness Benchmarks", () => {
 
       const result = await runAssignmentAlgorithm([m1, m2], [s1, s2], {
         minShiftsPerPerson: 0,
-        coreShifts: [],
         weights: fairWeights,
       });
 

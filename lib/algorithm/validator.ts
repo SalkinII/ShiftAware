@@ -26,33 +26,14 @@ export function validateShiftOverlap(
 export function validateMinimumShifts(
   memberId: string,
   state: AssignmentState,
-  coreShifts: Shift[],
-  minShifts: number = 2,
+  minShifts: number,
 ): ConstraintViolation | null {
-  const memberShiftIds = state.memberShifts.get(memberId) || [];
+  const count = (state.memberShifts.get(memberId) || []).length;
 
-  // If no core shifts defined, check total shifts
-  if (coreShifts.length === 0) {
-    if (memberShiftIds.length < minShifts) {
-      return {
-        type: "MINIMUM_SHIFTS",
-        message: `Member has ${memberShiftIds.length} shifts, minimum is ${minShifts}`,
-        severity: "hard",
-      };
-    }
-    return null;
-  }
-
-  // Otherwise check core shifts specifically
-  const coreShiftIds = new Set(coreShifts.map((s) => s.id));
-  const coreShiftCount = memberShiftIds.filter((id) =>
-    coreShiftIds.has(id),
-  ).length;
-
-  if (coreShiftCount < minShifts) {
+  if (count < minShifts) {
     return {
       type: "MINIMUM_SHIFTS",
-      message: `Member has ${coreShiftCount} core shifts, minimum is ${minShifts}`,
+      message: `Member has ${count} shifts, minimum is ${minShifts}`,
       severity: "hard",
     };
   }

@@ -7,7 +7,6 @@ function makeShift(id: string, overrides = {}): ShiftWithRelations {
     id,
     templateId: "tmpl-1",
     capacity: 2,
-    priority: "OPTIONAL",
     startTime: new Date("2026-08-01T08:00:00Z"),
     endTime: new Date("2026-08-01T16:00:00Z"),
     preferences: [],
@@ -44,7 +43,7 @@ describe("optimizer enforcement", () => {
     const result = await runAssignmentAlgorithm(
       [member],
       shifts,
-      { minShiftsPerPerson: 0, maxShiftsPerPerson: 2, minRestMs: 0, coreShifts: [], allocationRules: [] },
+      { minShiftsPerPerson: 0, maxShiftsPerPerson: 2, minRestMs: 0, allocationRules: [] },
     );
     const memberAssignments = result.assignments.filter((a) => a.teamMemberId === "m1");
     expect(memberAssignments.length).toBeLessThanOrEqual(2);
@@ -65,7 +64,7 @@ describe("optimizer enforcement", () => {
     const result = await runAssignmentAlgorithm(
       [member],
       shifts,
-      { minShiftsPerPerson: 0, maxShiftsPerPerson: 5, minRestMs: 0, coreShifts: [], allocationRules: rules },
+      { minShiftsPerPerson: 0, maxShiftsPerPerson: 5, minRestMs: 0, allocationRules: rules },
     );
     expect(result.assignments.filter((a) => a.teamMemberId === "m1")).toHaveLength(0);
   });
@@ -88,7 +87,6 @@ describe("optimizer enforcement", () => {
 
     const result = await runAssignmentAlgorithm([member], shifts, {
       minShiftsPerPerson: 0,
-      coreShifts: [],
       crossEventAssignments: [{ memberId: "m1", shift: crossEventShift }],
     } as any);
 
@@ -114,7 +112,6 @@ describe("optimizer enforcement", () => {
     const result = await runAssignmentAlgorithm([member], shifts, {
       minShiftsPerPerson: 0,
       maxShiftsPerPerson: 1,
-      coreShifts: [],
       crossEventAssignments: [{ memberId: "m1", shift: crossEventShift }],
     } as any);
 

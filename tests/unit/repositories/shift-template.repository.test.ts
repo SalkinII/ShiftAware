@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ShiftPriority } from "@prisma/client";
 import { ShiftTemplateRepository } from "@/lib/repositories/shift-template.repository";
 
 // Mock the prisma client
@@ -42,7 +41,6 @@ describe("ShiftTemplateRepository", () => {
       capacity: 2,
       durationMinutes: 480,
       desirabilityScore: 3,
-      priority: ShiftPriority.CORE,
       requiredRoles: [{ role: "TEAM_MEMBER", count: 2 }],
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -78,7 +76,6 @@ describe("ShiftTemplateRepository", () => {
         capacity: 2,
         durationMinutes: 480,
         desirabilityScore: 3,
-        priority: ShiftPriority.CORE,
         requiredRoles: [],
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -108,7 +105,6 @@ describe("ShiftTemplateRepository", () => {
         capacity: 2,
         durationMinutes: 480,
         desirabilityScore: 3,
-        priority: ShiftPriority.CORE,
         requiredRoles: [],
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -138,7 +134,6 @@ describe("ShiftTemplateRepository", () => {
         capacity: 2,
         durationMinutes: 480,
         desirabilityScore: 3,
-        priority: ShiftPriority.CORE,
         requiredRoles: [],
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -185,7 +180,6 @@ describe("ShiftTemplateRepository", () => {
         capacity: 2,
         durationMinutes: 480,
         desirabilityScore: 3,
-        priority: ShiftPriority.CORE,
         requiredRoles: [],
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -199,7 +193,6 @@ describe("ShiftTemplateRepository", () => {
         capacity: 2,
         durationMinutes: 480,
         desirabilityScore: 3,
-        priority: ShiftPriority.CORE,
         requiredRoles: [],
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -242,7 +235,6 @@ describe("ShiftTemplateRepository", () => {
       festivalId: null,
       color: null,
       desirabilityScore: 3,
-      priority: ShiftPriority.CORE,
       requiredRoles: [],
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -275,7 +267,6 @@ describe("ShiftTemplateRepository", () => {
       capacity: 2,
       durationMinutes: 480,
       desirabilityScore: 3,
-      priority: ShiftPriority.CORE,
       requiredRoles,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -313,7 +304,6 @@ describe("ShiftTemplateRepository", () => {
       capacity: 2,
       durationMinutes: 480,
       desirabilityScore: 3,
-      priority: ShiftPriority.CORE,
       createdAt: new Date(),
       updatedAt: new Date(),
     };

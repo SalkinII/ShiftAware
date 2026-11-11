@@ -11,7 +11,6 @@ const baseShift = {
   template: { id: "tmpl-1", name: "Mobile" },
   startTime: "2026-06-21T08:00:00.000Z",
   endTime: "2026-06-21T16:00:00.000Z",
-  priority: "CORE",
   capacity: 4,
   assignments: [
     {
