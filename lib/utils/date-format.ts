@@ -19,3 +19,13 @@ export function formatTime(d: DateInput): string {
 export function formatRange(start: DateInput, end: DateInput): string {
   return `${formatDay(start)} ${formatTime(start)}–${formatTime(end)}`;
 }
+
+/** Day of month, e.g. "26" */
+export function formatDayOfMonth(d: DateInput): string {
+  return format(toDate(d), "d", { locale: enGB });
+}
+
+/** Short month name, e.g. "Jun" */
+export function formatMonth(d: DateInput): string {
+  return format(toDate(d), "MMM", { locale: enGB });
+}
