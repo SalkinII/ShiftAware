@@ -11,7 +11,6 @@ test.describe("LaneCalendarView", () => {
     await page.waitForURL("/admin/**");
   });
 
-  // Stale for the same reason; it also skips its own checks when no template is visible
   test.skip("should highlight drop zone when dragging template over lane", async ({
     page,
   }) => {
