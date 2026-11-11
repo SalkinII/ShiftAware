@@ -24,8 +24,10 @@ export function DistributionControlCenter({
   const handleDryRun = useCallback(async () => {
     setIsRunning(true);
     try {
-      const res = await fetch(`/api/environments/${environmentId}/assignments/preview`, {
+      const res = await fetch("/api/assignments", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ environmentId, dryRun: true }),
       });
       const json = await res.json();
       setPreviewData(json.data);
@@ -45,7 +47,12 @@ export function DistributionControlCenter({
       const res = await fetch("/api/assignments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ environmentId }),
+        body: JSON.stringify({
+          environmentId,
+          dryRun: false,
+          seed: previewData?.seed,
+          inputHash: previewData?.inputHash,
+        }),
       });
       if (res.ok) {
         setPreviewData(null);
@@ -54,7 +61,7 @@ export function DistributionControlCenter({
     } finally {
       setIsRunning(false);
     }
-  }, [environmentId]);
+  }, [environmentId, previewData]);
 
   return (
     <div className="space-y-4">

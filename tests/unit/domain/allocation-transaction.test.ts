@@ -71,7 +71,7 @@ vi.mock("@/lib/repositories/assignment.repository", () => ({
 }));
 
 import { prisma } from "@/lib/db";
-import { runAllocation } from "@/lib/domain/allocation";
+import { runAllocation, type AllocationPreview } from "@/lib/domain/allocation";
 
 describe("runAllocation transaction safety", () => {
   it("wraps delete + create in a single $transaction", async () => {
@@ -97,8 +97,11 @@ describe("runAllocation transaction safety", () => {
       },
     ]);
 
-    await runAllocation("ev1");
+    const preview = (await runAllocation("ev1", { dryRun: true })) as AllocationPreview;
+    expect(prisma.$transaction).not.toHaveBeenCalled();
 
-    expect(prisma.$transaction).toHaveBeenCalled();
+    await runAllocation("ev1", { dryRun: false, seed: preview.seed, inputHash: preview.inputHash });
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 });

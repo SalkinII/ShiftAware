@@ -28,7 +28,7 @@ runAssignmentAlgorithm(
 ): AlgorithmResult
 ```
 
-Invoked by: `POST /api/assignments` (with or without `preview: true` in body).
+Invoked by: `POST /api/assignments` with `{ environmentId, dryRun, scope?, seed?, inputHash? }`.
 
 ---
 
@@ -168,18 +168,19 @@ UI sliders (DistributionSettings.tsx)
 
 ## Preview Mode
 
-`POST /api/assignments` with `{ "environmentId": "...", "preview": true }`:
+`POST /api/assignments` with `{ "environmentId": "...", "dryRun": true, "scope"?: { "memberIds": [...] } }`:
 
-- Runs all 3 phases identically
-- Does NOT write to database
-- Returns full `AlgorithmResult` with proposed assignments, violations, scores, explanations
-- UI shows result in `AlgorithmResultsModal`
+- Draws a fresh 32-bit seed; both shuffles use a seeded generator (`lib/algorithm/random.ts`)
+- Runs all 3 phases; does NOT write to the database
+- Returns `seed`, `inputHash` (SHA-256 of the canonical inputs), proposed assignments, violations, rule summaries, member aliases and shift coverage
 
-`POST /api/assignments` (no preview):
+Commit: `{ "environmentId": "...", "dryRun": false, "seed": ..., "inputHash": "..." }` (plus the same scope):
 
-- Runs algorithm
-- Deletes all existing assignments for the event
-- Bulk-creates new assignments
+- Without seed and inputHash: 400
+- Recomputes the input hash; if it differs: 409 "Data changed since preview, preview again", nothing written
+- Otherwise reruns with the seed, which reproduces the preview, and replaces the assignments in one transaction (with a scope, only the scoped members' assignments)
+
+Inputs are loaded in a fixed order (members by id, shifts by start time and id, preferences by shift id), so the seed alone decides the shuffles. A scoped run counts the bookings of members outside the scope as fixed.
 
 ---
 
@@ -187,7 +188,7 @@ UI sliders (DistributionSettings.tsx)
 
 ```
 EnvironmentConfig (DB)
-  └─► AssignmentsService.runAllocation(environmentId, preview)
+  └─► runAllocation(environmentId, { dryRun, scope, seed, inputHash })
         ├─ EnvironmentRepository.findById(environmentId) → config
         ├─ Load members + shifts (with preferences, attributes)
         ├─ Parse: weights, minRestMs, maxShiftsPerPerson, allocationRules
@@ -199,8 +200,8 @@ EnvironmentConfig (DB)
                     ├─ validateRestPeriod()
                     └─ validateComplementaryRules()
               └─► AlgorithmResult { assignments, violations, scores, explanations }
-        ├─ If preview: return result (no writes)
-        └─ If full: deleteByEvent() → bulkCreate()
+        ├─ If dryRun: return result with seed and inputHash (no writes)
+        └─ If commit: hash must match → delete (trade or scope) → create, one transaction
 
 Route → audit log → response
 ```

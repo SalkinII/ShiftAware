@@ -25,8 +25,6 @@ type Case = {
 };
 
 const cases: Case[] = [
-  { name: "assignments/preview", method: "POST", load: () => import("@/app/api/environments/[id]/assignments/preview/route"), params: { id: "env-bar" }, scope: { environmentId: "env-bar" }, role: "envAdmin" },
-  { name: "assignments/redistribute", method: "POST", load: () => import("@/app/api/environments/[id]/assignments/redistribute/route"), params: { id: "env-bar" }, scope: { environmentId: "env-bar" }, role: "envAdmin" },
   { name: "config GET", method: "GET", load: () => import("@/app/api/environments/[id]/config/route"), params: { id: "env-bar" }, scope: { environmentId: "env-bar" }, role: "member" },
   { name: "config PUT", method: "PUT", load: () => import("@/app/api/environments/[id]/config/route"), params: { id: "env-bar" }, scope: { environmentId: "env-bar" }, role: "envAdmin" },
   { name: "distribution/analysis", method: "GET", load: () => import("@/app/api/environments/[id]/distribution/analysis/route"), params: { id: "env-bar" }, scope: { environmentId: "env-bar" }, role: "envAdmin" },

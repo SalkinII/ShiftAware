@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { assertNoCrossTradeOverlap } from "@/lib/domain/overlap";
+import { assertNoCrossTradeOverlap, ConflictError } from "@/lib/domain/overlap";
 import { publicEnvironment } from "@/lib/repositories/public-environment";
 import { AssignmentRepository } from "@/lib/repositories/assignment.repository";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
@@ -7,22 +7,62 @@ import { TeamMemberRepository } from "@/lib/repositories/team-member.repository"
 import { assertEventStatusAllows } from "@/lib/domain/event-status";
 import { runAssignmentAlgorithm } from "@/lib/algorithm/optimizer";
 import { resolveShiftLimits } from "@/lib/domain/shift-limits";
+import { computeInputHash } from "@/lib/domain/allocation-hash";
+import { BadRequestError } from "@/lib/auth/access";
+import { createRandom, newSeed } from "@/lib/algorithm/random";
 import type { CrossEventAssignment } from "@/lib/algorithm/cross-event-conflicts";
+import type { Violation } from "@/lib/algorithm/types";
+import type { Assignment } from "@prisma/client";
 
 const assignmentRepo = new AssignmentRepository();
 const environmentRepo = new EnvironmentRepository();
 const memberRepo = new TeamMemberRepository();
 
-async function loadAllocationContext(
-  environmentId: string,
-  scope?: { memberIds?: string[]; shiftIds?: string[] },
-) {
+const DEFAULT_WEIGHTS = { preferenceMatch: 0.7, workloadFairness: 0.3 };
+
+export interface AllocationScope {
+  memberIds: string[];
+}
+
+export interface AllocationPreview {
+  dryRun: true;
+  scope: AllocationScope | null;
+  seed: number;
+  inputHash: string;
+  assignments: { shiftId: string; teamMemberId: string; role: string }[];
+  violations: Violation[];
+  ruleMatchSummaries: string[];
+  memberAliases: Record<string, string>;
+  shiftCoverage: Record<string, { assigned: number; capacity: number }>;
+}
+
+export interface AllocationCommit {
+  dryRun: false;
+  scope: AllocationScope | null;
+  seed: number;
+  assignments: Assignment[];
+  violations: Violation[];
+}
+
+// Plain string order, independent of locale and database collation
+function compareIds(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function normalizeScope(scope: AllocationScope | undefined): AllocationScope | null {
+  if (!scope) return null;
+  return { memberIds: [...new Set(scope.memberIds)].sort(compareIds) };
+}
+
+// Loads every input of a run in a fixed order: the optimizer's shuffle follows input order,
+// so the same rows and seed give the same result however the database returns them.
+async function loadAllocationContext(environmentId: string, scope: AllocationScope | null) {
   const event = await environmentRepo.findById(environmentId);
 
   const registrations = await prisma.environmentRegistration.findMany({
     where: {
       environmentId,
-      ...(scope?.memberIds ? { memberId: { in: scope.memberIds } } : {}),
+      ...(scope ? { memberId: { in: scope.memberIds } } : {}),
     },
     include: {
       member: {
@@ -33,13 +73,13 @@ async function loadAllocationContext(
       },
     },
   });
-  const members = registrations.map((r) => r.member);
+  const members = registrations
+    .map((r) => r.member)
+    .sort((a, b) => compareIds(a.id, b.id))
+    .map((m) => ({ ...m, preferences: [...m.preferences].sort((a, b) => compareIds(a.shiftId, b.shiftId)) }));
 
-  const shifts = await prisma.shift.findMany({
-    where: {
-      environmentId,
-      ...(scope?.shiftIds ? { id: { in: scope.shiftIds } } : {}),
-    },
+  const shiftRows = await prisma.shift.findMany({
+    where: { environmentId },
     include: {
       preferences: { include: { teamMember: true } },
       assignments: { include: { teamMember: true } },
@@ -47,33 +87,23 @@ async function loadAllocationContext(
       template: { select: { name: true } },
       environment: { select: publicEnvironment },
     },
-    orderBy: { startTime: "asc" },
+    orderBy: [{ startTime: "asc" }, { id: "asc" }],
   });
-
-  const config = event.config || {
-    minShiftsPerPerson: undefined as number | undefined,
-    algorithmWeights: { preferenceMatch: 0.7, workloadFairness: 0.3 },
-    balanceThresholds: {} as any,
-    allocationRules: [] as any,
-  };
-
-  const weights =
-    typeof config.algorithmWeights === "object" && config.algorithmWeights !== null
-      ? (config.algorithmWeights as any)
-      : { preferenceMatch: 0.7, workloadFairness: 0.3 };
-
+  const shifts = shiftRows
+    .sort((a, b) => a.startTime.getTime() - b.startTime.getTime() || compareIds(a.id, b.id))
+    .map((s) => ({ ...s, requiredRoles: [...s.requiredRoles].sort((a, b) => compareIds(a.role, b.role)) }));
   const assignableShifts = shifts.filter((s) => s.capacity > 0);
-  const balanceThresholds =
-    typeof config.balanceThresholds === "object" && config.balanceThresholds !== null
-      ? (config.balanceThresholds as any)
-      : {};
+
+  const config = event.config;
+  const weights =
+    typeof config?.algorithmWeights === "object" && config.algorithmWeights !== null
+      ? (config.algorithmWeights as any)
+      : DEFAULT_WEIGHTS;
   const limits = resolveShiftLimits(config);
-  const minRestHours = limits.minRestHours;
-  const minShiftsPerPerson = limits.minShifts;
-  const maxShiftsPerPerson = limits.maxShifts ?? Infinity;
-  const allocationRules = Array.isArray(config.allocationRules) ? config.allocationRules : [];
+  const allocationRules = Array.isArray(config?.allocationRules) ? (config.allocationRules as any[]) : [];
 
   const memberAttributes = new Map<string, Map<string, string>>();
+  const attributeRecord: Record<string, Record<string, unknown>> = {};
   for (const member of members) {
     const attrs = await memberRepo.getAttributes(member.id, environmentId);
     const attrMap = new Map<string, string>();
@@ -81,13 +111,16 @@ async function loadAllocationContext(
       attrMap.set(attr.definition.name, JSON.parse(attr.value));
     }
     memberAttributes.set(member.id, attrMap);
+    attributeRecord[member.id] = Object.fromEntries(attrMap);
   }
 
   const memberIds = members.map((m) => m.id);
-  const crossEventRows = await prisma.assignment.findMany({
-    where: { teamMemberId: { in: memberIds }, shift: { environmentId: { not: environmentId } } },
-    include: { shift: true },
-  });
+  const crossEventRows = (
+    await prisma.assignment.findMany({
+      where: { teamMemberId: { in: memberIds }, shift: { environmentId: { not: environmentId } } },
+      include: { shift: true },
+    })
+  ).sort((a, b) => compareIds(a.teamMemberId, b.teamMemberId) || compareIds(a.shiftId, b.shiftId));
   const crossEventAssignments: CrossEventAssignment[] = crossEventRows.map((a) => ({
     memberId: a.teamMemberId,
     shift: {
@@ -103,156 +136,126 @@ async function loadAllocationContext(
     where: { type: "TIME_CONSTRAINT", requirements: { some: { environmentId } } },
     select: { name: true },
   });
-  const timeConstraintAttrNames = attrDefs.map((d) => d.name);
+  const timeConstraintAttrNames = attrDefs.map((d) => d.name).sort(compareIds);
 
-  return {
-    members,
-    assignableShifts,
-    config,
-    weights,
-    minRestHours,
-    minShiftsPerPerson,
-    maxShiftsPerPerson,
-    allocationRules,
-    memberAttributes,
-    crossEventAssignments,
-    timeConstraintAttrNames,
-  };
-}
-
-export async function runAllocation(environmentId: string, dryRun = false) {
-  await assertEventStatusAllows(environmentId, "ASSIGNMENT_ALGORITHM");
-
-  const {
-    members,
-    assignableShifts,
-    config,
-    weights,
-    minRestHours,
-    minShiftsPerPerson,
-    maxShiftsPerPerson,
-    allocationRules,
-    memberAttributes,
-    crossEventAssignments,
-    timeConstraintAttrNames,
-  } = await loadAllocationContext(environmentId);
-
-  const result = await runAssignmentAlgorithm(
-    members as any,
-    assignableShifts as any,
-    {
-      minShiftsPerPerson,
-      maxShiftsPerPerson,
-      minRestMs: minRestHours * 3600000,
-        allocationRules,
-      weights,
-      memberAttributes,
-      crossEventAssignments,
-      timeConstraintAttrNames,
-      dryRun,
-    },
+  const currentAssignments = shifts.flatMap((s) =>
+    s.assignments
+      .map((a) => ({ teamMemberId: a.teamMemberId, shiftId: s.id }))
+      .sort((a, b) => compareIds(a.teamMemberId, b.teamMemberId)),
   );
+  // A scoped run keeps the bookings of members outside the scope; they hold their slots
+  const inScope = new Set(memberIds);
+  const fixedAssignments = scope ? currentAssignments.filter((a) => !inScope.has(a.teamMemberId)) : [];
 
-  if (dryRun) {
-    const memberAliases = Object.fromEntries(members.map((m) => [m.id, m.alias]));
-    const shiftCoverage: Record<string, { assigned: number; capacity: number }> = {};
-    for (const s of assignableShifts) {
-      const assigned = result.assignments.filter((a) => a.shiftId === s.id).length;
-      shiftCoverage[s.id] = { assigned, capacity: s.capacity };
-    }
-    return {
-      assignments: result.assignments,
-      violations: result.violations,
-      scores: Object.fromEntries(result.scores),
-      explanations: Object.fromEntries(result.explanations),
-      ruleMatchSummaries: result.ruleMatchSummaries ?? [],
-      memberAliases,
-      shiftCoverage,
-      dryRun: true,
-    };
-  }
-
-  const saved = await prisma.$transaction(async (tx) => {
-    await tx.assignment.deleteMany({ where: { shift: { environmentId } } });
-    const created = [];
-    for (const assignment of result.assignments) {
-      const key = `${assignment.teamMemberId}-${assignment.shiftId}`;
-      const record = await tx.assignment.create({
-        data: {
-          shiftId: assignment.shiftId,
-          teamMemberId: assignment.teamMemberId,
-          role: assignment.role as any,
-          isLead: assignment.isLead || false,
-          assignmentType: assignment.assignmentType as any,
-          algorithmScore: (result.scores.get(key) as any) ?? null,
-          notes: result.explanations.get(key) || null,
-        },
-        include: { shift: true, teamMember: true },
-      });
-      created.push(record);
-    }
-    return created;
+  const inputHash = computeInputHash({
+    shifts: shifts.map((s) => ({
+      id: s.id,
+      startTime: s.startTime,
+      endTime: s.endTime,
+      capacity: s.capacity,
+      templateId: s.templateId,
+      requiredRoles: s.requiredRoles.map((r) => ({ role: r.role, count: r.count })),
+    })),
+    memberIds,
+    preferences: members.flatMap((m) =>
+      m.preferences.map((p) => ({ teamMemberId: m.id, shiftId: p.shiftId, wantLevel: p.wantLevel })),
+    ),
+    assignments: currentAssignments,
+    memberAttributes: attributeRecord,
+    crossTradeAssignments: crossEventRows.map((a) => ({
+      memberId: a.teamMemberId,
+      shiftId: a.shiftId,
+      startTime: a.shift.startTime,
+      endTime: a.shift.endTime,
+    })),
+    timeConstraintAttrNames,
+    limits,
+    algorithmWeights: weights,
+    allocationRules,
+    scope,
   });
 
   return {
-    assignments: saved,
-    violations: result.violations,
-    scores: Object.fromEntries(result.scores),
-    explanations: Object.fromEntries(result.explanations),
+    members,
+    assignableShifts,
+    weights,
+    limits,
+    allocationRules,
+    memberAttributes,
+    crossEventAssignments,
+    timeConstraintAttrNames,
+    fixedAssignments,
+    inputHash,
   };
 }
 
-export async function redistributeScoped(
+/**
+ * One allocation run. A preview draws a seed and returns it with the hash of its inputs.
+ * A commit needs both: it refuses if the inputs changed, otherwise it reruns with the seed,
+ * which reproduces the preview, and writes it in one transaction. With a scope, only the
+ * scoped members are allocated and only their bookings in this trade are replaced.
+ */
+export async function runAllocation(
   environmentId: string,
-  scope: { memberIds?: string[]; shiftIds?: string[] },
-  dryRun = false,
-) {
+  options: { dryRun: boolean; scope?: AllocationScope; seed?: number; inputHash?: string },
+): Promise<AllocationPreview | AllocationCommit> {
+  if (!options.dryRun && (options.seed === undefined || !options.inputHash)) {
+    throw new BadRequestError("A commit needs the seed and inputHash of a preview");
+  }
   await assertEventStatusAllows(environmentId, "ASSIGNMENT_ALGORITHM");
 
-  const {
-    members,
-    assignableShifts,
-    config,
-    weights,
-    minRestHours,
-    minShiftsPerPerson,
-    maxShiftsPerPerson,
-    allocationRules,
-    memberAttributes,
-    crossEventAssignments,
-    timeConstraintAttrNames,
-  } = await loadAllocationContext(environmentId, scope);
+  const scope = normalizeScope(options.scope);
+  const ctx = await loadAllocationContext(environmentId, scope);
+  if (!options.dryRun && ctx.inputHash !== options.inputHash) {
+    throw new ConflictError("Data changed since preview, preview again");
+  }
+  const seed = options.seed ?? newSeed();
 
-  const result = await runAssignmentAlgorithm(
-    members as any,
-    assignableShifts as any,
-    {
-      minShiftsPerPerson,
-      maxShiftsPerPerson,
-      minRestMs: minRestHours * 3600000,
-        allocationRules,
-      weights,
-      memberAttributes,
-      crossEventAssignments,
-      timeConstraintAttrNames,
-      dryRun,
-    },
-  );
+  const result = await runAssignmentAlgorithm(ctx.members as any, ctx.assignableShifts as any, {
+    minShiftsPerPerson: ctx.limits.minShifts,
+    maxShiftsPerPerson: ctx.limits.maxShifts ?? Infinity,
+    minRestMs: ctx.limits.minRestHours * 3600000,
+    allocationRules: ctx.allocationRules,
+    weights: ctx.weights,
+    memberAttributes: ctx.memberAttributes,
+    crossEventAssignments: ctx.crossEventAssignments,
+    timeConstraintAttrNames: ctx.timeConstraintAttrNames,
+    random: createRandom(seed),
+    fixedAssignments: ctx.fixedAssignments,
+  });
 
-  if (dryRun) {
+  if (options.dryRun) {
+    const shiftCoverage: Record<string, { assigned: number; capacity: number }> = {};
+    for (const s of ctx.assignableShifts) {
+      const held = ctx.fixedAssignments.filter((a) => a.shiftId === s.id).length;
+      const proposed = result.assignments.filter((a) => a.shiftId === s.id).length;
+      shiftCoverage[s.id] = { assigned: held + proposed, capacity: s.capacity };
+    }
     return {
-      assignments: result.assignments,
-      violations: result.violations,
       dryRun: true,
+      scope,
+      seed,
+      inputHash: ctx.inputHash,
+      assignments: result.assignments.map((a) => ({
+        shiftId: a.shiftId,
+        teamMemberId: a.teamMemberId,
+        role: a.role,
+      })),
+      violations: result.violations,
+      ruleMatchSummaries: result.ruleMatchSummaries ?? [],
+      memberAliases: Object.fromEntries(ctx.members.map((m) => [m.id, m.alias])),
+      shiftCoverage,
     };
   }
 
   const saved = await prisma.$transaction(async (tx) => {
-    const deleteWhere: any = { shift: { environmentId } };
-    if (scope.memberIds) deleteWhere.teamMemberId = { in: scope.memberIds };
-    if (scope.shiftIds) deleteWhere.shiftId = { in: scope.shiftIds };
-    await tx.assignment.deleteMany({ where: deleteWhere });
-    const created = [];
+    await tx.assignment.deleteMany({
+      where: {
+        shift: { environmentId },
+        ...(scope ? { teamMemberId: { in: scope.memberIds } } : {}),
+      },
+    });
+    const created: Assignment[] = [];
     for (const assignment of result.assignments) {
       const key = `${assignment.teamMemberId}-${assignment.shiftId}`;
       const record = await tx.assignment.create({
@@ -272,7 +275,7 @@ export async function redistributeScoped(
     return created;
   });
 
-  return { assignments: saved, violations: result.violations };
+  return { dryRun: false, scope, seed, assignments: saved, violations: result.violations };
 }
 
 export async function createManualAssignment(data: {

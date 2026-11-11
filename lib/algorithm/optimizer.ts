@@ -30,12 +30,13 @@ const DEFAULT_WEIGHTS: AlgorithmWeights = {
 
 /**
  * Fisher-Yates shuffle. Randomizes iteration/tie-break order so the same
- * member doesn't always win a contested shift on every run.
+ * member doesn't always win a contested shift on every run. With a seeded
+ * `random` and the same input order, the result is reproducible.
  */
-function shuffle<T>(items: T[]): T[] {
+function shuffle<T>(items: T[], random: () => number): T[] {
   const shuffled = [...items];
   for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   return shuffled;
@@ -82,8 +83,16 @@ export async function runAssignmentAlgorithm(
     dryRun?: boolean;
     crossEventAssignments?: CrossEventAssignment[];
     timeConstraintAttrNames?: string[];
+    /** Drives both shuffles. Defaults to Math.random; pass a seeded generator for a reproducible run. */
+    random?: () => number;
+    /**
+     * Bookings in this trade that the run keeps, held by members it does not allocate.
+     * They count toward each shift's coverage and are not returned in the result.
+     */
+    fixedAssignments?: { teamMemberId: string; shiftId: string }[];
   },
 ): Promise<AlgorithmResult> {
+  const random = eventConfig.random ?? Math.random;
   const weights = eventConfig.weights || DEFAULT_WEIGHTS;
   const minRestMs = eventConfig.minRestMs ?? 15 * 60 * 1000;
   const maxShiftsPerPerson = eventConfig.maxShiftsPerPerson ?? Infinity;
@@ -111,6 +120,14 @@ export async function runAssignmentAlgorithm(
   members.forEach((member) => {
     state.memberShifts.set(member.id, []);
   });
+  for (const fixed of eventConfig.fixedAssignments ?? []) {
+    if (!allShiftsMap.has(fixed.shiftId)) continue;
+    state.shiftCoverage.set(fixed.shiftId, (state.shiftCoverage.get(fixed.shiftId) ?? 0) + 1);
+    state.memberShifts.set(fixed.teamMemberId, [
+      ...(state.memberShifts.get(fixed.teamMemberId) ?? []),
+      fixed.shiftId,
+    ]);
+  }
 
   seedCrossEventConflicts(state.crossEventShifts!, allShiftsMap, eventConfig.crossEventAssignments ?? []);
 
@@ -132,7 +149,7 @@ export async function runAssignmentAlgorithm(
   // Phase 1: Assign preferred shifts
   // Iteration order is shuffled so contested shifts don't always go to
   // whichever member happens to be first in the input array.
-  for (const member of shuffle(members)) {
+  for (const member of shuffle(members, random)) {
     const preferences = member.preferences
       .filter((p) => p.wantLevel === "WANT")
       .slice(0, 10); // Limit to top 10 preferences
@@ -216,7 +233,7 @@ export async function runAssignmentAlgorithm(
     while ((state.shiftCoverage.get(shift.id) || 0) < shift.capacity) {
       // Shuffle before scoring so members tied on score.overall don't
       // always resolve in the same order via the stable sort below.
-      const candidates = shuffle(members)
+      const candidates = shuffle(members, random)
         .map((member) => {
           const memberAttrs =
             eventConfig.memberAttributes?.get(member.id) ??

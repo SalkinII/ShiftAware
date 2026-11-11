@@ -323,3 +323,36 @@ describe("runAssignmentAlgorithm", () => {
     expect(result.assignments[0].teamMemberId).toBe(m1.id);
   });
 });
+
+describe("runAssignmentAlgorithm with a seeded generator", () => {
+  it("gives identical assignments for the same seed and inputs", async () => {
+    const { createRandom } = await import("../../../lib/algorithm/random");
+    const shifts = [
+      makeShift({ id: "s1", capacity: 1, startTime: new Date("2026-07-01T08:00:00Z"), endTime: new Date("2026-07-01T12:00:00Z") }),
+      makeShift({ id: "s2", capacity: 2, startTime: new Date("2026-07-02T08:00:00Z"), endTime: new Date("2026-07-02T12:00:00Z") }),
+      makeShift({ id: "s3", capacity: 1, startTime: new Date("2026-07-03T08:00:00Z"), endTime: new Date("2026-07-03T12:00:00Z") }),
+    ];
+    const members = ["A", "B", "C", "D"].map((alias) =>
+      makeMember({ alias, preferences: [{ shiftId: "s1", wantLevel: "WANT", shift: shifts[0] }] }),
+    );
+    const config = { minShiftsPerPerson: 0, maxShiftsPerPerson: 1, minRestMs: 0 };
+
+    const first = await runAssignmentAlgorithm(members, shifts, { ...config, random: createRandom(7) });
+    const second = await runAssignmentAlgorithm(members, shifts, { ...config, random: createRandom(7) });
+
+    const pairs = (r: typeof first) => r.assignments.map((a) => [a.shiftId, a.teamMemberId]);
+    expect(pairs(second)).toEqual(pairs(first));
+  });
+
+  it("counts fixed bookings toward a shift's capacity and returns none of them", async () => {
+    const s1 = makeShift({ id: "s1", capacity: 1 });
+    const m1 = makeMember({ alias: "A", preferences: [{ shiftId: "s1", wantLevel: "WANT", shift: s1 }] });
+
+    const result = await runAssignmentAlgorithm([m1], [s1], {
+      minShiftsPerPerson: 0,
+      fixedAssignments: [{ teamMemberId: "outside", shiftId: "s1" }],
+    });
+
+    expect(result.assignments).toEqual([]);
+  });
+});

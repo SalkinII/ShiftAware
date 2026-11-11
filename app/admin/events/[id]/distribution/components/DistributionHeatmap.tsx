@@ -15,6 +15,9 @@ import { seedCrossEventConflicts } from "@/lib/algorithm/cross-event-conflicts";
 interface RedistributePreview {
   assignments: unknown[];
   violations: Violation[];
+  scope: { memberIds: string[] } | null;
+  seed: number;
+  inputHash: string;
 }
 
 const HEATMAP_API = (environmentId: string) =>
@@ -134,10 +137,11 @@ export function DistributionHeatmap({
   );
 
   const handleRedistribute = useCallback(async () => {
-    const res = await fetch(`/api/environments/${environmentId}/assignments/redistribute`, {
+    const res = await fetch("/api/assignments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        environmentId,
         scope: { memberIds: [...selectedMembers] },
         dryRun: true,
       }),
@@ -149,12 +153,16 @@ export function DistributionHeatmap({
   const handleConfirmRedistribute = useCallback(async () => {
     setIsCommitting(true);
     try {
-      await fetch(`/api/environments/${environmentId}/assignments/redistribute`, {
+      if (!redistributePreview) return;
+      await fetch("/api/assignments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          scope: { memberIds: [...selectedMembers] },
+          environmentId,
+          scope: redistributePreview.scope ?? undefined,
           dryRun: false,
+          seed: redistributePreview.seed,
+          inputHash: redistributePreview.inputHash,
         }),
       });
       setRedistributePreview(null);
@@ -163,7 +171,7 @@ export function DistributionHeatmap({
     } finally {
       setIsCommitting(false);
     }
-  }, [environmentId, selectedMembers]);
+  }, [environmentId, redistributePreview]);
 
   if (!data) return <div className="text-sm text-gray-400">Loading heatmap...</div>;
 

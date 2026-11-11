@@ -111,7 +111,7 @@ describe("assignment scoping", () => {
       );
       (prisma.shift.findMany as any).mockResolvedValue([]);
 
-      await runAllocation("ev1");
+      await runAllocation("ev1", { dryRun: true });
 
       expect(prisma.environmentRegistration.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -131,7 +131,7 @@ describe("assignment scoping", () => {
         { teamMemberId: "member-1", shift: { id: "other-shift", environmentId: "evt-2", startTime: new Date(), endTime: new Date() } },
       ]);
 
-      await runAllocation("evt-1", true);
+      await runAllocation("evt-1", { dryRun: true });
 
       expect(runAssignmentAlgorithm).toHaveBeenCalledWith(
         expect.anything(),
@@ -151,7 +151,7 @@ describe("assignment scoping", () => {
       (prisma.assignment.findMany as any).mockResolvedValue([]);
       (prisma.attributeDefinition.findMany as any).mockResolvedValue([{ name: "availability" }]);
 
-      await runAllocation("evt-1", true);
+      await runAllocation("evt-1", { dryRun: true });
 
       expect(runAssignmentAlgorithm).toHaveBeenCalledWith(
         expect.anything(),

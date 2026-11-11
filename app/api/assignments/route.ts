@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { withAccess, requireEnvironmentIdQuery } from "@/lib/api/withAccess";
 import { BadRequestError } from "@/lib/auth/access";
 import { createAuditLog } from "@/lib/utils/audit";
@@ -15,6 +16,14 @@ import {
 import { environmentOfManualBooking, environmentOfAssignment } from "@/lib/domain/route-scopes";
 
 const assignmentRepo = new AssignmentRepository();
+
+const allocationRunSchema = z.object({
+  environmentId: z.string().min(1),
+  dryRun: z.boolean(),
+  scope: z.object({ memberIds: z.array(z.string().min(1)).min(1) }).optional(),
+  seed: z.number().int().min(0).max(0xffffffff).optional(),
+  inputHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+});
 
 export const GET = withAccess("member", (request: Request) => ({ environmentId: requireEnvironmentIdQuery(request) }), async (request: Request) => {
   const { searchParams } = new URL(request.url);
@@ -34,7 +43,7 @@ export const GET = withAccess("member", (request: Request) => ({ environmentId: 
 
 export const POST = withAccess("envAdmin", environmentOfManualBooking, async (request: Request) => {
   const body = await request.json();
-  const { environmentId, preview, dryRun: dryRunBody, assignments } = body;
+  const { assignments } = body;
 
   // Manual assignment creation
   if (assignments && Array.isArray(assignments) && assignments.length > 0) {
@@ -76,19 +85,25 @@ export const POST = withAccess("envAdmin", environmentOfManualBooking, async (re
     return createSuccessResponse({ assignments: created }, 201);
   }
 
-  // Algorithm run
-  const dryRun = !!(preview || dryRunBody);
-  const result = await runAllocation(environmentId, dryRun);
+  // Algorithm run: a preview, or the commit of one
+  const run = allocationRunSchema.parse(body);
+  const result = await runAllocation(run.environmentId, {
+    dryRun: run.dryRun,
+    scope: run.scope,
+    seed: run.seed,
+    inputHash: run.inputHash,
+  });
 
-  // Only create audit log if not dry-run
-  if (!dryRun) {
+  if (!result.dryRun) {
     await createAuditLog({
       action: AuditAction.ASSIGNMENT_RUN,
       entityType: EntityType.CONFIG,
-      entityId: environmentId,
+      entityId: run.environmentId,
       after: {
         assignmentsCount: result.assignments.length,
         violations: result.violations,
+        scope: result.scope,
+        seed: result.seed,
       },
       ipAddress: request.headers.get("x-forwarded-for") || undefined,
     });
