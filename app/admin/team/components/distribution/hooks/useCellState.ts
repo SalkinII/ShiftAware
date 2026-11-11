@@ -31,6 +31,21 @@ export interface CellStateResult {
   reason?: NonNullable<CanAssignResult["reason"]>;
 }
 
+function withoutOwnBooking(
+  state: AssignmentState,
+  memberId: string,
+  shiftId: string,
+): AssignmentState {
+  const memberShifts = new Map(state.memberShifts);
+  memberShifts.set(
+    memberId,
+    (state.memberShifts.get(memberId) ?? []).filter((id) => id !== shiftId),
+  );
+  const shiftCoverage = new Map(state.shiftCoverage);
+  shiftCoverage.set(shiftId, Math.max(0, (state.shiftCoverage.get(shiftId) ?? 0) - 1));
+  return { ...state, memberShifts, shiftCoverage };
+}
+
 export function deriveCellState(
   memberId: string,
   shift: ShiftWithRelations,
@@ -43,10 +58,13 @@ export function deriveCellState(
   memberAttrs: Map<string, string>,
   timeConstraintAttrNames: string[],
 ): CellStateResult {
+  // A booked cell is judged against the member's other bookings and the shift's other
+  // holders: canAssign sees a shift's own booking as an overlap and as filled capacity.
+  const judged = isAssigned ? withoutOwnBooking(state, memberId, shift.id) : state;
   const { eligible, reason } = canAssign(
     memberId,
     shift,
-    state,
+    judged,
     config,
     rules,
     allShiftsMap,

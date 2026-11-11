@@ -54,7 +54,9 @@ export function HeatmapCell({
   selected,
   onToggle,
 }: Props) {
-  const title = PREVIEW_TITLES[state] ?? (reason ? `${state} — ${CAN_ASSIGN_REASON_LABELS[reason]}` : state);
+  const title =
+    PREVIEW_TITLES[state] ??
+    (reason ? `${state} — ${CAN_ASSIGN_REASON_LABELS[reason]}` : state);
   const Icon = CELL_ICONS[state];
   return (
     <button

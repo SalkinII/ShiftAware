@@ -227,7 +227,7 @@ export function DistributionHeatmap({
 
   return (
     <div className="overflow-auto border rounded p-3">
-      {preview && <PreviewSummaryBar preview={preview} shiftCount={shifts.length} />}
+      {preview && <PreviewSummaryBar preview={preview} shiftCount={shifts.filter((s) => s.capacity > 0).length} />}
       <div className="flex items-center gap-2 mb-3">
         <span className="text-sm font-medium">Heatmap</span>
         <select

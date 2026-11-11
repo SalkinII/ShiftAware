@@ -704,7 +704,7 @@ describe("DistributionHeatmap", () => {
       expect(dropped.dataset.state).toBe("dropped");
       expect(dropped.title).toBe("dropped by preview");
       // Cara is outside the scope and keeps her normal state
-      expect(cell(container, "Cara", 1).dataset.state).not.toMatch(/proposed|dropped|kept/);
+      expect(cell(container, "Cara", 1).dataset.state).toBe("assigned");
     });
 
     it("marks a pair in both as kept", async () => {
@@ -753,19 +753,44 @@ describe("DistributionHeatmap", () => {
       expect(bar.textContent).toContain("Rule X excluded 2 members");
     });
 
-    it("shows no summary bar without a preview", async () => {
+    it("shows the summary bar only while a preview is open", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(previewData)));
+      const props = {
+        environmentId: "evt-1",
+        selectedMemberIds: new Set<string>(),
+        onSelectedMemberIdsChange: () => {},
+        highlightMemberId: null,
+        onMemberSelect: vi.fn(),
+      };
+      const { rerender } = render(<DistributionHeatmap {...props} preview={preview} />);
+      expect(await screen.findByTestId("preview-summary-bar")).toBeInTheDocument();
+
+      rerender(<DistributionHeatmap {...props} preview={null} />);
+      expect(screen.queryByTestId("preview-summary-bar")).not.toBeInTheDocument();
+    });
+
+    it("counts only assignable shifts in the filled denominator", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          jsonResponse({
+            ...previewData,
+            shifts: [...previewData.shifts, { ...shift("s3", 3), capacity: 0 }],
+          }),
+        ),
+      );
       render(
         <DistributionHeatmap
           environmentId="evt-1"
-          preview={null}
+          preview={preview}
           selectedMemberIds={new Set<string>()}
           onSelectedMemberIdsChange={() => {}}
           highlightMemberId={null}
           onMemberSelect={vi.fn()}
         />,
       );
-      await screen.findByText("Alice");
-      expect(screen.queryByTestId("preview-summary-bar")).not.toBeInTheDocument();
+      const bar = await screen.findByTestId("preview-summary-bar");
+      expect(bar.textContent).toContain("filled 1/2");
     });
   });
 });

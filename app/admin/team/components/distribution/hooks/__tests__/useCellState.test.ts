@@ -92,6 +92,52 @@ describe("deriveCellState", () => {
   });
 });
 
+describe("deriveCellState for a booked cell", () => {
+  const booked = (state: AssignmentState, map = allShiftsMap) =>
+    deriveCellState("m1", shift, true, false, state, config, [], map, new Map(), []);
+
+  it("is assigned when nothing else overlaps", () => {
+    const state = makeState();
+    state.memberShifts.set("m1", [shift.id]);
+    state.shiftCoverage.set(shift.id, 1);
+    expect(booked(state)).toEqual({ state: "assigned" });
+  });
+
+  it("is assigned when the shift is exactly at capacity", () => {
+    const state = makeState();
+    state.memberShifts.set("m1", [shift.id]);
+    state.shiftCoverage.set(shift.id, 3);
+    expect(booked(state)).toEqual({ state: "assigned" });
+  });
+
+  it("is conflict when the shift is over capacity", () => {
+    const state = makeState();
+    state.memberShifts.set("m1", [shift.id]);
+    state.shiftCoverage.set(shift.id, 4);
+    expect(booked(state)).toEqual({ state: "conflict", reason: "capacity" });
+  });
+
+  it("is conflict when it overlaps a different booking", () => {
+    const other = {
+      ...shift,
+      id: "shift-2",
+      startTime: new Date("2026-08-01T12:00:00Z"),
+      endTime: new Date("2026-08-01T20:00:00Z"),
+    } as unknown as ShiftWithRelations;
+    const map = new Map([
+      [shift.id, shift],
+      [other.id, other],
+    ]);
+    const state = makeState();
+    state.memberShifts.set("m1", [shift.id, other.id]);
+    state.shiftCoverage.set(shift.id, 1);
+    expect(booked(state, map)).toEqual({
+      state: "conflict",
+      reason: "time_conflict",
+    });
+  });
+});
+
 describe("derivePreviewCellState", () => {
   it("returns proposed for a pair only the preview has", () => {
     expect(derivePreviewCellState(false, true, true)).toBe("proposed");
