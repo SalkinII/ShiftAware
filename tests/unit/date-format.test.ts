@@ -1,7 +1,7 @@
 process.env.TZ = "UTC";
 
 import { describe, it, expect } from "vitest";
-import { formatDay, formatTime, formatRange } from "@/lib/utils/date-format";
+import { formatDay, formatTime, formatRange, formatRangeWithYear } from "@/lib/utils/date-format";
 
 describe("date-format (en-GB, 24h)", () => {
   it("formats the day", () => {
@@ -20,5 +20,17 @@ describe("date-format (en-GB, 24h)", () => {
 
   it("accepts Date objects", () => {
     expect(formatDay(new Date("2026-06-21T07:45:00Z"))).toBe("Sun 21 Jun");
+  });
+
+  it("formats a date range with the year on each side", () => {
+    expect(
+      formatRangeWithYear("2026-06-26T10:00:00Z", "2026-06-29T10:00:00Z"),
+    ).toBe("26 Jun 2026 – 29 Jun 2026");
+  });
+
+  it("keeps the year when the range crosses a year boundary", () => {
+    expect(
+      formatRangeWithYear("2026-12-30T10:00:00Z", "2027-01-02T10:00:00Z"),
+    ).toBe("30 Dec 2026 – 2 Jan 2027");
   });
 });

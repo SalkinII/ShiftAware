@@ -34,3 +34,9 @@ export function formatMonth(d: DateInput): string {
 export function formatTimestamp(d: DateInput): string {
   return format(toDate(d), "yyyy-MM-dd HH:mm", { locale: enGB });
 }
+
+/** Date range with the year on each side, e.g. "26 Jun 2026 – 29 Jun 2026" */
+export function formatRangeWithYear(start: DateInput, end: DateInput): string {
+  const fmt = (d: DateInput) => format(toDate(d), "d MMM yyyy", { locale: enGB });
+  return `${fmt(start)} – ${fmt(end)}`;
+}

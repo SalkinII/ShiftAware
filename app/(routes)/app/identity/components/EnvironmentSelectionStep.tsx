@@ -5,7 +5,7 @@ import { ArrowLeft, Calendar, CheckCircle } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { formatDay } from "@/lib/utils/date-format";
+import { formatRangeWithYear } from "@/lib/utils/date-format";
 import { useEnvironmentContext, type EnvironmentSummary } from "@/lib/contexts/EnvironmentContext";
 
 export type EntryRoute =
@@ -146,7 +146,7 @@ export function EnvironmentSelectionStep({
           </p>
           <h3 className="font-bold text-gray-900">{environment.name}</h3>
           <p className="text-sm text-gray-500">
-            {formatDay(environment.startDate)} - {formatDay(environment.endDate)}
+            {formatRangeWithYear(environment.startDate, environment.endDate)}
           </p>
           <span className="inline-block text-xs font-semibold px-2 py-1 rounded mt-1 bg-gray-100 text-gray-700">
             {environment.status.toLowerCase().replace(/_/g, " ")}
