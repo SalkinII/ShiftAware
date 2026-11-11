@@ -14,12 +14,12 @@ const idSchema = z
     { message: "Invalid ID format" },
   );
 
-export const shiftRoleSchema = z.object({
+const shiftRoleSchema = z.object({
   role: z.nativeEnum(Role),
   count: z.number().int().nonnegative().default(1),
 });
 
-export const shiftSchemaBase = z.object({
+const shiftSchemaBase = z.object({
   environmentId: idSchema,
   startTime: z.string().datetime(),
   endTime: z.string().datetime(),

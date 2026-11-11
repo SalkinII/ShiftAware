@@ -1,7 +1,7 @@
 process.env.TZ = "UTC";
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { exportScheduleToPDF, exportDistributionReport } from "../lib/utils/export";
+import { exportDistributionReport } from "../lib/utils/export";
 import type { DistributionReport } from "../lib/domain/distribution-report";
 
 const textMock = vi.fn();
@@ -42,42 +42,6 @@ vi.mock("jspdf-autotable", () => ({
   default: (...args: any[]) => autoTableMock(...args),
 }));
 
-const sampleShifts = [
-  {
-    id: "s1",
-    template: { name: "Mobile Night" },
-    startTime: "2026-06-26T10:00:00Z",
-    endTime: "2026-06-26T12:00:00Z",
-    capacity: 2,
-    assignments: [
-      {
-        id: "a1",
-        teamMemberId: "m1",
-        teamMember: { id: "m1", alias: "Alpha", avatarId: "A" },
-        assignmentType: "ALGORITHM",
-        role: "TEAM_MEMBER",
-      },
-    ],
-    environment: { name: "Starlight" },
-  },
-  {
-    id: "s2",
-    startTime: "2026-06-27T10:00:00Z",
-    endTime: "2026-06-27T12:00:00Z",
-    capacity: 1,
-    assignments: [
-      {
-        id: "a2",
-        teamMemberId: "m2",
-        teamMember: { id: "m2", alias: "Bravo", avatarId: "B" },
-        assignmentType: "ALGORITHM",
-        role: "TEAM_MEMBER",
-      },
-    ],
-    environment: { name: "Starlight" },
-  },
-];
-
 beforeEach(() => {
   textMock.mockClear();
   setFontSizeMock.mockClear();
@@ -88,54 +52,6 @@ beforeEach(() => {
   setPageMock.mockClear();
   lastInstanceOpts = {};
   pageCount = 1;
-});
-
-describe("exportScheduleToPDF", () => {
-  it("throws when no shifts are provided", () => {
-    expect(() => exportScheduleToPDF([], { orientation: "portrait" })).toThrow(
-      "No shifts available to export",
-    );
-  });
-
-  it("respects orientation and filters to member scope", () => {
-    exportScheduleToPDF(sampleShifts, {
-      orientation: "portrait",
-      memberId: "m1",
-    });
-    expect(lastInstanceOpts.orientation).toBe("portrait");
-
-    const [, tableCfg] = autoTableMock.mock.calls[0];
-    expect(tableCfg.body).toHaveLength(1);
-    expect(tableCfg.body[0][2]).toContain("Mobile Night");
-
-    const scopeLine = textMock.mock.calls.find(([text]) =>
-      (text as string).startsWith("Scope: Member"),
-    );
-    expect(scopeLine?.[0]).toContain("Alpha");
-  });
-
-  it("adds pseudonym mapping sheet when requested", () => {
-    exportScheduleToPDF(sampleShifts, { includePseudonymMap: true });
-    expect(addPageMock).toHaveBeenCalledTimes(1);
-    expect(autoTableMock.mock.calls.length).toBeGreaterThanOrEqual(2);
-    const [, mappingCfg] = autoTableMock.mock.calls[1];
-    expect(mappingCfg.head[0]).toEqual(["Alias"]);
-  });
-
-  it("does not include the member's avatar emoji in the assignments column (jsPDF's default font can't render it)", () => {
-    exportScheduleToPDF(sampleShifts);
-    const [, tableCfg] = autoTableMock.mock.calls[0];
-    expect(tableCfg.body[0][3]).toBe("Alpha");
-    expect(tableCfg.body[1][3]).toBe("Bravo");
-  });
-
-  it("includes coverage summary text", () => {
-    exportScheduleToPDF(sampleShifts);
-    const coverageLine = textMock.mock.calls.find(([text]) =>
-      (text as string).startsWith("Coverage:"),
-    );
-    expect(coverageLine?.[0]).toContain("Coverage:");
-  });
 });
 
 const sampleReport: DistributionReport = {

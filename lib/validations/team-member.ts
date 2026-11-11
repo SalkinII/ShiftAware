@@ -2,9 +2,6 @@ import { z } from "zod";
 import { Role } from "@prisma/client";
 import { RESERVED_EMOJIS, isReservedEmoji } from "@/lib/constants/emojis";
 
-// Re-export for backwards compatibility
-export const RESERVED_AVATAR_EMOJIS = RESERVED_EMOJIS;
-
 export const teamMemberSchema = z.object({
   alias: z.string().min(1).max(50),
   avatarId: z
