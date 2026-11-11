@@ -65,9 +65,9 @@ Login attempts are rate-limited per IP address. After 5 failed attempts within 1
 ### `POST /api/members`
 
 **Auth required:** Yes
-**Body:** `{ "alias": string, "avatarId": string, "experienceLevel": "JUNIOR"|"INTERMEDIATE"|"SENIOR", "capabilities": ("TEAM_MEMBER"|"SHIFT_LEAD"|"SUPER")[] }`
+**Body:** `{ "environmentId": string, "alias": string, "avatarId": string, "capabilities": ("TEAM_MEMBER"|"SHIFT_LEAD"|"SUPER")[], "isActive"?: boolean }`
 **Response:** `{ "data": TeamMember }` (201)
-**Notes:** Returns 409 if alias already exists.
+**Notes:** Returns 409 if alias already exists. The new member is registered in the trade named by `environmentId`.
 
 ### `GET /api/members/[id]`
 
@@ -179,8 +179,9 @@ Environment question requirements live at `/api/environments/{id}/attribute-requ
 ### `PUT /api/environments/[id]/config`
 
 **Auth required:** Yes
-**Body:** Partial EnvironmentConfig (algorithmWeights, balanceThresholds, allocationRules)
+**Body:** `{ "minShiftsPerPerson"?: number, "algorithmWeights"?: { "preferenceMatch": number, "workloadFairness": number }, "balanceThresholds"?: { "maxShiftsPerPerson"?: number, "minRestHours"?: number }, "allocationRules"?: AllocationRule[] }`
 **Response:** `{ "data": EnvironmentConfig }`
+**Notes:** Replaces the whole config. An omitted field takes its default: `minShiftsPerPerson` 2 (an integer of 0 or more), `algorithmWeights` and `balanceThresholds` `{}`, `allocationRules` `[]`. Returns 400 when `minShiftsPerPerson` exceeds `balanceThresholds.maxShiftsPerPerson`. The distribution settings page also stores its slider positions in `algorithmWeights` as `_uiFairness` and `_uiPreferences`; the algorithm reads only `preferenceMatch` and `workloadFairness`.
 
 ### `GET /api/environments/[id]/registrations`
 
@@ -308,7 +309,7 @@ Environment question requirements live at `/api/environments/{id}/attribute-requ
 ### `POST /api/shifts/templates`
 
 **Auth required:** Yes
-**Body:** `{ "name": string, "type": string, "color": string, "laneOrder": number, "defaultCapacity": number, "defaultDurationMinutes": number }`
+**Body:** `{ "name": string, "durationMinutes": number, "startTime": "HH:MM", "desirabilityScore"?: 1-5, "capacity"?: number, "color"?: string, "requiredRoles": [{ "role": "TEAM_MEMBER"|"SHIFT_LEAD"|"SUPER", "count"?: number }], "festivalId"?: string|null }`
 **Response:** `{ "data": ShiftTemplate }` (201)
 
 ### `GET /api/shifts/templates/[id]`
@@ -375,10 +376,17 @@ Environment question requirements live at `/api/environments/{id}/attribute-requ
 
 **Auth required:** Yes
 **Status guard:** ASSIGNMENT_ALGORITHM (bulk run) or ASSIGNMENT_MANUAL (single)
-**Body (algorithm run):** `{ "environmentId": string, "preview"?: boolean }` — runs full allocation; `preview: true` returns proposed assignments without DB writes
+**Body (algorithm run):** `{ "environmentId": string, "dryRun": boolean, "scope"?: { "memberIds": string[] }, "seed"?: number, "inputHash"?: string }`
 **Body (manual):** `{ "environmentId": string, "assignments": [{ "shiftId": string, "teamMemberId": string, "role": "TEAM_MEMBER"|"SHIFT_LEAD"|"SUPER", "assignmentType": "MANUAL" }] }`
-**Response:** `{ "data": AlgorithmResult }` for algorithm run; `{ "data": { "assignments": Assignment[] } }` (201) for manual
-**Notes:** `preview: true` returns proposed assignments without saving. AlgorithmResult includes assignments, violations array, scores map, explanations map.
+**Response (preview, `dryRun: true`):** `{ "data": { "dryRun": true, "scope", "seed", "inputHash", "assignments": [{ "shiftId", "teamMemberId", "role" }], "violations", "ruleMatchSummaries", "memberAliases", "shiftCoverage" } }` — writes nothing
+**Response (commit, `dryRun: false`):** `{ "data": { "dryRun": false, "scope", "seed", "assignments": Assignment[], "violations" } }`
+**Response (manual):** `{ "data": { "assignments": Assignment[] } }` (201)
+**Notes:**
+
+- A preview draws a `seed` (or uses the one given) and returns it with `inputHash`, a 64-character hex hash of every input of the run.
+- A commit must send the `seed` and `inputHash` of a preview; without either it returns 400. It reloads the inputs, and if their hash differs from `inputHash`, or another write races the commit, it returns 409 "Data changed since preview, preview again". Otherwise it reruns with the seed, which reproduces the preview, and writes it.
+- With `scope`, only the named members are allocated and only their bookings in this trade are replaced. Bookings of everyone else stay and count toward coverage, roles and balance rules.
+- `seed` is an integer from 0 to 4294967295.
 
 ### `DELETE /api/assignments`
 
