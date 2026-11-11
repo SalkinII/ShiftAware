@@ -70,7 +70,6 @@ describe("Integration Tests - Critical Flows", () => {
           body: JSON.stringify({
             alias: "TestMember",
             avatarId: "🐺",
-            experienceLevel: "INTERMEDIATE",
             capabilities: ["TEAM_MEMBER"],
           }),
         },
@@ -253,7 +252,6 @@ describe("Integration Tests - Critical Flows", () => {
           body: JSON.stringify({
             alias: "RollbackTest",
             avatarId: "🦊",
-            experienceLevel: "JUNIOR",
             capabilities: ["TEAM_MEMBER"],
           }),
         },
@@ -305,7 +303,6 @@ describe("Integration Tests - Critical Flows", () => {
         body: JSON.stringify({
           alias: `test-perm-delete-${Date.now()}`,
           avatarId: "🧪",
-          experienceLevel: "JUNIOR",
           capabilities: ["TEAM_MEMBER"],
         }),
       });
@@ -333,7 +330,6 @@ describe("Integration Tests - Critical Flows", () => {
         body: JSON.stringify({
           alias: `test-active-${Date.now()}`,
           avatarId: "🧪",
-          experienceLevel: "JUNIOR",
           capabilities: ["TEAM_MEMBER"],
         }),
       });

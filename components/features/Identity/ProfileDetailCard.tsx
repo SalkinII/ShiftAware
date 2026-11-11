@@ -12,7 +12,6 @@ interface ProfileMember {
   id?: string;
   alias: string;
   avatarId?: string;
-  experienceLevel?: string;
   capabilities?: string[];
   attributes?: { name: string; value: string }[];
 }

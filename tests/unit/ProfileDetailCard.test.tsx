@@ -10,7 +10,6 @@ import { ToastProvider } from "@/components/ui/Toast";
 const member = {
   alias: "Wolf",
   avatarId: "🐺",
-  experienceLevel: "SENIOR",
   capabilities: ["TEAM_MEMBER"],
 };
 

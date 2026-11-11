@@ -10,7 +10,7 @@ import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useCache } from "@/lib/cache/useCache";
 import { unwrapApiResponse } from "@/lib/api-errors";
-import { ExperienceLevel, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useAuthSummary } from "@/lib/auth-client";
@@ -21,7 +21,6 @@ interface TeamMember {
   id: string;
   alias: string;
   avatarId: string;
-  experienceLevel: ExperienceLevel;
   capabilities: Role[];
   isActive: boolean;
 }

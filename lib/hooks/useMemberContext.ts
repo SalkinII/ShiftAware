@@ -9,7 +9,6 @@ interface Member {
   id: string;
   alias: string;
   avatarId: string;
-  experienceLevel: string;
   isAdmin: boolean;
 }
 

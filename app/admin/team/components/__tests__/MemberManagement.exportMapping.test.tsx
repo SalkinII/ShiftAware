@@ -19,8 +19,8 @@ vi.mock("@/components/features/Identity/ProfileDetailCard", () => ({
 }));
 
 const members = [
-  { id: "m1", alias: "Alpha", avatarId: "🐨", experienceLevel: "NOVICE", capabilities: [], isActive: true },
-  { id: "m2", alias: "Bravo", avatarId: "🦊", experienceLevel: "NOVICE", capabilities: [], isActive: true },
+  { id: "m1", alias: "Alpha", avatarId: "🐨", capabilities: [], isActive: true },
+  { id: "m2", alias: "Bravo", avatarId: "🦊", capabilities: [], isActive: true },
 ];
 
 vi.mock("@/lib/cache/useCache", () => ({

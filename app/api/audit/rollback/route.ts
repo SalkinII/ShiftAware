@@ -5,7 +5,6 @@ import {
   EntityType,
   Prisma,
   AuditLog,
-  ExperienceLevel,
   Role,
   AssignmentType,
 } from "@prisma/client";
@@ -19,7 +18,6 @@ import {
 type TeamMemberBeforeAfter = {
   alias?: string;
   avatarId?: string;
-  experienceLevel?: ExperienceLevel | string;
   genderRole?: string;
   capabilities?: Role[] | string[];
   isActive?: boolean;
@@ -53,13 +51,6 @@ type PreferenceBeforeAfter = {
 };
 
 // Type guard helpers
-function isValidExperienceLevel(value: unknown): value is ExperienceLevel {
-  return (
-    typeof value === "string" &&
-    Object.values(ExperienceLevel).includes(value as ExperienceLevel)
-  );
-}
-
 function isValidRole(value: unknown): value is Role {
   return (
     typeof value === "string" && Object.values(Role).includes(value as Role)
@@ -228,11 +219,6 @@ async function rollbackTeamMember(
         data: {
           alias: before.alias,
           avatarId: before.avatarId,
-          experienceLevel:
-            before.experienceLevel &&
-            isValidExperienceLevel(before.experienceLevel)
-              ? before.experienceLevel
-              : undefined,
           // genderRole removed from schema — now a dynamic attribute
           capabilities: before.capabilities
             ? (before.capabilities.filter((r): r is Role =>

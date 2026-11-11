@@ -9,7 +9,6 @@ interface TeamMember {
   id: string;
   alias: string;
   avatarId: string;
-  experienceLevel: string;
   capabilities: string[];
   isActive: boolean;
 }

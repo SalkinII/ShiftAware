@@ -12,6 +12,10 @@ export const RELIC_TERMS: string[] = [
   "ShiftPriority",
   "CORE",
   "BUFFER",
+  "isTemplate",
+  "autoAssignUnfilled",
+  "ExperienceLevel",
+  "experienceLevel",
 ];
 
 const ROOT = path.resolve(__dirname, "../..");

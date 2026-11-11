@@ -23,7 +23,6 @@ export function makeMember(
   return {
     id: nextId(),
     alias: overrides.alias || `Member-${idCounter}`,
-    experienceLevel: "INTERMEDIATE",
     avatarId: "1",
     capabilities: ["TEAM_MEMBER"],
     isActive: true,

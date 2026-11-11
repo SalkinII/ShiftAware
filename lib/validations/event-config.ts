@@ -16,6 +16,5 @@ export const eventConfigSchema = z.object({
   minShiftsPerPerson: z.number().int().min(0).default(2),
   algorithmWeights: z.record(z.number()).optional(),
   balanceThresholds: z.record(z.number()).optional(),
-  autoAssignUnfilled: z.boolean().default(true),
   allocationRules: z.array(allocationRuleSchema).optional().default([]),
 });

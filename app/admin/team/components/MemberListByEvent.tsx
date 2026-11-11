@@ -20,7 +20,6 @@ interface Member {
   id: string;
   alias: string;
   avatarId: string;
-  experienceLevel?: string;
   capabilities?: string[];
   attributes?: Array<{
     definition?: { name?: string };
@@ -67,7 +66,6 @@ export function MemberListByEvent({
     id: string;
     alias: string;
     avatarId: string;
-    experienceLevel?: string;
     capabilities?: string[];
     attributes?: { name: string; value: string }[];
   } | null>(null);
@@ -313,7 +311,6 @@ export function MemberListByEvent({
                       id: member.id,
                       alias: member.alias,
                       avatarId: member.avatarId,
-                      experienceLevel: member.experienceLevel,
                       capabilities: member.capabilities,
                       attributes: member.attributes?.map((a) => {
                         const name =

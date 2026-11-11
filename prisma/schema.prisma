@@ -8,12 +8,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum ExperienceLevel {
-  JUNIOR
-  INTERMEDIATE
-  SENIOR
-}
-
 enum Role {
   TEAM_MEMBER
   SHIFT_LEAD
@@ -86,7 +80,6 @@ model TeamMember {
   id              String          @id @default(cuid())
   alias           String          @unique
   avatarId        String
-  experienceLevel ExperienceLevel
   capabilities    Role[]
   isActive        Boolean         @default(true)
   isAdmin         Boolean         @default(false)
@@ -209,7 +202,6 @@ model Shift {
   endTime           DateTime
   durationMinutes   Int
   desirabilityScore Int            @default(3)
-  isTemplate        Boolean        @default(false)
   templateId        String?
   template          ShiftTemplate? @relation("ShiftFromTemplate", fields: [templateId], references: [id])
 
@@ -284,7 +276,6 @@ model EnvironmentConfig {
   minShiftsPerPerson Int     @default(2)
   algorithmWeights   Json
   balanceThresholds  Json
-  autoAssignUnfilled Boolean @default(true)
   allocationRules    Json    @default("[]")
 
   createdAt DateTime @default(now())

@@ -300,7 +300,6 @@ describe("EnvironmentRepository", () => {
       algorithmWeights: {},
       balanceThresholds: {},
       allocationRules: [],
-      autoAssignUnfilled: false,
       createdAt: new Date(),
       updatedAt: new Date(),
       environment: {
@@ -343,7 +342,6 @@ describe("EnvironmentRepository", () => {
       algorithmWeights: {},
       balanceThresholds: {},
       allocationRules: [],
-      autoAssignUnfilled: false,
       createdAt: new Date(),
       updatedAt: new Date(),
       environment: {

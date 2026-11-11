@@ -29,7 +29,6 @@ export const GET = withAccess("member", byEnvironmentPath, async (request: NextR
         minShiftsPerPerson: 2,
         algorithmWeights: {},
         balanceThresholds: {},
-        autoAssignUnfilled: true,
       },
     });
   }
@@ -47,7 +46,6 @@ export const PUT = withAccess("envAdmin", byEnvironmentPath, async (request: Nex
     minShiftsPerPerson: validated.minShiftsPerPerson,
     algorithmWeights: validated.algorithmWeights || {},
     balanceThresholds: validated.balanceThresholds || {},
-    autoAssignUnfilled: validated.autoAssignUnfilled,
     allocationRules: validated.allocationRules,
   });
 

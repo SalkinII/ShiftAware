@@ -27,7 +27,6 @@ export const shiftSchemaBase = z.object({
   desirabilityScore: z.number().int().min(1).max(5).default(3),
   requiredRoles: z.array(shiftRoleSchema).min(0),
   capacity: z.number().int().nonnegative().default(0),
-  isTemplate: z.boolean().optional().default(false),
   templateId: z.string().cuid().nullable().optional(),
 });
 

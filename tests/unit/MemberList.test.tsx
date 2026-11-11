@@ -16,7 +16,6 @@ beforeEach(() => {
           id: "m1",
           alias: "Wolf",
           avatarId: "🐺",
-          experienceLevel: "INTERMEDIATE",
           capabilities: [],
           isActive: true,
         },
@@ -31,14 +30,6 @@ describe("MemberList", () => {
     await waitFor(() => expect(screen.getByText("Wolf")).toBeTruthy());
   });
 
-  it("does NOT render raw experienceLevel values", async () => {
-    render(<MemberList environmentId="env-bar" onSelectMember={vi.fn()} />);
-    await waitFor(() => screen.getByText("Wolf")); // wait for data
-    expect(screen.queryByText(/JUNIOR/i)).toBeNull();
-    expect(screen.queryByText(/INTERMEDIATE/i)).toBeNull();
-    expect(screen.queryByText(/SENIOR/i)).toBeNull();
-  });
-
   it("does not show LEAD badge for SHIFT_LEAD capability", async () => {
     (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: true,
@@ -48,7 +39,6 @@ describe("MemberList", () => {
             id: "m2",
             alias: "Eagle",
             avatarId: "🦅",
-            experienceLevel: "SENIOR",
             capabilities: ["SHIFT_LEAD"],
             isActive: true,
           },

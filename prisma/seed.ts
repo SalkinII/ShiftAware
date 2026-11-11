@@ -41,61 +41,51 @@ const teamMembers = [
   {
     alias: "Bunny",
     avatarId: "🐰",
-    experienceLevel: "JUNIOR" as const,
     capabilities: [Role.TEAM_MEMBER],
   },
   {
     alias: "Otter",
     avatarId: "🦦",
-    experienceLevel: "JUNIOR" as const,
     capabilities: [Role.TEAM_MEMBER],
   },
   {
     alias: "Chipmunk",
     avatarId: "🐿️",
-    experienceLevel: "JUNIOR" as const,
     capabilities: [Role.TEAM_MEMBER],
   },
   {
     alias: "Hedgehog",
     avatarId: "🦔",
-    experienceLevel: "INTERMEDIATE" as const,
     capabilities: [Role.TEAM_MEMBER],
   },
   {
     alias: "Squirrel",
     avatarId: "🐿️",
-    experienceLevel: "INTERMEDIATE" as const,
     capabilities: [Role.TEAM_MEMBER],
   },
   {
     alias: "Robin",
     avatarId: "🐦",
-    experienceLevel: "INTERMEDIATE" as const,
     capabilities: [Role.TEAM_MEMBER],
   },
   {
     alias: "Finch",
     avatarId: "🐦",
-    experienceLevel: "INTERMEDIATE" as const,
     capabilities: [Role.TEAM_MEMBER],
   },
   {
     alias: "Duckling",
     avatarId: "🦆",
-    experienceLevel: "SENIOR" as const,
     capabilities: [Role.TEAM_MEMBER, Role.SHIFT_LEAD],
   },
   {
     alias: "Wolf",
     avatarId: "🐺",
-    experienceLevel: "SENIOR" as const,
     capabilities: [Role.TEAM_MEMBER, Role.SHIFT_LEAD, Role.SUPER],
   },
   {
     alias: "Bear",
     avatarId: "🐻",
-    experienceLevel: "SENIOR" as const,
     capabilities: [Role.TEAM_MEMBER, Role.SHIFT_LEAD],
   },
 ];
@@ -126,14 +116,12 @@ async function seedTeam() {
       where: { alias: member.alias },
       update: {
         avatarId: member.avatarId,
-        experienceLevel: member.experienceLevel,
         capabilities: member.capabilities,
         isActive: true,
       },
       create: {
         alias: member.alias,
         avatarId: member.avatarId,
-        experienceLevel: member.experienceLevel,
         capabilities: member.capabilities,
       },
     });
@@ -174,7 +162,6 @@ async function seedFestivalAndEnvironments() {
               coreShiftCoverage: 0.05,
             },
             balanceThresholds: {},
-            autoAssignUnfilled: true,
           },
         },
       },
@@ -337,7 +324,6 @@ async function seedShifts(
           durationMinutes: template.durationMinutes,
           desirabilityScore: template.desirabilityScore,
           capacity: template.capacity,
-          isTemplate: false,
           requiredRoles: {
             create: template.requiredRoles.map((r) => ({
               role: r.role,

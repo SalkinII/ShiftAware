@@ -75,7 +75,6 @@ export const POST = withAccess("festivalAdmin", festivalFromBody, async (request
         minExperienceMix: 1,
         maxConsecutiveShifts: 3,
       },
-      autoAssignUnfilled: true,
     },
   );
 
