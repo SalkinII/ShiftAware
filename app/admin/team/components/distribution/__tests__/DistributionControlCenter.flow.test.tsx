@@ -16,11 +16,6 @@ vi.mock("@/components/ui/Toast", () => ({
   }),
 }));
 
-const exportMock = vi.fn();
-vi.mock("@/lib/utils/export", () => ({
-  exportDistributionAnalysisToPDF: (...args: unknown[]) => exportMock(...args),
-}));
-
 // Stand-ins: the heatmap exposes the lifted selection and counts its mounts
 // (a remount is how the control center makes it reload), the analysis table is inert.
 const heatmapMounts = vi.fn();
@@ -93,7 +88,6 @@ describe("DistributionControlCenter – preview and commit flow", () => {
   beforeEach(() => {
     toastError.mockReset();
     heatmapMounts.mockReset();
-    exportMock.mockReset();
     fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
   });
@@ -101,13 +95,13 @@ describe("DistributionControlCenter – preview and commit flow", () => {
     vi.unstubAllGlobals();
   });
 
-  it("disables preview outside Assigning, explains why, and keeps Export PDF enabled", () => {
+  it("disables preview outside Assigning and explains why", () => {
     renderCenter("PLANNING");
     expect(screen.getByRole("button", { name: "Preview all" })).toBeDisabled();
     expect(
       screen.getByText("Algorithm can only run when trade status is Assigning"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Export PDF" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Export PDF" })).toBeNull();
   });
 
   it("previews everything without a scope when no member is ticked", async () => {
@@ -183,23 +177,6 @@ describe("DistributionControlCenter – preview and commit flow", () => {
     await waitFor(() => expect(heatmapMounts).toHaveBeenCalledTimes(2));
     expect(screen.getByTestId("selected-count")).toHaveTextContent("0");
     expect(screen.getByRole("button", { name: "Preview all" })).toBeInTheDocument();
-  });
-
-  it("exports the analysis members of the trade as PDF", async () => {
-    const members = [{ id: "m1", alias: "Alice" }];
-    fetchMock.mockResolvedValue(json(200, { data: { members } }));
-    renderCenter();
-    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
-    await waitFor(() => expect(exportMock).toHaveBeenCalledWith("Test Event", members));
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/environments/env-1/distribution/analysis");
-  });
-
-  it("shows the server message as a toast when the PDF data cannot be fetched", async () => {
-    fetchMock.mockResolvedValue(json(500, { error: "Error", message: "Analysis unavailable" }));
-    renderCenter();
-    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Analysis unavailable"));
-    expect(exportMock).not.toHaveBeenCalled();
   });
 
   it.each([

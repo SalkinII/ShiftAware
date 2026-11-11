@@ -7,6 +7,8 @@ import { deriveCellState, derivePreviewCellState, CellState } from "./hooks/useC
 import { formatDay, formatTime, formatRange } from "@/lib/utils/date-format";
 import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { getShiftLabel } from "@/lib/domain/shift-label";
+import { buildDistributionReport } from "@/lib/domain/distribution-report";
+import { exportDistributionReport } from "@/lib/utils/export";
 import type { ShiftWithRelations, AssignmentState } from "@/lib/algorithm/types";
 import type { AllocationPreview } from "@/lib/domain/allocation";
 import { unwrapApiResponse } from "@/lib/api-errors";
@@ -36,6 +38,7 @@ interface HeatmapData {
 
 interface Props {
   environmentId: string;
+  tradeName: string;
   preview: AllocationPreview | null;
   selectedMemberIds: Set<string>;
   onSelectedMemberIdsChange: (ids: Set<string>) => void;
@@ -45,6 +48,7 @@ interface Props {
 
 export function DistributionHeatmap({
   environmentId,
+  tradeName,
   preview,
   selectedMemberIds,
   onSelectedMemberIdsChange,
@@ -225,6 +229,20 @@ export function DistributionHeatmap({
     (preview?.assignments ?? []).map((a) => `${a.teamMemberId}:${a.shiftId}`),
   );
 
+  // One PDF for both states: the open preview, or the current assignments
+  const handleExportPdf = () => {
+    exportDistributionReport(
+      buildDistributionReport({
+        mode: preview ? "preview" : "final",
+        tradeName,
+        heatmap: data,
+        preview,
+        limits: shiftLimits,
+        now: new Date(),
+      }),
+    );
+  };
+
   return (
     <div className="overflow-auto border rounded p-3">
       {preview && <PreviewSummaryBar preview={preview} shiftCount={shifts.filter((s) => s.capacity > 0).length} />}
@@ -290,6 +308,13 @@ export function DistributionHeatmap({
             </select>
           </>
         )}
+        <button
+          type="button"
+          onClick={handleExportPdf}
+          className="ml-auto text-xs px-2 py-1 border rounded hover:bg-gray-50"
+        >
+          Export PDF
+        </button>
       </div>
       <div className="overflow-x-auto">
         <table className="text-xs">

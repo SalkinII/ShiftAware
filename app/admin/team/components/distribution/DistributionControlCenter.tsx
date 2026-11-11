@@ -4,10 +4,7 @@ import { useState, useCallback } from "react";
 import { DistributionHeatmap } from "./DistributionHeatmap";
 import { AnalysisTable } from "./AnalysisTable";
 import { useAllocationPreview } from "./hooks/useAllocationPreview";
-import { useToast } from "@/components/ui/Toast";
 import { canRunAlgorithm } from "@/lib/domain/event-status";
-import { unwrapApiResponse } from "@/lib/api-errors";
-import { exportDistributionAnalysisToPDF } from "@/lib/utils/export";
 import type { EnvironmentStatus } from "@prisma/client";
 
 interface Props {
@@ -25,7 +22,6 @@ export function DistributionControlCenter({
   eventStatus,
   eventName,
 }: Props) {
-  const toast = useToast();
   const { preview, isBusy, runPreview, commit, discard: discardPreview } =
     useAllocationPreview(environmentId);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
@@ -55,20 +51,6 @@ export function DistributionControlCenter({
     setSelectedMemberIds(new Set());
     setRefreshKey((k) => k + 1);
   }, [commit]);
-
-  const handleExportPdf = useCallback(async () => {
-    try {
-      const res = await fetch(
-        `/api/environments/${environmentId}/distribution/analysis`,
-      );
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.message || "Export failed");
-      const data = unwrapApiResponse<{ members: never[] }>(json);
-      exportDistributionAnalysisToPDF(eventName, data.members);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Export failed");
-    }
-  }, [environmentId, eventName, toast]);
 
   return (
     <div className="space-y-4">
@@ -106,14 +88,12 @@ export function DistributionControlCenter({
             )}
           </>
         )}
-        <button onClick={handleExportPdf} className={SECONDARY}>
-          Export PDF
-        </button>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <DistributionHeatmap
           key={`heatmap-${refreshKey}`}
           environmentId={environmentId}
+          tradeName={eventName}
           preview={preview}
           selectedMemberIds={selectedMemberIds}
           onSelectedMemberIdsChange={setSelectedMemberIds}
@@ -123,7 +103,6 @@ export function DistributionControlCenter({
         <AnalysisTable
           key={`analysis-${refreshKey}`}
           environmentId={environmentId}
-          eventName={eventName}
           onMemberSelect={setSelectedMemberId}
           selectedMemberId={selectedMemberId}
         />

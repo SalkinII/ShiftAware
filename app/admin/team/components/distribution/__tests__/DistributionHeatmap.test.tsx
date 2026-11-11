@@ -6,6 +6,11 @@ process.env.TZ = "UTC";
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+const exportMock = vi.fn();
+vi.mock("@/lib/utils/export", () => ({
+  exportDistributionReport: (...args: unknown[]) => exportMock(...args),
+}));
+
 import { DistributionHeatmap } from "../DistributionHeatmap";
 
 const heatmapData = {
@@ -36,6 +41,7 @@ function jsonResponse(body: unknown) {
 
 describe("DistributionHeatmap", () => {
   beforeEach(() => {
+    exportMock.mockClear();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(jsonResponse(heatmapData)),
@@ -51,6 +57,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -98,6 +105,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -156,6 +164,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -191,6 +200,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -227,6 +237,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -252,6 +263,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -281,6 +293,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -321,6 +334,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -359,6 +373,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -393,6 +408,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -418,6 +434,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -451,6 +468,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -473,6 +491,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -512,6 +531,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -550,6 +570,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -588,6 +609,7 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -618,6 +640,7 @@ describe("DistributionHeatmap", () => {
     const { container } = render(
       <DistributionHeatmap
         environmentId="evt-1"
+        tradeName="Starlight"
         preview={null}
         selectedMemberIds={new Set<string>()}
         onSelectedMemberIdsChange={() => {}}
@@ -630,6 +653,27 @@ describe("DistributionHeatmap", () => {
     const header = container.querySelector("thead")!;
     expect(header.textContent).toContain("Sun 21 Jun");
     expect(header.textContent).not.toContain("6/21");
+  });
+
+  it("exports a final report without a seed when no preview is open", async () => {
+    render(
+      <DistributionHeatmap
+        environmentId="evt-1"
+        tradeName="Starlight"
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
+        highlightMemberId={null}
+        onMemberSelect={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Export PDF" }));
+    expect(exportMock).toHaveBeenCalledTimes(1);
+    expect(exportMock.mock.calls[0][0]).toMatchObject({
+      mode: "final",
+      seed: null,
+      tradeName: "Starlight",
+    });
   });
 
   describe("with a preview open", () => {
@@ -678,6 +722,7 @@ describe("DistributionHeatmap", () => {
       const view = render(
         <DistributionHeatmap
           environmentId="evt-1"
+          tradeName="Starlight"
           preview={preview}
           selectedMemberIds={new Set<string>()}
           onSelectedMemberIdsChange={onSelectedChange}
@@ -712,6 +757,7 @@ describe("DistributionHeatmap", () => {
       const { container } = render(
         <DistributionHeatmap
           environmentId="evt-1"
+          tradeName="Starlight"
           preview={{
             ...preview,
             scope: null,
@@ -753,10 +799,20 @@ describe("DistributionHeatmap", () => {
       expect(bar.textContent).toContain("Rule X excluded 2 members");
     });
 
+    it("exports a preview report with the seed when a preview is open", async () => {
+      renderPreview();
+      await screen.findByText("Alice");
+      fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+      expect(exportMock).toHaveBeenCalledTimes(1);
+      const report = exportMock.mock.calls[0][0];
+      expect(report).toMatchObject({ mode: "preview", seed: 1, tradeName: "Starlight" });
+    });
+
     it("shows the summary bar only while a preview is open", async () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(previewData)));
       const props = {
         environmentId: "evt-1",
+        tradeName: "Starlight",
         selectedMemberIds: new Set<string>(),
         onSelectedMemberIdsChange: () => {},
         highlightMemberId: null,
@@ -782,6 +838,7 @@ describe("DistributionHeatmap", () => {
       render(
         <DistributionHeatmap
           environmentId="evt-1"
+          tradeName="Starlight"
           preview={preview}
           selectedMemberIds={new Set<string>()}
           onSelectedMemberIdsChange={() => {}}

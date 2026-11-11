@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import {
-  exportScheduleToPDF,
-  exportDistributionAnalysisToPDF,
-} from "../lib/utils/export";
+import { exportScheduleToPDF, exportDistributionReport } from "../lib/utils/export";
+import type { DistributionReport } from "../lib/domain/distribution-report";
 
 const textMock = vi.fn();
 const setFontSizeMock = vi.fn();
@@ -138,61 +136,70 @@ describe("exportScheduleToPDF", () => {
   });
 });
 
-const sampleAnalysisMembers = [
-  {
-    id: "m1",
-    alias: "Alpha",
-    avatarId: "A",
-    assignedCount: 3,
-    minShifts: 2,
-    maxShifts: 5,
-    violations: [],
-  },
-  {
-    id: "m2",
-    alias: "Bravo",
-    avatarId: "B",
-    assignedCount: 1,
-    minShifts: 2,
-    maxShifts: 5,
-    violations: ["Below minimum (1/2)"],
-  },
-];
+const sampleReport: DistributionReport = {
+  mode: "preview",
+  tradeName: "Starlight",
+  generatedAt: new Date("2026-06-26T10:00:00Z"),
+  seed: 42,
+  summary: { filled: 1, capacity: 2, openSlots: 1, violationsByKind: { min_shifts: 1 } },
+  days: [
+    {
+      day: "Fri 26 Jun",
+      shifts: [
+        {
+          label: "Mobile Night",
+          time: "10:00–12:00",
+          members: ["Alpha"],
+          filled: 1,
+          capacity: 2,
+          eligibleUnassigned: ["Charlie"],
+          blockedByReason: { time_conflict: 1 },
+        },
+      ],
+    },
+  ],
+  members: [
+    { alias: "Alpha", assigned: 2, minShifts: 1, maxShifts: null, violations: [] },
+    { alias: "Bravo", assigned: 1, minShifts: 2, maxShifts: 5, violations: ["Below minimum (1/2)"] },
+  ],
+};
 
-describe("exportDistributionAnalysisToPDF", () => {
-  it("throws when no members are provided", () => {
-    expect(() =>
-      exportDistributionAnalysisToPDF("Starlight", []),
-    ).toThrow("No distribution data available to export");
+describe("exportDistributionReport", () => {
+  it("writes the preview header with the seed", () => {
+    exportDistributionReport(sampleReport);
+    const texts = textMock.mock.calls.map(([t]) => t as string);
+    expect(texts.some((t) => t.includes("PREVIEW, not committed") && t.includes("Seed: 42"))).toBe(true);
   });
 
-  it("builds a table row per member with assigned/min/max/violations", () => {
-    exportDistributionAnalysisToPDF("Starlight", sampleAnalysisMembers);
-
-    const [, tableCfg] = autoTableMock.mock.calls[0];
-    expect(tableCfg.body).toHaveLength(2);
-    expect(tableCfg.body[0]).toEqual(["Alpha", 3, 2, 5, "None"]);
-    expect(tableCfg.body[1]).toEqual([
-      "Bravo",
-      1,
-      2,
-      5,
-      "Below minimum (1/2)",
-    ]);
+  it("writes the final header without a seed", () => {
+    exportDistributionReport({ ...sampleReport, mode: "final", seed: null });
+    const texts = textMock.mock.calls.map(([t]) => t as string);
+    expect(texts).toContain("Final distribution");
+    expect(texts.some((t) => t.includes("Seed"))).toBe(false);
   });
 
-  it("includes a violation count summary line", () => {
-    exportDistributionAnalysisToPDF("Starlight", sampleAnalysisMembers);
-    const summaryLine = textMock.mock.calls.find(([text]) =>
-      (text as string).startsWith("Violations:"),
-    );
-    expect(summaryLine?.[0]).toContain("1");
+  it("builds one table per day plus the members table", () => {
+    exportDistributionReport(sampleReport);
+    expect(autoTableMock).toHaveBeenCalledTimes(2);
+    const [, dayCfg] = autoTableMock.mock.calls[0];
+    expect(dayCfg.head[0]).toEqual(["Shift", "Time", "Members", "Filled", "Open: eligible / blocked"]);
+    expect(dayCfg.body[0].slice(0, 4)).toEqual(["Mobile Night", "10:00–12:00", "Alpha", "1/2"]);
+    expect(dayCfg.body[0][4]).toContain("1 eligible");
+    expect(dayCfg.body[0][4]).toContain("1 blocked");
   });
 
-  it("saves a filename derived from the event name", () => {
-    exportDistributionAnalysisToPDF("Starlight", sampleAnalysisMembers);
+  it("renders x of min+ when there is no maximum and x of min–max otherwise", () => {
+    exportDistributionReport(sampleReport);
+    const [, membersCfg] = autoTableMock.mock.calls[1];
+    expect(membersCfg.head[0]).toEqual(["Member", "Assigned", "Min", "Max", "Violations"]);
+    expect(membersCfg.body[0][1]).toBe("2 of 1+");
+    expect(membersCfg.body[1][1]).toBe("1 of 2–5");
+    expect(membersCfg.body[1][4]).toBe("Below minimum (1/2)");
+  });
+
+  it("saves a filename derived from the trade name and mode", () => {
+    exportDistributionReport(sampleReport);
     expect(saveMock).toHaveBeenCalledTimes(1);
-    expect(saveMock.mock.calls[0][0]).toContain("Starlight");
-    expect(saveMock.mock.calls[0][0]).toContain("Distribution_Analysis");
+    expect(saveMock.mock.calls[0][0]).toContain("Starlight_Distribution_Preview");
   });
 });
