@@ -1,3 +1,29 @@
 - Using `desirabilityScore` in the optimizer.
 - Making the optimizer actively reach the minimum.
 - A shared modal component for the other hand-built overlays.
+
+Bugs:
+- Attributes and Shifts that are global can be changed when already in use. So I switched can drive from boolean to multi select. I guess this is where I then got the error from, when I tried to "edit" the attribute of a member that already was running under "boolean" can drive.
+TypeError: (intermediate value).includes is not a function
+
+-Open defects, not yet fixed:
+- A config save without algorithm weights stores an empty object, so a later run has no weights. This is the most important one. I'd fix it.
+
+- Conflict reassignment locks only the target trade and never checks the moved booking's trade. This predates my work.
+
+- Adding a registration during ASSIGNING takes no lock.
+- approveSwapRequest checks the MATCHED status before taking the trade lock and does not re-check it inside the transaction (lib/domain/swap.ts). Pre-existing.
+- A commit that hits a transaction timeout (P2028) comes back as a 500. Map it to a readable 409 or 503.
+- A commit reads the member's assignments inside the Serializable transaction. Read load only; move it out if it shows up as slow.
+- Festival "Save festival" and password-fields tests each failed once in a full run and passed on rerun. Find the cause.
+- Settings: the minimum error is not cleared when the user edits min or max; max has min="1", which blocks 0 although the server accepts it; the form has a `undefined as number | undefined` fallback in lib/domain/allocation.ts.
+- Analysis route and event config still use `as any` (app/api/environments/[id]/distribution/analysis/route.ts).
+- PDF label maps (lib/utils/export.ts) are Record<string,string>. Type them against the Violation and reason unions, so a new kind is a compile error.
+- Tests missing for: the null-template path in filterByRules, getRuleFilterExclusionReason and enforceBalanceReservation; from-scheduled keeping templateId; a booked cell under the maximum; the create-member path with CreateProfileForm.
+- Tests to tighten: the optimizer null-template test would pass without the null guards; the heatmap filter test should assert the exact option list; the attribute prompt button regexes accept both old and new labels; the EmojiPicker test predicate is hard to read.
+- EmojiPicker panel may scroll horizontally at a 320px viewport. Check on a device.
+- Audit and cleanup messages print the shift cuid. Show the template name instead.
+- Schedule page: `) : null}` should be `&&` (around lines 926 and 1277).
+- lib/domain/attribute-requirements.ts imports lib/utils (pre-existing layering).
+- Confirm that isLead is never read by the algorithm, and that it is only inferred from role for fixed bookings.
+- Skipped drop-zone test in tests/e2e/lane-calendar.spec.ts ("should highlight drop zone when dragging template over lane"). Delete it or rewrite it.
