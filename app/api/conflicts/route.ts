@@ -8,7 +8,7 @@ import {
   validateGenderBalance,
 } from "@/lib/algorithm/validator";
 import { AssignmentState } from "@/lib/algorithm/types";
-import { getShiftLabel } from "@/lib/utils/shift-display";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 import {
   createSuccessResponse,
 } from "@/lib/api-errors";

@@ -43,7 +43,8 @@ import {
 } from "@/lib/cache/invalidateEventCache";
 import { unwrapApiResponse } from "@/lib/api-errors";
 import { deriveLanesFromTemplates } from "@/lib/types/lane";
-import { getShiftDisplayInfo, getShiftLabel } from "@/lib/utils/shift-display";
+import { getShiftDisplayInfo } from "@/lib/utils/shift-display";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 import { ShiftPriority, Role } from "@prisma/client";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -550,7 +551,7 @@ export default function ShiftsPage() {
           .map(
             (s: any) => `
           <tr>
-            <td>${s.template?.name || "—"}</td>
+            <td>${getShiftLabel(s)}</td>
             <td>${format(new Date(s.startTime), "HH:mm")} – ${format(new Date(s.endTime), "HH:mm")}</td>
             <td>${s.assignments?.map((a: any) => a.teamMember?.alias).join(", ") || "—"}</td>
             <td>${s.assignments?.length || 0}/${s.capacity}</td>

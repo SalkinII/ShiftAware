@@ -10,7 +10,7 @@ import type { EnvironmentStatus } from "@prisma/client";
 import { unwrapApiResponse } from "@/lib/api-errors";
 import { canShowSwapPanel } from "@/lib/domain/event-status";
 import { cn } from "@/lib/utils";
-import { getShiftLabel } from "@/lib/utils/shift-display";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 
 interface SwapRequest {
   id: string;

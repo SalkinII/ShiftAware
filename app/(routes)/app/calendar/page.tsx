@@ -28,7 +28,7 @@ import { unwrapApiResponse } from "@/lib/api-errors";
 import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import type { LaneCalendarCanvasHandle } from "@/components/features/LaneCalendar/LaneCalendarCanvas";
 import type { MarkerLike } from "@/components/features/LaneCalendar/hooks/useMarkerNodes";
-import { getShiftLabel } from "@/lib/utils/shift-display";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 
 type CoverageState = "full" | "partial" | "empty";
 

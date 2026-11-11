@@ -257,6 +257,7 @@ export class ShiftRepository extends BaseRepository {
           preferences: { include: { teamMember: true } },
           assignments: { include: { teamMember: true } },
           requiredRoles: true,
+          template: { select: { id: true, name: true } },
           environment: { select: { id: true, startDate: true, endDate: true } },
         },
         orderBy: { startTime: "asc" },

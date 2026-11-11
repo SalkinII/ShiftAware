@@ -1,11 +1,5 @@
 import { format } from "date-fns";
-
-/** Label of a shift: its template name, or "Unassigned" when it has no template. */
-export function getShiftLabel(shift: {
-  template?: { name: string } | null;
-}): string {
-  return shift.template?.name ?? "Unassigned";
-}
+import { getShiftLabel } from "@/lib/domain/shift-label";
 
 export interface ShiftDisplayInfo {
   templateName: string;
@@ -46,7 +40,9 @@ export function getShiftDisplayInfo(
     };
   }
 
-  const templateName = shift.template?.name ?? "Shift";
+  const templateName = getShiftLabel({
+    template: shift.template?.name ? { name: shift.template.name } : null,
+  });
   const color = shift.template?.color ?? "#6b7280";
   const start = shift.startTime ? new Date(shift.startTime) : null;
   const end = shift.endTime ? new Date(shift.endTime) : null;

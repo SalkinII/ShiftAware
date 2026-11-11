@@ -4,7 +4,7 @@ import { environmentOfResolution } from "@/lib/domain/route-scopes";
 import { prisma } from "@/lib/db";
 import { assertNoCrossTradeOverlap } from "@/lib/domain/overlap";
 import { createAuditLog } from "@/lib/utils/audit";
-import { getShiftLabel } from "@/lib/utils/shift-display";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
   createErrorResponse,

@@ -29,7 +29,7 @@ import { useToast } from "@/components/ui/Toast";
 import { LaneCalendarCanvas } from "@/components/features/LaneCalendar/LaneCalendarCanvas";
 import { format, startOfDay, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
-import { getShiftLabel } from "@/lib/utils/shift-display";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 import dynamic from "next/dynamic";
 
 // Lazy load ConflictWizard

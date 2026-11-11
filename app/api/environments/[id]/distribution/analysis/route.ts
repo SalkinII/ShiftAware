@@ -2,7 +2,7 @@ import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { createSuccessResponse } from "@/lib/api-errors";
 import { prisma } from "@/lib/db";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
-import { getShiftLabel } from "@/lib/utils/shift-display";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 
 const environmentRepo = new EnvironmentRepository();
 

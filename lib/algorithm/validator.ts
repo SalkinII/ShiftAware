@@ -1,6 +1,6 @@
 import { TeamMember, Shift, Assignment } from "@prisma/client";
 import { AssignmentState, ConstraintViolation } from "./types";
-import { getShiftLabel } from "@/lib/utils/shift-display";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 
 export function validateShiftOverlap(
   shift1: Shift,

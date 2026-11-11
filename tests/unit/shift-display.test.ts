@@ -1,18 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getShiftDisplayInfo, getShiftLabel } from "@/lib/utils/shift-display";
-
-describe("getShiftLabel", () => {
-  it("returns the template name", () => {
-    expect(getShiftLabel({ template: { name: "Mobile Night" } })).toBe(
-      "Mobile Night",
-    );
-  });
-
-  it("returns Unassigned when the shift has no template", () => {
-    expect(getShiftLabel({ template: null })).toBe("Unassigned");
-    expect(getShiftLabel({})).toBe("Unassigned");
-  });
-});
+import { getShiftDisplayInfo } from "@/lib/utils/shift-display";
 
 describe("getShiftDisplayInfo", () => {
   it("returns template name when template exists", () => {
@@ -27,12 +14,12 @@ describe("getShiftDisplayInfo", () => {
     expect(info.color).toBe("#0ea5e9");
   });
 
-  it("falls back to 'Shift' when there is no template", () => {
+  it("falls back to 'Unassigned' when there is no template", () => {
     const info = getShiftDisplayInfo({
       startTime: "2026-06-26T08:00:00Z",
       endTime: "2026-06-26T12:00:00Z",
     });
-    expect(info.templateName).toBe("Shift");
+    expect(info.templateName).toBe("Unassigned");
     expect(info.color).toBe("#6b7280");
   });
 

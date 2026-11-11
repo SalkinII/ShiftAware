@@ -6,7 +6,7 @@ import { Calendar, Clock, ArrowLeftRight } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { getShiftLabel } from "@/lib/utils/shift-display";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 
 interface ShiftPreference {
   shiftId: string;

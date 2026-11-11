@@ -43,6 +43,7 @@ async function loadAllocationContext(
       preferences: { include: { teamMember: true } },
       assignments: { include: { teamMember: true } },
       requiredRoles: true,
+      template: { select: { name: true } },
       environment: { select: publicEnvironment },
     },
     orderBy: { startTime: "asc" },

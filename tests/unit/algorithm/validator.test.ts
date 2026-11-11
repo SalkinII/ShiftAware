@@ -158,6 +158,39 @@ describe("validateRestPeriod (post-hoc)", () => {
     expect(violations[0].type).toBe("REST_PERIOD");
   });
 
+  it("names the template of each shift in the message", () => {
+    const state: AssignmentState = {
+      assignments: new Map(),
+      memberShifts: new Map([["m1", ["s1", "s2"]]]),
+      shiftCoverage: new Map(),
+      reservedSlots: new Map(),
+    };
+    const allShifts = new Map([
+      [
+        "s1",
+        {
+          id: "s1",
+          template: { name: "Mobile Night" },
+          startTime: new Date("2026-07-01T08:00:00Z"),
+          endTime: new Date("2026-07-01T12:00:00Z"),
+        } as Shift & { template: { name: string } },
+      ],
+      [
+        "s2",
+        {
+          id: "s2",
+          template: { name: "Stationary Day" },
+          startTime: new Date("2026-07-01T14:00:00Z"),
+          endTime: new Date("2026-07-01T18:00:00Z"),
+        } as Shift & { template: { name: string } },
+      ],
+    ]);
+    const violations = validateRestPeriod("m1", state, allShifts, 6 * 3600000);
+    expect(violations[0].message).toContain("Mobile Night");
+    expect(violations[0].message).toContain("Stationary Day");
+    expect(violations[0].message).not.toContain("Unassigned");
+  });
+
   it("should return empty for sufficient rest", () => {
     const state: AssignmentState = {
       assignments: new Map(),

@@ -248,6 +248,21 @@ describe("ShiftRepository", () => {
     expect(result).toEqual(mockShifts);
   });
 
+  it("should include the template when finding shifts of an environment with details", async () => {
+    vi.mocked(prisma.shift.findMany).mockResolvedValue([] as any);
+
+    await repo.findByEnvironmentWithDetails("e1");
+
+    expect(vi.mocked(prisma.shift.findMany)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { environmentId: "e1" },
+        include: expect.objectContaining({
+          template: { select: { id: true, name: true } },
+        }),
+      }),
+    );
+  });
+
   it("should find all shifts with full includes", async () => {
     const mockShifts = [{ id: "s1" }];
     vi.mocked(prisma.shift.findMany).mockResolvedValue(mockShifts as any);
