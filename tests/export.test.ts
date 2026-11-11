@@ -1,3 +1,5 @@
+process.env.TZ = "UTC";
+
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { exportScheduleToPDF, exportDistributionReport } from "../lib/utils/export";
 import type { DistributionReport } from "../lib/domain/distribution-report";
@@ -184,8 +186,17 @@ describe("exportDistributionReport", () => {
     const [, dayCfg] = autoTableMock.mock.calls[0];
     expect(dayCfg.head[0]).toEqual(["Shift", "Time", "Members", "Filled", "Open: eligible / blocked"]);
     expect(dayCfg.body[0].slice(0, 4)).toEqual(["Mobile Night", "10:00–12:00", "Alpha", "1/2"]);
-    expect(dayCfg.body[0][4]).toContain("1 eligible");
-    expect(dayCfg.body[0][4]).toContain("1 blocked");
+    expect(dayCfg.body[0][4]).toBe("1 eligible (Charlie) / 1 blocked (1 overlapping shift)");
+    expect(JSON.stringify(autoTableMock.mock.calls.map(([, c]) => c.body))).not.toMatch(/[a-z]+_[a-z]+/);
+  });
+
+  it("prints readable violation kinds and the shared timestamp format", () => {
+    exportDistributionReport(sampleReport);
+    const texts = textMock.mock.calls.map(([t]) => t as string);
+    const summary = texts.find((t) => t.startsWith("Filled:"))!;
+    expect(summary).toContain("(1 below minimum)");
+    expect(summary).not.toMatch(/[a-z]+_[a-z]+/);
+    expect(texts).toContain("Generated on: 2026-06-26 10:00");
   });
 
   it("renders x of min+ when there is no maximum and x of min–max otherwise", () => {

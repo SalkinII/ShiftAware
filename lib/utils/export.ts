@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { format } from "date-fns";
 import { getShiftLabel } from "@/lib/domain/shift-label";
+import { formatTimestamp } from "@/lib/utils/date-format";
 import type { DistributionReport } from "@/lib/domain/distribution-report";
 
 interface ExportOptions {
@@ -240,11 +241,32 @@ function formatLimits(m: { minShifts: number; maxShifts: number | null }): strin
   return m.maxShifts === null ? `${m.minShifts}+` : `${m.minShifts}–${m.maxShifts}`;
 }
 
+// Plain table-cell labels for the reasons canAssign blocks a member
+const REASON_SHORT_LABEL: Record<string, string> = {
+  max_shifts: "at maximum",
+  time_conflict: "overlapping shift",
+  cross_event_conflict: "other trade",
+  filter_rule: "attribute rule",
+  capacity: "over capacity",
+  outside_availability: "not present",
+  blackout_window: "blackout",
+};
+
+// Plain labels for the violation kinds of an allocation run
+const VIOLATION_KIND_LABEL: Record<string, string> = {
+  min_shifts: "below minimum",
+  max_shifts: "above maximum",
+  time_conflict: "overlapping shift",
+  balance_rule: "balance rule",
+  filter_rule: "attribute rule",
+  capacity: "over capacity",
+};
+
 function formatOpen(shift: DistributionReport["days"][number]["shifts"][number]): string {
   if (shift.capacity - shift.filled <= 0) return "-";
   const blocked = Object.values(shift.blockedByReason).reduce((a, b) => a + b, 0);
   const reasons = Object.entries(shift.blockedByReason)
-    .map(([reason, n]) => `${reason} ${n}`)
+    .map(([reason, n]) => `${n} ${REASON_SHORT_LABEL[reason] ?? reason}`)
     .join(", ");
   return `${shift.eligibleUnassigned.length} eligible${
     shift.eligibleUnassigned.length > 0 ? ` (${shift.eligibleUnassigned.join(", ")})` : ""
@@ -269,12 +291,12 @@ export function exportDistributionReport(report: DistributionReport) {
   );
   doc.setFontSize(10);
   doc.setTextColor(100);
-  doc.text(`Generated on: ${format(report.generatedAt, "yyyy-MM-dd HH:mm:ss")}`, 40, 72);
+  doc.text(`Generated on: ${formatTimestamp(report.generatedAt)}`, 40, 72);
 
   const { filled, capacity, openSlots, violationsByKind } = report.summary;
   const violationTotal = Object.values(violationsByKind).reduce((a, b) => a + b, 0);
   const kinds = Object.entries(violationsByKind)
-    .map(([kind, n]) => `${kind} ${n}`)
+    .map(([kind, n]) => `${n} ${VIOLATION_KIND_LABEL[kind] ?? kind}`)
     .join(", ");
   doc.setFontSize(11);
   doc.text(

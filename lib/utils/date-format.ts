@@ -29,3 +29,8 @@ export function formatDayOfMonth(d: DateInput): string {
 export function formatMonth(d: DateInput): string {
   return format(toDate(d), "MMM", { locale: enGB });
 }
+
+/** 24-hour timestamp, e.g. "2026-06-21 07:45" */
+export function formatTimestamp(d: DateInput): string {
+  return format(toDate(d), "yyyy-MM-dd HH:mm", { locale: enGB });
+}
