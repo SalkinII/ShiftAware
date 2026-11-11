@@ -8,7 +8,7 @@ import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { DistributionSettings } from "./components/DistributionSettings";
 import { MemberListByEvent } from "./components/MemberListByEvent";
 import { MemberManagement } from "./components/MemberManagement";
-import { DistributionControlCenter } from "../events/[id]/distribution/components/DistributionControlCenter";
+import { DistributionControlCenter } from "./components/distribution/DistributionControlCenter";
 
 type TabType = "directory" | "members" | "allocation" | "heatmap";
 

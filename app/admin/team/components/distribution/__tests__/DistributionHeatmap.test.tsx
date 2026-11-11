@@ -6,7 +6,7 @@ process.env.TZ = "UTC";
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { DistributionHeatmap } from "../components/DistributionHeatmap";
+import { DistributionHeatmap } from "../DistributionHeatmap";
 
 const heatmapData = {
   shifts: [
@@ -51,7 +51,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={onMemberSelect}
       />,
@@ -96,7 +98,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -152,7 +156,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -185,7 +191,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -219,7 +227,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -242,7 +252,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -269,7 +281,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -307,7 +321,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -343,7 +359,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -375,7 +393,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -398,7 +418,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -429,7 +451,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -449,7 +473,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={onMemberSelect}
       />,
@@ -486,7 +512,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -522,7 +550,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -558,7 +588,9 @@ describe("DistributionHeatmap", () => {
     render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,
@@ -586,7 +618,9 @@ describe("DistributionHeatmap", () => {
     const { container } = render(
       <DistributionHeatmap
         environmentId="evt-1"
-        previewData={null}
+        preview={null}
+        selectedMemberIds={new Set<string>()}
+        onSelectedMemberIdsChange={() => {}}
         highlightMemberId={null}
         onMemberSelect={vi.fn()}
       />,

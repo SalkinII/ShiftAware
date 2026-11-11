@@ -2,23 +2,15 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { HeatmapCell } from "./HeatmapCell";
-import { RedistributeOverlay } from "./RedistributeOverlay";
-import { deriveCellState, CellState } from "../hooks/useCellState";
+import { deriveCellState, CellState } from "./hooks/useCellState";
 import { formatDay, formatTime, formatRange } from "@/lib/utils/date-format";
 import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { getShiftLabel } from "@/lib/domain/shift-label";
-import type { ShiftWithRelations, AssignmentState, Violation } from "@/lib/algorithm/types";
+import type { ShiftWithRelations, AssignmentState } from "@/lib/algorithm/types";
+import type { AllocationPreview } from "@/lib/domain/allocation";
 import { unwrapApiResponse } from "@/lib/api-errors";
 import { CAN_ASSIGN_REASON_LABELS, CanAssignResult } from "@/lib/algorithm/can-assign";
 import { seedCrossEventConflicts } from "@/lib/algorithm/cross-event-conflicts";
-
-interface RedistributePreview {
-  assignments: unknown[];
-  violations: Violation[];
-  scope: { memberIds: string[] } | null;
-  seed: number;
-  inputHash: string;
-}
 
 const HEATMAP_API = (environmentId: string) =>
   `/api/environments/${environmentId}/distribution/heatmap`;
@@ -43,23 +35,24 @@ interface HeatmapData {
 
 interface Props {
   environmentId: string;
-  previewData: unknown;
+  preview: AllocationPreview | null;
+  selectedMemberIds: Set<string>;
+  onSelectedMemberIdsChange: (ids: Set<string>) => void;
   highlightMemberId: string | null;
   onMemberSelect: (id: string | null) => void;
 }
 
 export function DistributionHeatmap({
   environmentId,
-  previewData: _previewData,
+  preview,
+  selectedMemberIds,
+  onSelectedMemberIdsChange,
   highlightMemberId,
   onMemberSelect,
 }: Props) {
   const [data, setData] = useState<HeatmapData | null>(null);
   const [selectedCells, setSelectedCells] = useState<Set<string>>(new Set());
-  const [selectedMembers, setSelectedMembers] = useState<Set<string>>(new Set());
-  const [redistributePreview, setRedistributePreview] =
-    useState<RedistributePreview | null>(null);
-  const [isCommitting, setIsCommitting] = useState(false);
+  const previewOpen = preview !== null;
   const [templateFilter, setTemplateFilter] = useState<string>("all");
   const [memberSearch, setMemberSearch] = useState<string>("");
   const [attributeKey, setAttributeKey] = useState<string>("all");
@@ -82,6 +75,8 @@ export function DistributionHeatmap({
       currentState: CellState,
       reason?: NonNullable<CanAssignResult["reason"]>,
     ) => {
+      // Cells are read-only while a preview is open
+      if (previewOpen) return;
       if (currentState === "blocked") {
         const label = reason
           ? CAN_ASSIGN_REASON_LABELS[reason]
@@ -120,58 +115,20 @@ export function DistributionHeatmap({
 
       refetch();
     },
-    [environmentId, data?.assignments, refetch],
+    [environmentId, data?.assignments, refetch, previewOpen],
   );
 
   const toggleMemberSelection = useCallback(
     (memberId: string, e: React.MouseEvent) => {
       e.stopPropagation();
-      setSelectedMembers((prev) => {
-        const next = new Set(prev);
-        if (next.has(memberId)) next.delete(memberId);
-        else next.add(memberId);
-        return next;
-      });
+      if (previewOpen) return;
+      const next = new Set(selectedMemberIds);
+      if (next.has(memberId)) next.delete(memberId);
+      else next.add(memberId);
+      onSelectedMemberIdsChange(next);
     },
-    [],
+    [previewOpen, selectedMemberIds, onSelectedMemberIdsChange],
   );
-
-  const handleRedistribute = useCallback(async () => {
-    const res = await fetch("/api/assignments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        environmentId,
-        scope: { memberIds: [...selectedMembers] },
-        dryRun: true,
-      }),
-    });
-    const json = await res.json();
-    setRedistributePreview(unwrapApiResponse<RedistributePreview>(json));
-  }, [environmentId, selectedMembers]);
-
-  const handleConfirmRedistribute = useCallback(async () => {
-    setIsCommitting(true);
-    try {
-      if (!redistributePreview) return;
-      await fetch("/api/assignments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          environmentId,
-          scope: redistributePreview.scope ?? undefined,
-          dryRun: false,
-          seed: redistributePreview.seed,
-          inputHash: redistributePreview.inputHash,
-        }),
-      });
-      setRedistributePreview(null);
-      setSelectedMembers(new Set());
-      window.location.reload();
-    } finally {
-      setIsCommitting(false);
-    }
-  }, [environmentId, redistributePreview]);
 
   if (!data) return <div className="text-sm text-gray-400">Loading heatmap...</div>;
 
@@ -326,14 +283,6 @@ export function DistributionHeatmap({
             </select>
           </>
         )}
-        {selectedMembers.size > 0 && (
-          <button
-            onClick={handleRedistribute}
-            className="text-xs px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
-          >
-            Redistribute {selectedMembers.size} selected
-          </button>
-        )}
       </div>
       <div className="overflow-x-auto">
         <table className="text-xs">
@@ -400,7 +349,8 @@ export function DistributionHeatmap({
                   <td className="px-1" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
-                      checked={selectedMembers.has(member.id)}
+                      checked={selectedMemberIds.has(member.id)}
+                      disabled={previewOpen}
                       onChange={() => {}}
                       onClick={(e) => toggleMemberSelection(member.id, e)}
                       aria-label={`Select ${member.alias}`}
@@ -450,14 +400,6 @@ export function DistributionHeatmap({
           </tbody>
         </table>
       </div>
-      {redistributePreview !== null && (
-        <RedistributeOverlay
-          dryRunResult={redistributePreview}
-          onConfirm={handleConfirmRedistribute}
-          onCancel={() => setRedistributePreview(null)}
-          isCommitting={isCommitting}
-        />
-      )}
     </div>
   );
 }

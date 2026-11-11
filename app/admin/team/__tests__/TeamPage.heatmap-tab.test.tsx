@@ -20,7 +20,7 @@ vi.mock("@/lib/contexts/EnvironmentContext", () => ({
 }));
 
 vi.mock(
-  "../../events/[id]/distribution/components/DistributionControlCenter",
+  "../components/distribution/DistributionControlCenter",
   () => ({
     DistributionControlCenter: ({
       environmentId,
@@ -41,8 +41,9 @@ vi.mock("@/components/ui/Card", () => ({
   Card: ({ children, className }: any) => <div className={className}>{children}</div>,
 }));
 
-vi.mock("../components/DistributionSettings", () => ({
-  DistributionSettings: () => <div>Distribution Settings</div>,
+// The real settings tab: this file asserts what it no longer offers
+vi.mock("@/components/ui/Toast", () => ({
+  useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
 
 vi.mock("../components/MemberListByEvent", () => ({
@@ -85,6 +86,25 @@ describe("TeamPage – control center receives event context", () => {
       eventStatus: "ASSIGNMENT",
       eventName: "Test Event",
     });
+  });
+});
+
+describe("TeamPage – settings tab", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ data: [] }) })),
+    );
+  });
+
+  it("only edits settings: Save Configuration yes, Preview and Run no", async () => {
+    render(<TeamPage />);
+    fireEvent.click(screen.getByText("Allocation & Distribution"));
+    expect(
+      await screen.findByRole("button", { name: "Save Configuration" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Preview Assignment/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Run Assignment/ })).toBeNull();
   });
 });
 

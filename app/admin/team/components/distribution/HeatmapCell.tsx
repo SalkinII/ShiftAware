@@ -1,7 +1,7 @@
 "use client";
 
 import { X, Circle, Star, Check, TriangleAlert } from "lucide-react";
-import { CellState } from "../hooks/useCellState";
+import { CellState } from "./hooks/useCellState";
 import { CAN_ASSIGN_REASON_LABELS, CanAssignResult } from "@/lib/algorithm/can-assign";
 
 const CELL_STYLES: Record<CellState, string> = {

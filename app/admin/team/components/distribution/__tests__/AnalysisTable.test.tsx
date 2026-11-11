@@ -10,7 +10,7 @@ vi.mock("@/lib/utils/export", () => ({
   exportDistributionAnalysisToPDF: (...args: unknown[]) => exportMock(...args),
 }));
 
-import { AnalysisTable } from "../components/AnalysisTable";
+import { AnalysisTable } from "../AnalysisTable";
 
 const analysisData = {
   members: [

@@ -7,11 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { resolveShiftLimits } from "@/lib/domain/shift-limits";
-import { canRunAlgorithm } from "@/lib/domain/event-status";
-import type { EnvironmentStatus } from "@prisma/client";
 import { unwrapApiResponse } from "@/lib/api-errors";
-import { AlgorithmResultsModal } from "@/components/features/AlgorithmResultsModal";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   getValidOperators,
   isBalanceModeAvailable,
@@ -41,7 +37,7 @@ interface DistributionConfig {
 
 export function DistributionSettings() {
   const toast = useToast();
-  const { selectedEnvironmentId, selectedEnvironment } = useEnvironmentContext();
+  const { selectedEnvironmentId } = useEnvironmentContext();
   const [config, setConfig] = useState<DistributionConfig>({
     fairnessWeight: 50,
     preferenceWeight: 50,
@@ -53,10 +49,6 @@ export function DistributionSettings() {
 
   const [minShiftsError, setMinShiftsError] = useState<string | null>(null);
   const [, setShowAddRule] = useState(false);
-  const [showRunConfirm, setShowRunConfirm] = useState(false);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [running, setRunning] = useState(false);
-  const [previewResult, setPreviewResult] = useState<any>(null);
   const [attributeDefinitions, setAttributeDefinitions] = useState<
     Array<{
       id: string;
@@ -197,7 +189,6 @@ export function DistributionSettings() {
     key: "fairnessWeight" | "preferenceWeight",
     value: number,
   ) => {
-    setPreviewResult(null);
     setConfig({ ...config, [key]: value });
   };
 
@@ -242,79 +233,6 @@ export function DistributionSettings() {
         return { ...rule, [field]: value };
       }),
     });
-  };
-
-  const handlePreview = async () => {
-    if (!selectedEnvironmentId) {
-      toast.error("Please select a trade first");
-      return;
-    }
-
-    setPreviewLoading(true);
-    try {
-      const res = await fetch("/api/assignments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          environmentId: selectedEnvironmentId,
-          preview: true,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const result = unwrapApiResponse<any>(data);
-        setPreviewResult(result);
-        // Do NOT call loadConfig() after preview — preserves user's slider values (#14)
-      } else {
-        const error = await res.json();
-        toast.error(error.message || "Failed to preview");
-      }
-    } catch {
-      toast.error("Failed to preview algorithm results");
-    } finally {
-      setPreviewLoading(false);
-    }
-  };
-
-  const handleRunAlgorithm = () => {
-    if (!selectedEnvironmentId) return;
-    setShowRunConfirm(true);
-  };
-
-  const confirmRunAlgorithm = async () => {
-    setShowRunConfirm(false);
-    if (!selectedEnvironmentId) return;
-
-    setRunning(true);
-    try {
-      const res = await fetch("/api/assignments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ environmentId: selectedEnvironmentId }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const result = unwrapApiResponse<any>(data);
-        const count = result.assignments?.length || 0;
-        toast.success(`${count} assignments created`);
-        window.dispatchEvent(
-          new CustomEvent("shiftaware:cache-invalidate", {
-            detail: { keys: ["assignments", "shifts"] },
-          }),
-        );
-        // Reload config to reflect any changes
-        await loadConfig();
-      } else {
-        const error = await res.json();
-        toast.error(error.message || "Algorithm failed");
-      }
-    } catch {
-      toast.error("Algorithm failed");
-    } finally {
-      setRunning(false);
-    }
   };
 
   const handleSave = async () => {
@@ -837,58 +755,11 @@ export function DistributionSettings() {
       </Card>
 
       {/* Actions */}
-      <div className="space-y-4">
-        <div className="flex gap-3 flex-wrap">
-          <Button onClick={handleSave} variant="primary">
-            Save Configuration
-          </Button>
-          {selectedEnvironment &&
-            canRunAlgorithm(selectedEnvironment.status as EnvironmentStatus) && (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={handlePreview}
-                  disabled={previewLoading}
-                >
-                  {previewLoading ? "Previewing..." : "Preview Assignment"}
-                </Button>
-                <Button
-                  onClick={handleRunAlgorithm}
-                  disabled={running}
-                  className="shadow-lg"
-                >
-                  {running ? "Running..." : "Run Assignment"}
-                </Button>
-              </>
-            )}
-        </div>
-        {selectedEnvironment &&
-          !canRunAlgorithm(selectedEnvironment.status as EnvironmentStatus) && (
-            <p className="text-sm text-gray-400 pt-4 border-t">
-              Algorithm can only run when trade status is &quot;Assigning&quot;.
-              Current status:{" "}
-              {selectedEnvironment.status.replace(/_/g, " ").toLowerCase()}
-            </p>
-          )}
+      <div className="flex gap-3 flex-wrap">
+        <Button onClick={handleSave} variant="primary">
+          Save Configuration
+        </Button>
       </div>
-
-      {previewResult && (
-        <AlgorithmResultsModal
-          result={previewResult}
-          onClose={() => setPreviewResult(null)}
-          environmentId={selectedEnvironmentId ?? undefined}
-        />
-      )}
-
-      <ConfirmDialog
-        isOpen={showRunConfirm}
-        onClose={() => setShowRunConfirm(false)}
-        onConfirm={confirmRunAlgorithm}
-        title="Replace assignments"
-        message="This will replace all current assignments. Continue?"
-        confirmText="Run"
-        variant="destructive"
-      />
     </div>
   );
 }

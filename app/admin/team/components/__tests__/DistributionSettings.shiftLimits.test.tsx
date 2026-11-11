@@ -13,9 +13,6 @@ vi.mock("@/lib/contexts/EnvironmentContext", () => ({
 vi.mock("@/components/ui/Toast", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
-vi.mock("@/components/features/AlgorithmResultsModal", () => ({
-  AlgorithmResultsModal: () => null,
-}));
 vi.mock("@/lib/api-errors", () => ({
   unwrapApiResponse: (d: any) => (d?.data !== undefined ? d.data : d),
 }));
