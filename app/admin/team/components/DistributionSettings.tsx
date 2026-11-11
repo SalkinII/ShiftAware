@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
+import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { canRunAlgorithm } from "@/lib/domain/event-status";
 import type { EnvironmentStatus } from "@prisma/client";
 import { unwrapApiResponse } from "@/lib/api-errors";
@@ -31,7 +32,9 @@ interface AttributeRule {
 interface DistributionConfig {
   fairnessWeight: number; // 0-100
   preferenceWeight: number; // 0-100
-  maxShiftsPerPerson: number;
+  minShiftsPerPerson: number;
+  /** null means unlimited */
+  maxShiftsPerPerson: number | null;
   minRestHours: number;
   attributeRules: AttributeRule[];
 }
@@ -42,11 +45,13 @@ export function DistributionSettings() {
   const [config, setConfig] = useState<DistributionConfig>({
     fairnessWeight: 50,
     preferenceWeight: 50,
-    maxShiftsPerPerson: 2,
-    minRestHours: 6,
+    minShiftsPerPerson: 0,
+    maxShiftsPerPerson: null,
+    minRestHours: 8,
     attributeRules: [],
   });
 
+  const [minShiftsError, setMinShiftsError] = useState<string | null>(null);
   const [, setShowAddRule] = useState(false);
   const [showRunConfirm, setShowRunConfirm] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -114,12 +119,13 @@ export function DistributionSettings() {
               fairness = total > 0 ? Math.round((wb / total) * 100) : 50;
               preferences = total > 0 ? Math.round((pm / total) * 100) : 30;
             }
+            const limits = resolveShiftLimits(cfg);
             setConfig({
               fairnessWeight: fairness,
               preferenceWeight: preferences,
-              maxShiftsPerPerson:
-                cfg.balanceThresholds?.maxShiftsPerPerson || 12,
-              minRestHours: cfg.balanceThresholds?.minRestHours || 8,
+              minShiftsPerPerson: limits.minShifts,
+              maxShiftsPerPerson: limits.maxShifts,
+              minRestHours: limits.minRestHours,
               attributeRules: (cfg.allocationRules || []).map(
                 (r: AttributeRule) => ({
                   ...r,
@@ -166,11 +172,13 @@ export function DistributionSettings() {
             preferences = total > 0 ? Math.round((pm / total) * 100) : 30;
           }
 
+          const limits = resolveShiftLimits(cfg);
           setConfig({
             fairnessWeight: fairness,
             preferenceWeight: preferences,
-            maxShiftsPerPerson: cfg.balanceThresholds?.maxShiftsPerPerson || 12,
-            minRestHours: cfg.balanceThresholds?.minRestHours || 8,
+            minShiftsPerPerson: limits.minShifts,
+            maxShiftsPerPerson: limits.maxShifts,
+            minRestHours: limits.minRestHours,
             attributeRules: (cfg.allocationRules || []).map(
               (r: AttributeRule) => ({
                 ...r,
@@ -325,6 +333,7 @@ export function DistributionSettings() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          minShiftsPerPerson: config.minShiftsPerPerson,
           algorithmWeights: {
             preferenceMatch: Math.round(prefNorm * 100) / 100,
             workloadFairness: Math.round(fairnessNorm * 100) / 100,
@@ -332,7 +341,10 @@ export function DistributionSettings() {
             _uiPreferences: config.preferenceWeight,
           },
           balanceThresholds: {
-            maxShiftsPerPerson: config.maxShiftsPerPerson,
+            // Empty max = unlimited = key omitted (stored thresholds are numbers only)
+            ...(config.maxShiftsPerPerson !== null
+              ? { maxShiftsPerPerson: config.maxShiftsPerPerson }
+              : {}),
             minRestHours: config.minRestHours,
           },
           allocationRules: config.attributeRules,
@@ -340,9 +352,17 @@ export function DistributionSettings() {
       });
 
       if (res.ok) {
+        setMinShiftsError(null);
         toast.success("Distribution settings saved");
       } else {
         const error = await res.json();
+        const minIssue = Array.isArray(error.details)
+          ? error.details.find(
+              (d: { path?: string; message?: string }) =>
+                d.path === "minShiftsPerPerson",
+            )
+          : undefined;
+        setMinShiftsError(minIssue?.message ?? null);
         toast.error(error.message || "Failed to save settings");
       }
     } catch {
@@ -435,18 +455,50 @@ export function DistributionSettings() {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Max Shifts per Person
+            <label
+              htmlFor="min-shifts-per-person"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
+              Min shifts per person
             </label>
             <input
+              id="min-shifts-per-person"
               type="number"
-              min="1"
+              min="0"
               max="50"
-              value={config.maxShiftsPerPerson}
+              value={config.minShiftsPerPerson}
               onChange={(e) =>
                 setConfig({
                   ...config,
-                  maxShiftsPerPerson: Number(e.target.value),
+                  minShiftsPerPerson: Number(e.target.value),
+                })
+              }
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+            />
+            {minShiftsError && (
+              <p className="text-xs text-red-600 mt-1">{minShiftsError}</p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="max-shifts-per-person"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
+              Max shifts per person
+            </label>
+            <input
+              id="max-shifts-per-person"
+              type="number"
+              min="1"
+              max="50"
+              placeholder="Unlimited"
+              value={config.maxShiftsPerPerson ?? ""}
+              onChange={(e) =>
+                setConfig({
+                  ...config,
+                  maxShiftsPerPerson:
+                    e.target.value === "" ? null : Number(e.target.value),
                 })
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"

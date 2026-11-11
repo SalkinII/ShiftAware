@@ -10,7 +10,7 @@ interface AnalysisMember {
   avatarId: string;
   assignedCount: number;
   minShifts: number;
-  maxShifts: number;
+  maxShifts: number | null;
   byTemplate: Record<string, number>;
   violations: string[];
 }
@@ -67,8 +67,6 @@ export function AnalysisTable({
           <tr className="text-left border-b">
             <th className="py-1 pr-3">Member</th>
             <th className="py-1 pr-3">Assigned</th>
-            <th className="py-1 pr-3">Min</th>
-            <th className="py-1 pr-3">Max</th>
             <th className="py-1">Violations</th>
           </tr>
         </thead>
@@ -86,10 +84,11 @@ export function AnalysisTable({
               <td className="py-1 pr-3 font-medium">
                 {m.avatarId} {m.alias}
               </td>
-              <td className="py-1 pr-3">{m.assignedCount}</td>
-              <td className="py-1 pr-3">{m.minShifts}</td>
               <td className="py-1 pr-3">
-                {m.maxShifts === Infinity ? "∞" : m.maxShifts}
+                {m.assignedCount} of{" "}
+                {m.maxShifts === null
+                  ? `${m.minShifts}+`
+                  : `${m.minShifts}–${m.maxShifts}`}
               </td>
               <td className="py-1">
                 {m.violations.length > 0 ? (

@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import { eventConfigSchema } from "@/lib/validations/event-config";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
+import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { EnvironmentConfigRepository } from "@/lib/repositories/environment-config.repository";
 const environmentRepo = new EnvironmentRepository();
 const configRepo = new EnvironmentConfigRepository();
@@ -26,7 +27,7 @@ export const GET = withAccess("member", byEnvironmentPath, async (request: NextR
       event,
       config: null,
       defaults: {
-        minShiftsPerPerson: 2,
+        minShiftsPerPerson: resolveShiftLimits(null).minShifts,
         algorithmWeights: {},
         balanceThresholds: {},
       },

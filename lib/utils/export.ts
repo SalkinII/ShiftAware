@@ -239,7 +239,7 @@ interface DistributionAnalysisMember {
   alias: string;
   assignedCount: number;
   minShifts: number;
-  maxShifts: number;
+  maxShifts: number | null;
   violations: string[];
 }
 
@@ -273,7 +273,7 @@ export function exportDistributionAnalysisToPDF(
     m.alias,
     m.assignedCount,
     m.minShifts,
-    m.maxShifts === Infinity ? "∞" : m.maxShifts,
+    m.maxShifts ?? "∞",
     m.violations.length > 0 ? m.violations.join("; ") : "None",
   ]);
 

@@ -2,6 +2,7 @@ import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { createSuccessResponse } from "@/lib/api-errors";
 import { prisma } from "@/lib/db";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
+import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { getShiftLabel } from "@/lib/domain/shift-label";
 
 const environmentRepo = new EnvironmentRepository();
@@ -13,9 +14,7 @@ export const GET = withAccess("envAdmin", byEnvironmentPath, async (
   const { id: environmentId } = await params;
 
   const event = await environmentRepo.findById(environmentId);
-  const config = event.config as any;
-  const maxShifts = config?.balanceThresholds?.maxShiftsPerPerson ?? Infinity;
-  const minShifts = config?.minShiftsPerPerson ?? 0;
+  const { minShifts, maxShifts } = resolveShiftLimits(event.config as any);
 
   const registrations = await prisma.environmentRegistration.findMany({
     where: { environmentId },
@@ -37,7 +36,7 @@ export const GET = withAccess("envAdmin", byEnvironmentPath, async (
     const assignedCount = m.assignments.length;
     const violations: string[] = [];
     if (assignedCount < minShifts) violations.push(`Below minimum (${assignedCount}/${minShifts})`);
-    if (assignedCount > maxShifts) violations.push(`Exceeds maximum (${assignedCount}/${maxShifts})`);
+    if (maxShifts !== null && assignedCount > maxShifts) violations.push(`Exceeds maximum (${assignedCount}/${maxShifts})`);
     const byTemplate: Record<string, number> = {};
     for (const a of m.assignments) {
       const label = getShiftLabel(a.shift);

@@ -6,6 +6,7 @@ import { EnvironmentRepository } from "@/lib/repositories/environment.repository
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
 import { assertEventStatusAllows } from "@/lib/domain/event-status";
 import { runAssignmentAlgorithm } from "@/lib/algorithm/optimizer";
+import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import type { CrossEventAssignment } from "@/lib/algorithm/cross-event-conflicts";
 
 const assignmentRepo = new AssignmentRepository();
@@ -50,7 +51,7 @@ async function loadAllocationContext(
   });
 
   const config = event.config || {
-    minShiftsPerPerson: 2,
+    minShiftsPerPerson: undefined as number | undefined,
     algorithmWeights: { preferenceMatch: 0.7, workloadFairness: 0.3 },
     balanceThresholds: {} as any,
     allocationRules: [] as any,
@@ -66,8 +67,10 @@ async function loadAllocationContext(
     typeof config.balanceThresholds === "object" && config.balanceThresholds !== null
       ? (config.balanceThresholds as any)
       : {};
-  const minRestHours = balanceThresholds.minRestHours ?? 8;
-  const maxShiftsPerPerson = balanceThresholds.maxShiftsPerPerson ?? Infinity;
+  const limits = resolveShiftLimits(config);
+  const minRestHours = limits.minRestHours;
+  const minShiftsPerPerson = limits.minShifts;
+  const maxShiftsPerPerson = limits.maxShifts ?? Infinity;
   const allocationRules = Array.isArray(config.allocationRules) ? config.allocationRules : [];
 
   const memberAttributes = new Map<string, Map<string, string>>();
@@ -108,6 +111,7 @@ async function loadAllocationContext(
     config,
     weights,
     minRestHours,
+    minShiftsPerPerson,
     maxShiftsPerPerson,
     allocationRules,
     memberAttributes,
@@ -125,6 +129,7 @@ export async function runAllocation(environmentId: string, dryRun = false) {
     config,
     weights,
     minRestHours,
+    minShiftsPerPerson,
     maxShiftsPerPerson,
     allocationRules,
     memberAttributes,
@@ -136,7 +141,7 @@ export async function runAllocation(environmentId: string, dryRun = false) {
     members as any,
     assignableShifts as any,
     {
-      minShiftsPerPerson: config.minShiftsPerPerson || 2,
+      minShiftsPerPerson,
       maxShiftsPerPerson,
       minRestMs: minRestHours * 3600000,
         allocationRules,
@@ -210,6 +215,7 @@ export async function redistributeScoped(
     config,
     weights,
     minRestHours,
+    minShiftsPerPerson,
     maxShiftsPerPerson,
     allocationRules,
     memberAttributes,
@@ -221,7 +227,7 @@ export async function redistributeScoped(
     members as any,
     assignableShifts as any,
     {
-      minShiftsPerPerson: config.minShiftsPerPerson || 2,
+      minShiftsPerPerson,
       maxShiftsPerPerson,
       minRestMs: minRestHours * 3600000,
         allocationRules,

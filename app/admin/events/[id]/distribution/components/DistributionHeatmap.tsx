@@ -5,6 +5,7 @@ import { HeatmapCell } from "./HeatmapCell";
 import { RedistributeOverlay } from "./RedistributeOverlay";
 import { deriveCellState, CellState } from "../hooks/useCellState";
 import { formatDay, formatTime, formatRange } from "@/lib/utils/date-format";
+import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { getShiftLabel } from "@/lib/domain/shift-label";
 import type { ShiftWithRelations, AssignmentState, Violation } from "@/lib/algorithm/types";
 import { unwrapApiResponse } from "@/lib/api-errors";
@@ -29,8 +30,8 @@ interface HeatmapData {
   assignments: { id: string; teamMemberId: string; shiftId: string }[];
   preferences: { teamMemberId: string; shiftId: string; wantLevel: string }[];
   config?: {
+    minShiftsPerPerson?: number | null;
     balanceThresholds?: { maxShiftsPerPerson?: number; minRestHours?: number };
-    minRestHours?: number;
   };
   allocationRules?: import("@/lib/algorithm/types").AllocationRule[];
   crossEventAssignments?: { memberId: string; shift: { id: string; environmentId: string; startTime: string; endTime: string } }[];
@@ -247,13 +248,10 @@ export function DistributionHeatmap({
     .filter((d) => d.type === "TIME_CONSTRAINT")
     .map((d) => d.name);
 
+  const shiftLimits = resolveShiftLimits(data.config);
   const canAssignConfig = {
-    maxShiftsPerPerson:
-      data.config?.balanceThresholds?.maxShiftsPerPerson ?? Infinity,
-    minRestMs:
-      (data.config?.balanceThresholds?.minRestHours ??
-        data.config?.minRestHours ??
-        8) * 3600000,
+    maxShiftsPerPerson: shiftLimits.maxShifts ?? Infinity,
+    minRestMs: shiftLimits.minRestHours * 3600000,
   };
 
   return (
