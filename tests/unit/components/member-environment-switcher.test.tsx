@@ -96,7 +96,7 @@ describe("MemberEnvironmentSwitcher", () => {
     fireEvent.click(screen.getByRole("button", { name: "Starlight › Bar" }));
     fireEvent.click(screen.getByRole("button", { name: /Stage/ }));
 
-    expect(await screen.findByRole("heading", { name: "Complete Your Profile" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Complete Profile" })).toBeTruthy();
     expect(ctx.setSelectedEnvironmentId).not.toHaveBeenCalled();
   });
 
@@ -108,6 +108,6 @@ describe("MemberEnvironmentSwitcher", () => {
     fireEvent.click(screen.getByRole("button", { name: /Stage/ }));
 
     await waitFor(() => expect(ctx.setSelectedEnvironmentId).toHaveBeenCalledWith("env-stage"));
-    expect(screen.queryByRole("heading", { name: "Complete Your Profile" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Complete Profile" })).toBeNull();
   });
 });

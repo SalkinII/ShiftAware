@@ -70,7 +70,7 @@ test("first run: admin builds a festival, a member joins and answers, admin sees
   await member.getByRole("button", { name: "Create Profile" }).click();
 
   await member.getByRole("heading", { name: "Bar", exact: true }).click();
-  await expect(member.getByRole("heading", { name: "Complete Your Profile" })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "Complete Profile" })).toBeVisible();
   await expect(member.locator("label", { hasText: "Can Drive" })).toHaveCount(1);
   await member.getByRole("checkbox").check();
   await member.getByRole("button", { name: "Continue" }).click();

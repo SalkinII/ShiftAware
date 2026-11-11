@@ -64,13 +64,13 @@ async function openPrompt() {
   );
   fireEvent.click(await screen.findByRole("button", { name: /add existing member/i }));
   fireEvent.click(await screen.findByText("Pick Bob"));
-  return screen.findByText("Complete Your Profile");
+  return screen.findByText("Complete Profile");
 }
 
 describe("MemberListByEvent – attribute prompt after adding a member", () => {
   it("shows the shared AttributePromptModal, not an inline dialog", async () => {
     await openPrompt();
-    expect(screen.getByText("Complete Your Profile")).toBeInTheDocument();
+    expect(screen.getByText("Complete Profile")).toBeInTheDocument();
     expect(screen.queryByText(/Trade Attributes for/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("value-license")).toBeInTheDocument();
     expect(screen.getByLabelText("value-shirt")).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe("MemberListByEvent – attribute prompt after adding a member", () => {
     const before = memberLoads().length;
     fireEvent.click(screen.getByRole("button", { name: /^(cancel|skip)$/i }));
     await waitFor(() =>
-      expect(screen.queryByText("Complete Your Profile")).not.toBeInTheDocument(),
+      expect(screen.queryByText("Complete Profile")).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(memberLoads().length).toBeGreaterThan(before));
     expect(calls((u, i) => u.includes("/api/members/m2/attributes") && i?.method === "POST")).toHaveLength(0);
@@ -102,7 +102,7 @@ describe("MemberListByEvent – attribute prompt after adding a member", () => {
     );
     expect(bodies).toContainEqual({ environmentId: "evt-1", key: "license", value: "B2" });
     expect(bodies).toContainEqual({ environmentId: "evt-1", key: "shirt", value: "L" });
-    await waitFor(() => expect(screen.queryByText("Complete Your Profile")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Complete Profile")).not.toBeInTheDocument());
     await waitFor(() => expect(memberLoads().length).toBeGreaterThan(before));
   });
 });
