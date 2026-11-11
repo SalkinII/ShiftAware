@@ -49,9 +49,12 @@ test.describe("Distribution preview, PDF and commit", () => {
     expect(bar, "seeded trade Bar").toBeTruthy();
     if (!bar) return;
 
+    // Set only once Bar is in ASSIGNING, so a failed setup leaves the status alone and reports its own error
+    let moved = false;
     try {
       // A run that was interrupted can leave Bar in another status; bring it to ASSIGNING from wherever it is
       await moveTradeTo(page, bar, bar.status, "ASSIGNING");
+      moved = true;
 
       // Team, Availability Heatmap, for Bar
       await page.goto("/admin/team");
@@ -93,11 +96,13 @@ test.describe("Distribution preview, PDF and commit", () => {
       // The analysis table reloaded: its assigned total matches the committed cells
       await expect.poll(() => analysisAssignedTotal(page)).toBe(expectedAssigned);
     } finally {
-      // Restore the seeded status; committed assignments belong to the dev database and are reset with it
-      const restore = await page.request.post(`/api/environments/${bar.id}/transition`, {
-        data: { targetStatus: "OPEN_FOR_PREFERENCES" },
-      });
-      expect(restore.ok(), "restore Bar to OPEN_FOR_PREFERENCES").toBeTruthy();
+      if (moved) {
+        // Restore the seeded status; committed assignments belong to the dev database and are reset with it
+        const restore = await page.request.post(`/api/environments/${bar.id}/transition`, {
+          data: { targetStatus: "OPEN_FOR_PREFERENCES" },
+        });
+        expect(restore.ok(), "restore Bar to OPEN_FOR_PREFERENCES").toBeTruthy();
+      }
     }
   });
 });
