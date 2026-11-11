@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { format } from "date-fns";
+import { getShiftLabel } from "@/lib/utils/shift-display";
 
 interface ExportOptions {
   orientation?: "portrait" | "landscape";
@@ -161,11 +162,9 @@ export function exportScheduleToPDF(
           ? "Partial"
           : "Unstaffed";
 
-    // Cache shift type replacement
-    const shiftType =
-      shift.template?.name ?? shift.type?.replace("_", " ") ?? "Shift";
+    const shiftLabel = getShiftLabel(shift);
 
-    return [startTime, endTime, shiftType, assignments, staffed, status];
+    return [startTime, endTime, shiftLabel, assignments, staffed, status];
   });
 
   const assignmentsWidth = Math.max(
@@ -175,7 +174,7 @@ export function exportScheduleToPDF(
 
   autoTable(doc, {
     startY: memberId ? 104 : 96,
-    head: [["Start", "End", "Shift Type", "Assignments", "Staffing", "Status"]],
+    head: [["Start", "End", "Shift", "Assignments", "Staffing", "Status"]],
     body: tableData,
     theme: "striped",
     styles: {

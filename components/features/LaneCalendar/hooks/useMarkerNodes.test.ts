@@ -4,8 +4,8 @@ import { UNASSIGNED_LANE_ID, type LaneConfig } from "@/lib/types/lane";
 import { LANE_HEIGHT } from "../utils/constants";
 
 const lanes: LaneConfig[] = [
-  { id: "t1", templateId: "t1", label: "Mobile", color: "#000", order: 0, type: "MOBILE_TEAM" },
-  { id: UNASSIGNED_LANE_ID, templateId: null, label: "Notes", color: "#6b7280", order: 999, type: "MOBILE_TEAM" },
+  { id: "t1", templateId: "t1", label: "Mobile", color: "#000", order: 0 },
+  { id: UNASSIGNED_LANE_ID, templateId: null, label: "Notes", color: "#6b7280", order: 999 },
 ];
 const eventStart = new Date("2026-08-01T00:00:00Z");
 

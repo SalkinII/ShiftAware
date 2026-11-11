@@ -6,13 +6,13 @@ import { Calendar, Clock, ArrowLeftRight } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import { getShiftLabel } from "@/lib/utils/shift-display";
 
 interface ShiftPreference {
   shiftId: string;
   wantLevel: "WANT" | "DONT_WANT";
   shift: {
     id: string;
-    type: string;
     template?: { id: string; name: string } | null;
     startTime: string;
     endTime: string;
@@ -28,7 +28,6 @@ interface Assignment {
 
 interface Shift {
   id: string;
-  type: string;
   templateId?: string | null;
   template?: { id: string; name: string } | null;
   startTime: string;
@@ -146,8 +145,7 @@ export function MyShiftsList({
     <div className="space-y-3">
       {mergedItems.map((item) => {
         const userPreference = preferenceMap.get(item.shiftId) ?? null;
-        const shiftName =
-          item.shift.template?.name ?? item.shift.type.replace(/_/g, " ");
+        const shiftName = getShiftLabel(item.shift);
 
         if (!item.assigned) {
           // Preference-only card

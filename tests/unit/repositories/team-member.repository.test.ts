@@ -185,7 +185,7 @@ describe("TeamMemberRepository", () => {
           teamMemberId: "member-1",
           shiftId: "shift-1",
           wantLevel: "WANT",
-          shift: { id: "shift-1", type: "MOBILE_TEAM" },
+          shift: { id: "shift-1" },
         },
       ],
       assignments: [
@@ -193,7 +193,7 @@ describe("TeamMemberRepository", () => {
           id: "assign-1",
           teamMemberId: "member-1",
           shiftId: "shift-2",
-          shift: { id: "shift-2", type: "STATIONARY" },
+          shift: { id: "shift-2" },
         },
       ],
       createdAt: new Date(),

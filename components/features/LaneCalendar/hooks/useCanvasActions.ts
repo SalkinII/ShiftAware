@@ -121,7 +121,6 @@ export function useCanvasActions({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             environmentId,
-            type: template.type,
             templateId: template.id,
             startTime: startTime.toISOString(),
             endTime: endTime.toISOString(),
@@ -197,7 +196,6 @@ export function useCanvasActions({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: shiftId,
-            type: lane.type,
             templateId: lane.templateId ?? undefined,
             startTime: newStartTime.toISOString(),
             endTime: newEndTime.toISOString(),

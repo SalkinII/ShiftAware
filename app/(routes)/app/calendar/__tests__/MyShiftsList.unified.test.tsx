@@ -7,7 +7,6 @@ import { MyShiftsList } from "../components/MyShiftsList";
 
 const baseShift = {
   id: "s1",
-  type: "MOBILE_TEAM",
   template: { id: "t1", name: "Bar Shift" },
   startTime: "2026-08-01T08:00:00Z",
   endTime: "2026-08-01T16:00:00Z",
@@ -58,7 +57,7 @@ describe("MyShiftsList — unified list", () => {
           {
             shiftId: "s1",
             wantLevel: "WANT",
-            shift: { id: "s1", type: "MOBILE_TEAM", template: baseShift.template, startTime: baseShift.startTime, endTime: baseShift.endTime },
+            shift: { id: "s1", template: baseShift.template, startTime: baseShift.startTime, endTime: baseShift.endTime },
           },
         ]}
       />,
@@ -76,7 +75,7 @@ describe("MyShiftsList — unified list", () => {
           {
             shiftId: "s1",
             wantLevel: "WANT",
-            shift: { id: "s1", type: "MOBILE_TEAM", template: baseShift.template, startTime: baseShift.startTime, endTime: baseShift.endTime },
+            shift: { id: "s1", template: baseShift.template, startTime: baseShift.startTime, endTime: baseShift.endTime },
           },
         ]}
       />,

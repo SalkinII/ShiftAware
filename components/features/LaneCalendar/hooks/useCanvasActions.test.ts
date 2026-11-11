@@ -25,7 +25,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 }
 
 const lanes = [
-  { id: "lane-1", templateId: "tpl-1", label: "Mobile", color: "#000", order: 0, type: "MOBILE_TEAM" },
+  { id: "lane-1", templateId: "tpl-1", label: "Mobile", color: "#000", order: 0 },
 ];
 
 describe("useCanvasActions — markers", () => {

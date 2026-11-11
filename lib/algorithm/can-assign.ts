@@ -28,7 +28,7 @@ export const CAN_ASSIGN_REASON_LABELS: Record<
   max_shifts: "is already at their maximum shift count",
   time_conflict: "has an overlapping or too-close shift",
   cross_event_conflict: "is already booked for an overlapping or too-close shift in another trade",
-  filter_rule: "doesn't meet a required attribute for this shift type",
+  filter_rule: "doesn't meet a required attribute for this shift template",
   capacity: "would exceed this shift's capacity",
   outside_availability: "is not present during this shift's arrival/departure window",
   blackout_window: "has a blackout period overlapping this shift",
@@ -73,8 +73,10 @@ export function canAssign(
   }
 
   // 4. FILTER rules — hard block. BALANCE rules are handled separately via reservedSlots.
-  const shiftType = shift.templateId ?? shift.type;
-  const filterRules = getFilterRules(rules).filter((r) => r.shiftType === shiftType);
+  const filterRules =
+    shift.templateId == null
+      ? []
+      : getFilterRules(rules).filter((r) => r.shiftType === shift.templateId);
   if (filterRules.length > 0 && !filterRules.every((rule) => evaluateRule(rule, memberAttrs))) {
     return { eligible: false, reason: "filter_rule" };
   }

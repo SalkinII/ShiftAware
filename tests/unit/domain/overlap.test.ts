@@ -20,14 +20,13 @@ const hours = (h: number) => new Date(Date.UTC(2026, 6, 1, h));
 const candidate = {
   id: "s-a",
   environmentId: "env-a",
-  type: "STATIONARY",
   startTime: hours(10),
   endTime: hours(14),
   capacity: 1,
 } as any;
 
 function otherTradeShift(startHour: number, endHour: number, id = "s-b") {
-  return { shift: { id, environmentId: "env-b", startTime: hours(startHour), endTime: hours(endHour), type: "STATIONARY" } };
+  return { shift: { id, environmentId: "env-b", startTime: hours(startHour), endTime: hours(endHour) } };
 }
 
 beforeEach(() => {

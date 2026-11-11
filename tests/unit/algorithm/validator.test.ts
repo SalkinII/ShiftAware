@@ -139,7 +139,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s1",
         {
           id: "s1",
-          type: "STATIONARY",
           startTime: new Date("2026-07-01T08:00:00Z"),
           endTime: new Date("2026-07-01T12:00:00Z"),
         } as Shift,
@@ -148,7 +147,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s2",
         {
           id: "s2",
-          type: "MOBILE_TEAM",
           startTime: new Date("2026-07-01T14:00:00Z"),
           endTime: new Date("2026-07-01T18:00:00Z"),
         } as Shift,
@@ -172,7 +170,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s1",
         {
           id: "s1",
-          type: "STATIONARY",
           startTime: new Date("2026-07-01T06:00:00Z"),
           endTime: new Date("2026-07-01T10:00:00Z"),
         } as Shift,
@@ -181,7 +178,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s2",
         {
           id: "s2",
-          type: "MOBILE_TEAM",
           startTime: new Date("2026-07-01T18:00:00Z"),
           endTime: new Date("2026-07-01T22:00:00Z"),
         } as Shift,
@@ -204,7 +200,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s1",
         {
           id: "s1",
-          type: "STATIONARY",
           startTime: new Date("2026-07-01T22:00:00Z"),
           endTime: new Date("2026-07-02T02:00:00Z"),
         } as Shift,
@@ -213,7 +208,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s2",
         {
           id: "s2",
-          type: "MOBILE_TEAM",
           startTime: new Date("2026-07-02T06:00:00Z"),
           endTime: new Date("2026-07-02T10:00:00Z"),
         } as Shift,
@@ -235,7 +229,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s1",
         {
           id: "s1",
-          type: "STATIONARY",
           startTime: new Date("2026-07-01T08:00:00Z"),
           endTime: new Date("2026-07-01T12:00:00Z"),
         } as Shift,
@@ -244,7 +237,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s2",
         {
           id: "s2",
-          type: "MOBILE_TEAM",
           startTime: new Date("2026-07-01T12:00:00Z"),
           endTime: new Date("2026-07-01T16:00:00Z"),
         } as Shift,
@@ -266,7 +258,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s1",
         {
           id: "s1",
-          type: "STATIONARY",
           startTime: new Date("2026-07-01T08:00:00Z"),
           endTime: new Date("2026-07-01T12:00:00Z"),
         } as Shift,
@@ -275,7 +266,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s2",
         {
           id: "s2",
-          type: "MOBILE_TEAM",
           startTime: new Date("2026-07-01T20:00:00Z"),
           endTime: new Date("2026-07-02T00:00:00Z"),
         } as Shift,

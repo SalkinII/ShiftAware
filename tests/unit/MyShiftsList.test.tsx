@@ -8,7 +8,6 @@ import { MyShiftsList } from "@/app/(routes)/app/calendar/components/MyShiftsLis
 
 const baseShift = {
   id: "shift-1",
-  type: "MOBILE_TEAM",
   template: { id: "tmpl-1", name: "Mobile" },
   startTime: "2026-06-21T08:00:00.000Z",
   endTime: "2026-06-21T16:00:00.000Z",

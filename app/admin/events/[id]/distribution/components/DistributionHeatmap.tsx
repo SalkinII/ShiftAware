@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { HeatmapCell } from "./HeatmapCell";
 import { RedistributeOverlay } from "./RedistributeOverlay";
 import { deriveCellState, CellState } from "../hooks/useCellState";
+import { getShiftLabel } from "@/lib/utils/shift-display";
 import type { ShiftWithRelations, AssignmentState, Violation } from "@/lib/algorithm/types";
 import { unwrapApiResponse } from "@/lib/api-errors";
 import { CAN_ASSIGN_REASON_LABELS, CanAssignResult } from "@/lib/algorithm/can-assign";
@@ -17,8 +18,12 @@ interface RedistributePreview {
 const HEATMAP_API = (environmentId: string) =>
   `/api/environments/${environmentId}/distribution/heatmap`;
 
+type HeatmapShift = ShiftWithRelations & {
+  template?: { id?: string; name: string } | null;
+};
+
 interface HeatmapData {
-  shifts: ShiftWithRelations[];
+  shifts: HeatmapShift[];
   members: { id: string; alias: string; attributes?: Record<string, unknown> }[];
   assignments: { id: string; teamMemberId: string; shiftId: string }[];
   preferences: { teamMemberId: string; shiftId: string; wantLevel: string }[];
@@ -50,7 +55,7 @@ export function DistributionHeatmap({
   const [redistributePreview, setRedistributePreview] =
     useState<RedistributePreview | null>(null);
   const [isCommitting, setIsCommitting] = useState(false);
-  const [shiftTypeFilter, setShiftTypeFilter] = useState<string>("all");
+  const [templateFilter, setTemplateFilter] = useState<string>("all");
   const [memberSearch, setMemberSearch] = useState<string>("");
   const [attributeKey, setAttributeKey] = useState<string>("all");
   const [attributeValue, setAttributeValue] = useState<string>("all");
@@ -179,11 +184,15 @@ export function DistributionHeatmap({
     })),
   );
   const visibleShifts =
-    shiftTypeFilter === "all"
+    templateFilter === "all"
       ? shifts
-      : shifts.filter((s) => s.type === shiftTypeFilter);
+      : shifts.filter((s) => (s.templateId ?? "unassigned") === templateFilter);
 
-  const shiftTypes = [...new Set(shifts.map((s) => s.type))];
+  const templateOptions = [
+    ...new Map(
+      shifts.map((s) => [s.templateId ?? "unassigned", getShiftLabel(s)]),
+    ),
+  ];
 
   const attributeKeys = [
     ...new Set([
@@ -251,14 +260,14 @@ export function DistributionHeatmap({
       <div className="flex items-center gap-2 mb-3">
         <span className="text-sm font-medium">Heatmap</span>
         <select
-          value={shiftTypeFilter}
-          onChange={(e) => setShiftTypeFilter(e.target.value)}
+          value={templateFilter}
+          onChange={(e) => setTemplateFilter(e.target.value)}
           className="text-xs border rounded px-2 py-1"
         >
-          <option value="all">All types</option>
-          {shiftTypes.map((t) => (
-            <option key={t} value={t}>
-              {t}
+          <option value="all">All templates</option>
+          {templateOptions.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
             </option>
           ))}
         </select>
@@ -344,7 +353,7 @@ export function DistributionHeatmap({
                   <th
                     key={s.id}
                     className="w-14 text-center px-0.5 align-bottom"
-                    title={`${s.type} · ${weekday} ${dayMonth} ${startTime}–${endTime}`}
+                    title={`${getShiftLabel(s)} · ${weekday} ${dayMonth} ${startTime}–${endTime}`}
                   >
                     <div className="flex flex-col leading-tight">
                       <span className="text-[9px] text-gray-500">

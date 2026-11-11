@@ -36,7 +36,7 @@ describe("PreferenceRepository", () => {
       wantLevel: PreferenceLevel.WANT,
       notes: "Prefer morning shift",
       teamMember: { id: "member-1", name: "John", emoji: "🎭" },
-      shift: { id: "shift-1", type: "MOBILE_TEAM" },
+      shift: { id: "shift-1" },
       createdAt: new Date(),
       updatedAt: new Date(),
     };

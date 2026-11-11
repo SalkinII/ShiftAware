@@ -417,7 +417,6 @@ describe("Integration Tests - Critical Flows", () => {
         body: JSON.stringify({
           environmentId: blockId,
           templateId: null,
-          type: "STATIONARY",
           startTime: "2099-02-01T10:00:00.000Z",
           endTime: "2099-02-01T14:00:00.000Z",
           durationMinutes: 240,

@@ -10,7 +10,6 @@ describe("useLaneNodes", () => {
         label: "Mobile",
         color: "#0ea5e9",
         order: 1,
-        type: "MOBILE_TEAM",
       },
     ];
     const nodes = buildLaneNodes(lanes, 1000);

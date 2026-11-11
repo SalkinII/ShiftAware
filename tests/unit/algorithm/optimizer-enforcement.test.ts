@@ -5,7 +5,6 @@ import type { ShiftWithRelations, TeamMemberWithRelations } from "@/lib/algorith
 function makeShift(id: string, overrides = {}): ShiftWithRelations {
   return {
     id,
-    type: "MOBILE_TEAM",
     templateId: "tmpl-1",
     capacity: 2,
     priority: "OPTIONAL",

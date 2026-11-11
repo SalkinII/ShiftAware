@@ -74,7 +74,7 @@ export const DELETE = withAccess("envAdmin", byShiftPath, async (request: Reques
 
   return createSuccessResponse({
     success: true,
-    message: `Cleaned up shift ${shift.type}`,
+    message: `Cleaned up shift ${shift.id}`,
     deleted: {
       assignments: assignmentCount,
       preferences: preferenceCount,

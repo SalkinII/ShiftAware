@@ -30,7 +30,6 @@ const lanes = [
     label: "Mobile Team",
     color: "#0ea5e9",
     order: 0,
-    type: "MOBILE_TEAM",
   },
 ];
 

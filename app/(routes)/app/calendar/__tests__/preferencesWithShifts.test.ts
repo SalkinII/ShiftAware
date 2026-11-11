@@ -8,7 +8,6 @@ function buildPreferencesWithShifts(
   preferences: Array<{ shiftId: string; wantLevel?: string }>,
   shifts: Array<{
     id: string;
-    type: string;
     template?: { id: string; name: string } | null;
     startTime: string;
     endTime: string;
@@ -26,7 +25,6 @@ function buildPreferencesWithShifts(
         ...p,
         shift: {
           id: shift.id,
-          type: shift.type,
           template: shift.template,
           startTime: shift.startTime,
           endTime: shift.endTime,
@@ -40,14 +38,12 @@ describe("buildPreferencesWithShifts", () => {
   const shifts = [
     {
       id: "s1",
-      type: "STATIONARY",
       template: { id: "t1", name: "Front Gate" },
       startTime: "2026-03-01T08:00:00Z",
       endTime: "2026-03-01T14:00:00Z",
     },
     {
       id: "s2",
-      type: "MOBILE_TEAM",
       template: null,
       startTime: "2026-03-01T10:00:00Z",
       endTime: "2026-03-01T16:00:00Z",

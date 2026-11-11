@@ -18,6 +18,19 @@ describe("runAssignmentAlgorithm", () => {
     expect(result.assignments.length).toBe(1);
   });
 
+  it("fills a template-less shift for an eligible member", async () => {
+    const m1 = makeMember({ alias: "Alice" });
+    const s1 = makeShift({ capacity: 1, templateId: null });
+
+    const result = await runAssignmentAlgorithm([m1], [s1], {
+      minShiftsPerPerson: 0,
+      coreShifts: [],
+    });
+
+    expect(result.assignments.length).toBe(1);
+    expect(result.assignments[0].shiftId).toBe(s1.id);
+  });
+
   it("respects WANT preferences in Phase 1", async () => {
     const s1 = makeShift({ capacity: 1 });
     const m1 = makeMember({
@@ -72,11 +85,11 @@ describe("runAssignmentAlgorithm", () => {
 
   it("rule filtering removes all candidates — reports ruleMatchSummaries", async () => {
     const m1 = makeMember({ alias: "Alice" });
-    const s1 = makeShift({ capacity: 1, type: "STATIONARY" });
+    const s1 = makeShift({ capacity: 1, templateId: "tpl-1" });
     const allocationRules = [
       {
         id: "r1",
-        shiftType: "STATIONARY",
+        shiftType: "tpl-1",
         attribute: "firstAid",
         operator: "EQUALS" as const,
         value: "true",
@@ -297,13 +310,13 @@ describe("runAssignmentAlgorithm", () => {
   });
 
   it("ONE_OF operator in rules — matching member assigned", async () => {
-    const s1 = makeShift({ capacity: 1, type: "STATIONARY" });
+    const s1 = makeShift({ capacity: 1, templateId: "tpl-1" });
     const m1 = makeMember({ alias: "Alice" });
     const m2 = makeMember({ alias: "Bob" });
     const allocationRules = [
       {
         id: "r1",
-        shiftType: "STATIONARY",
+        shiftType: "tpl-1",
         attribute: "role",
         operator: "ONE_OF" as const,
         value: "medic,driver",

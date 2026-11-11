@@ -26,14 +26,12 @@ const mockRequests = [
       role: "TEAM_MEMBER",
       shift: {
         template: { name: "Mobile" },
-        type: "MOBILE_TEAM",
         startTime: "2026-06-21T08:00:00.000Z",
         endTime: "2026-06-21T16:00:00.000Z",
       },
     },
     toShift: {
       template: { name: "Supervision" },
-      type: "STATIONARY",
       startTime: "2026-06-21T16:00:00.000Z",
       endTime: "2026-06-22T00:00:00.000Z",
       capacity: 4,
@@ -56,7 +54,6 @@ const mockRequests = [
     },
     toShift: {
       template: { name: "Mobile" },
-      type: "MOBILE_TEAM",
       startTime: "2026-06-22T16:00:00.000Z",
       endTime: "2026-06-23T00:00:00.000Z",
       capacity: 3,
@@ -72,7 +69,6 @@ const mockRequests = [
       role: "TEAM_MEMBER",
       shift: {
         template: { name: "Mobile" },
-        type: "MOBILE_TEAM",
         startTime: "2026-06-22T16:00:00.000Z",
         endTime: "2026-06-23T00:00:00.000Z",
       },

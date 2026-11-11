@@ -5,7 +5,6 @@ import {
   PrismaClient,
   Role,
   ShiftPriority,
-  ShiftType,
 } from "@prisma/client";
 import { hashPassword } from "@/lib/auth/passwords";
 
@@ -239,13 +238,11 @@ async function seedAttributeRequirements(
   });
 }
 
-// 3 templates: Mobile Night (MOBILE_TEAM), Stationary Day (STATIONARY), Super Shift (SUPER)
+// 3 templates: Mobile Night, Stationary Day, Super Shift
 async function seedShiftTemplates(festivalId: string) {
   const templates = [
     {
       name: "Mobile Night",
-      type: ShiftType.MOBILE_TEAM,
-      allowedLanes: [ShiftType.MOBILE_TEAM],
       durationMinutes: 360,
       startTime: "00:00",
       priority: ShiftPriority.CORE,
@@ -256,8 +253,6 @@ async function seedShiftTemplates(festivalId: string) {
     },
     {
       name: "Stationary Day",
-      type: ShiftType.STATIONARY,
-      allowedLanes: [ShiftType.STATIONARY],
       durationMinutes: 360,
       startTime: "08:00",
       priority: ShiftPriority.CORE,
@@ -271,8 +266,6 @@ async function seedShiftTemplates(festivalId: string) {
     },
     {
       name: "Super Shift",
-      type: ShiftType.SUPER,
-      allowedLanes: [ShiftType.SUPER],
       durationMinutes: 720,
       startTime: "08:00",
       priority: ShiftPriority.CORE,
@@ -318,7 +311,6 @@ async function seedShifts(
     id: string;
     startTime: string;
     durationMinutes: number;
-    type: ShiftType;
     priority: ShiftPriority;
     desirabilityScore: number;
     capacity: number;
@@ -344,7 +336,6 @@ async function seedShifts(
       const shift = await prisma.shift.create({
         data: {
           environmentId,
-          type: template.type,
           templateId: template.id,
           startTime,
           endTime,
@@ -505,7 +496,6 @@ async function main() {
         id: t.id,
         startTime: t.startTime,
         durationMinutes: t.durationMinutes,
-        type: t.type,
         priority: ShiftPriority.CORE,
         desirabilityScore: t.desirabilityScore,
         capacity: t.capacity,

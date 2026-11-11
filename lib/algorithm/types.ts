@@ -37,7 +37,7 @@ export interface ConstraintViolation {
 export interface AllocationRule {
   id: string;
   ruleKind?: "FILTER" | "BALANCE"; // defaults to "FILTER" for backward compat
-  shiftType: string;
+  shiftType: string; // shift template ID (legacy field name)
   attribute: string;
   operator: "EQUALS" | "NOT_EQUALS" | "CONTAINS" | "ONE_OF";
   value: string;

@@ -1,11 +1,23 @@
 import { describe, it, expect } from "vitest";
-import { getShiftDisplayInfo } from "@/lib/utils/shift-display";
+import { getShiftDisplayInfo, getShiftLabel } from "@/lib/utils/shift-display";
+
+describe("getShiftLabel", () => {
+  it("returns the template name", () => {
+    expect(getShiftLabel({ template: { name: "Mobile Night" } })).toBe(
+      "Mobile Night",
+    );
+  });
+
+  it("returns Unassigned when the shift has no template", () => {
+    expect(getShiftLabel({ template: null })).toBe("Unassigned");
+    expect(getShiftLabel({})).toBe("Unassigned");
+  });
+});
 
 describe("getShiftDisplayInfo", () => {
   it("returns template name when template exists", () => {
     const info = getShiftDisplayInfo({
       template: { name: "Morning Mobile", color: "#0ea5e9" },
-      type: "MOBILE_TEAM",
       startTime: "2026-06-26T08:00:00Z",
       endTime: "2026-06-26T12:00:00Z",
       capacity: 4,
@@ -15,17 +27,7 @@ describe("getShiftDisplayInfo", () => {
     expect(info.color).toBe("#0ea5e9");
   });
 
-  it("falls back to formatted type when no template", () => {
-    const info = getShiftDisplayInfo({
-      type: "MOBILE_TEAM",
-      startTime: "2026-06-26T08:00:00Z",
-      endTime: "2026-06-26T12:00:00Z",
-    });
-    expect(info.templateName).toBe("MOBILE TEAM");
-    expect(info.color).toBe("#6b7280");
-  });
-
-  it("falls back to 'Shift' when no type and no template", () => {
+  it("falls back to 'Shift' when there is no template", () => {
     const info = getShiftDisplayInfo({
       startTime: "2026-06-26T08:00:00Z",
       endTime: "2026-06-26T12:00:00Z",
@@ -67,7 +69,6 @@ describe("Distribution heatmap shift shape", () => {
     // This documents the API contract — templateName should be a string
     const shift = {
       id: "s1",
-      type: "MOBILE_TEAM",
       templateName: "Morning Mobile",
       startTime: new Date("2026-06-26T08:00:00Z"),
       endTime: new Date("2026-06-26T12:00:00Z"),

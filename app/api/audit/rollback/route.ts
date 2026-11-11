@@ -7,7 +7,6 @@ import {
   AuditLog,
   ExperienceLevel,
   Role,
-  ShiftType,
   ShiftPriority,
   AssignmentType,
 } from "@prisma/client";
@@ -29,7 +28,6 @@ type TeamMemberBeforeAfter = {
 
 type ShiftBeforeAfter = {
   environmentId?: string;
-  type?: ShiftType | string;
   startTime?: string | Date;
   endTime?: string | Date;
   durationMinutes?: number;
@@ -67,13 +65,6 @@ function isValidExperienceLevel(value: unknown): value is ExperienceLevel {
 function isValidRole(value: unknown): value is Role {
   return (
     typeof value === "string" && Object.values(Role).includes(value as Role)
-  );
-}
-
-function isValidShiftType(value: unknown): value is ShiftType {
-  return (
-    typeof value === "string" &&
-    Object.values(ShiftType).includes(value as ShiftType)
   );
 }
 
@@ -338,7 +329,7 @@ async function rollbackShift(
       });
       return {
         success: true,
-        message: `Rolled back shift creation: ${createdShift.type}`,
+        message: `Rolled back shift creation: ${createdShift.id}`,
         action: AuditAction.DELETE,
       };
 
@@ -362,7 +353,7 @@ async function rollbackShift(
         const { requiredRoles: beforeRoles, ...beforeShiftData } = before;
 
         // Validate we have the required fields
-        if (!beforeShiftData.environmentId || !beforeShiftData.type) {
+        if (!beforeShiftData.environmentId) {
           throw new Error(
             "Cannot rollback: shift was deleted and missing data to recreate it",
           );
@@ -382,9 +373,6 @@ async function rollbackShift(
         const recreatedShift = await tx.shift.create({
           data: {
             environmentId: beforeShiftData.environmentId,
-            type: isValidShiftType(beforeShiftData.type)
-              ? beforeShiftData.type
-              : ShiftType.STATIONARY,
             startTime:
               beforeShiftData.startTime instanceof Date
                 ? beforeShiftData.startTime
@@ -417,7 +405,7 @@ async function rollbackShift(
 
         return {
           success: true,
-          message: `Rolled back shift deletion: ${recreatedShift.type}`,
+          message: `Rolled back shift deletion: ${recreatedShift.id}`,
           action: AuditAction.CREATE,
         };
       }
@@ -427,8 +415,6 @@ async function rollbackShift(
       await tx.shift.update({
         where: { id: auditLog.entityId },
         data: {
-          ...(shiftData.type &&
-            isValidShiftType(shiftData.type) && { type: shiftData.type }),
           ...(shiftData.startTime && {
             startTime:
               shiftData.startTime instanceof Date
@@ -477,7 +463,7 @@ async function rollbackShift(
 
       return {
         success: true,
-        message: `Rolled back shift update: ${existingShift.type}`,
+        message: `Rolled back shift update: ${existingShift.id}`,
         action: AuditAction.UPDATE,
       };
 
@@ -492,7 +478,6 @@ async function rollbackShift(
       // Validate required fields
       if (
         !deleteBeforeShiftData.environmentId ||
-        !deleteBeforeShiftData.type ||
         !deleteBeforeShiftData.startTime ||
         !deleteBeforeShiftData.endTime ||
         !deleteBeforeShiftData.durationMinutes ||
@@ -505,9 +490,6 @@ async function rollbackShift(
       const recreatedShiftDelete = await tx.shift.create({
         data: {
           environmentId: deleteBeforeShiftData.environmentId,
-          type: isValidShiftType(deleteBeforeShiftData.type)
-            ? deleteBeforeShiftData.type
-            : ShiftType.STATIONARY,
           startTime:
             deleteBeforeShiftData.startTime instanceof Date
               ? deleteBeforeShiftData.startTime
@@ -540,7 +522,7 @@ async function rollbackShift(
 
       return {
         success: true,
-        message: `Rolled back shift deletion: ${recreatedShiftDelete.type}`,
+        message: `Rolled back shift deletion: ${recreatedShiftDelete.id}`,
         action: AuditAction.CREATE,
       };
 

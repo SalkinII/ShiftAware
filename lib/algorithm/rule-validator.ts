@@ -42,19 +42,20 @@ export function evaluateRule(
 }
 
 /**
- * Filters candidates by removing those who violate hard rules for the given shift type.
- * Only rules matching the shift's template type are applied.
+ * Filters candidates by removing those who violate hard rules for the given shift template.
+ * Only rules matching the shift's template are applied; a null template matches no rule.
  */
 export function filterByRules<
   T extends { member: { id: string }; score: AssignmentScore },
 >(
   candidates: T[],
-  shiftTemplateType: string,
+  shiftTemplateType: string | null,
   rules: AllocationRule[],
   memberAttributes: Map<string, Map<string, string>>,
 ): T[] {
   const applicableRules = rules.filter(
     (r) =>
+      shiftTemplateType !== null &&
       r.shiftType === shiftTemplateType &&
       (r.ruleKind ?? "FILTER") === "FILTER",
   );
@@ -74,12 +75,12 @@ export function filterByRules<
 export function getRuleFilterExclusionReason(
   candidates: Array<{ member: { id: string } }>,
   shiftId: string,
-  shiftType: string,
+  templateId: string | null,
   rules: AllocationRule[],
   memberAttributes: Map<string, Map<string, string>>,
 ): string | null {
-  if (candidates.length === 0) return null;
-  const applicableRules = rules.filter((r) => r.shiftType === shiftType);
+  if (candidates.length === 0 || templateId === null) return null;
+  const applicableRules = rules.filter((r) => r.shiftType === templateId);
   if (applicableRules.length === 0) return null;
 
   const withScores = candidates.map((c) => ({
@@ -88,7 +89,7 @@ export function getRuleFilterExclusionReason(
   }));
   const filtered = filterByRules(
     withScores,
-    shiftType,
+    templateId,
     rules,
     memberAttributes,
   );
@@ -106,16 +107,17 @@ export function getRuleFilterExclusionReason(
  */
 export function validateComplementaryRules(
   state: AssignmentState,
-  shifts: Array<{ id: string; type: string; templateId?: string | null }>,
+  shifts: Array<{ id: string; templateId?: string | null }>,
   rules: AllocationRule[],
   memberAttributes: Map<string, Map<string, string>>,
 ): ConstraintViolation[] {
   const violations: ConstraintViolation[] = [];
 
   for (const shift of shifts) {
-    const applicableRules = rules.filter(
-      (r) => r.shiftType === (shift.templateId ?? shift.type),
-    );
+    const applicableRules =
+      shift.templateId == null
+        ? []
+        : rules.filter((r) => r.shiftType === shift.templateId);
     const assignments = state.assignments.get(shift.id) || [];
 
     for (const rule of applicableRules) {
@@ -170,7 +172,7 @@ export function validateComplementaryRules(
  * Falls back to all candidates if no candidate can satisfy needed rules.
  *
  * @param candidates  - Already hard-filtered candidates with scores
- * @param shiftType   - Template ID of the shift being filled
+ * @param templateId  - Template ID of the shift being filled (null matches no rule)
  * @param balanceRules - Only BALANCE-kind rules (caller should pre-filter)
  * @param currentAssignments - Existing assignments on this shift
  * @param memberAttributes - All member attribute maps
@@ -179,13 +181,14 @@ export function validateComplementaryRules(
  */
 export function enforceBalanceReservation<T extends { member: { id: string } }>(
   candidates: T[],
-  shiftType: string,
+  templateId: string | null,
   balanceRules: AllocationRule[],
   currentAssignments: Array<{ teamMemberId: string }>,
   memberAttributes: Map<string, Map<string, string>>,
   remainingCapacity: number,
 ): T[] {
-  const applicable = balanceRules.filter((r) => r.shiftType === shiftType);
+  if (templateId === null) return candidates;
+  const applicable = balanceRules.filter((r) => r.shiftType === templateId);
   if (applicable.length === 0) return candidates;
 
   // Determine which REQUIRE_ONE rules are still unsatisfied

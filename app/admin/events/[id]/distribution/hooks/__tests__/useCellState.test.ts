@@ -14,7 +14,6 @@ function makeState(overrides: Partial<AssignmentState> = {}): AssignmentState {
 
 const shift = {
   id: "shift-1",
-  type: "MOBILE_TEAM",
   templateId: "tmpl-1",
   capacity: 3,
   startTime: new Date("2026-08-01T08:00:00Z"),

@@ -43,7 +43,6 @@ vi.mock("@/components/ui/Input", () => ({
 const mockGlobalTemplate = {
   id: "tmpl-1",
   name: "Morning Shift",
-  type: "MOBILE_TEAM",
   durationMinutes: 480,
   startTime: "08:00",
   priority: "CORE",

@@ -6,7 +6,6 @@ import { format } from "date-fns";
 interface ShiftPreferencePanelProps {
   shift: {
     id: string;
-    type: string;
     startTime: string;
     endTime: string;
     capacity: number;
@@ -36,7 +35,7 @@ export function ShiftPreferencePanel({
       {/* Header */}
       <div className="p-4 border-b border-gray-200 flex items-center justify-between">
         <h3 className="text-lg font-semibold text-gray-900">
-          {shift.templateName || shift.type.replace(/_/g, " ")}
+          {shift.templateName || "Unassigned"}
         </h3>
         <button
           onClick={onClose}

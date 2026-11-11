@@ -4,6 +4,7 @@ import { environmentOfResolution } from "@/lib/domain/route-scopes";
 import { prisma } from "@/lib/db";
 import { assertNoCrossTradeOverlap } from "@/lib/domain/overlap";
 import { createAuditLog } from "@/lib/utils/audit";
+import { getShiftLabel } from "@/lib/utils/shift-display";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
   createErrorResponse,
@@ -110,7 +111,10 @@ export const POST = withAccess("envAdmin", resolutionTrade, async (request: Requ
         // Get shift to determine role
         const shift = await tx.shift.findUnique({
           where: { id: resolution.targetShiftId },
-          include: { requiredRoles: true },
+          include: {
+            requiredRoles: true,
+            template: { select: { name: true } },
+          },
         });
 
         if (!shift) {
@@ -145,7 +149,7 @@ export const POST = withAccess("envAdmin", resolutionTrade, async (request: Requ
 
         return {
           success: true,
-          message: `Assigned ${newAssignment.teamMember.alias} to ${newAssignment.shift.type}`,
+          message: `Assigned ${newAssignment.teamMember.alias} to ${getShiftLabel(shift)}`,
           resolved: true,
         };
 
@@ -183,13 +187,21 @@ export const POST = withAccess("envAdmin", resolutionTrade, async (request: Requ
           throw new Error("Member already assigned to target shift");
         }
 
+        const fromShift = await tx.shift.findUnique({
+          where: { id: assignmentToMove.shiftId },
+          select: { template: { select: { name: true } } },
+        });
+
         // Delete old assignment and create new one
         const before = { ...assignmentToMove };
         await tx.assignment.delete({
           where: { id: assignmentToMove.id },
         });
 
-        const reassignTarget = await tx.shift.findUnique({ where: { id: resolution.targetShiftId } });
+        const reassignTarget = await tx.shift.findUnique({
+          where: { id: resolution.targetShiftId },
+          include: { template: { select: { name: true } } },
+        });
         if (!reassignTarget) throw new Error("Shift not found");
         await assertNoCrossTradeOverlap(assignmentToMove.teamMemberId, reassignTarget, {
           excludeShiftIds: [assignmentToMove.shiftId],
@@ -217,7 +229,7 @@ export const POST = withAccess("envAdmin", resolutionTrade, async (request: Requ
 
         return {
           success: true,
-          message: `Moved ${movedAssignment.teamMember.alias} from ${before.shift.type} to ${movedAssignment.shift.type}`,
+          message: `Moved ${movedAssignment.teamMember.alias} from ${getShiftLabel(fromShift ?? { template: null })} to ${getShiftLabel(reassignTarget)}`,
           resolved: true,
         };
 

@@ -55,7 +55,7 @@ export const POST = withAccess("envAdmin", byScheduledShiftPath, async (request:
   const shift = await prisma.shift.create({
     data: {
       environmentId: scheduledShift.environmentId,
-      type: scheduledShift.template.type,
+      templateId: scheduledShift.template.id,
       startTime,
       endTime,
       durationMinutes: scheduledShift.template.durationMinutes,

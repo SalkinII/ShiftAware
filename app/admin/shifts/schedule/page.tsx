@@ -43,8 +43,8 @@ import {
 } from "@/lib/cache/invalidateEventCache";
 import { unwrapApiResponse } from "@/lib/api-errors";
 import { deriveLanesFromTemplates } from "@/lib/types/lane";
-import { getShiftDisplayInfo } from "@/lib/utils/shift-display";
-import { ShiftType, ShiftPriority, Role } from "@prisma/client";
+import { getShiftDisplayInfo, getShiftLabel } from "@/lib/utils/shift-display";
+import { ShiftPriority, Role } from "@prisma/client";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
@@ -67,7 +67,6 @@ import { SwapRequestsPanel } from "@/components/features/SwapRequestsPanel/SwapR
 
 interface Shift {
   id: string;
-  type: ShiftType;
   templateId?: string | null;
   startTime: string;
   endTime: string;
@@ -163,7 +162,6 @@ export default function ShiftsPage() {
   const [formData, setFormData] = useState({
     environmentId: "",
     templateId: "",
-    type: "MOBILE_TEAM" as ShiftType,
     startTime: "",
     endTime: "",
     durationMinutes: 360,
@@ -305,7 +303,6 @@ export default function ShiftsPage() {
     setFormData((prev) => ({
       ...prev,
       templateId: template.id,
-      type: template.type as ShiftType,
       desirabilityScore: template.desirabilityScore ?? prev.desirabilityScore,
       capacity: template.capacity ?? prev.capacity,
       durationMinutes: template.durationMinutes ?? prev.durationMinutes,
@@ -420,7 +417,6 @@ export default function ShiftsPage() {
         setFormData({
           environmentId: selectedEnvironmentId || "",
           templateId: "",
-          type: "MOBILE_TEAM" as ShiftType,
           startTime: "",
           endTime: "",
           durationMinutes: 360,
@@ -446,7 +442,7 @@ export default function ShiftsPage() {
                 startTime: "Start Time",
                 endTime: "End Time",
                 durationMinutes: "Duration",
-                type: "Shift Type",
+                templateId: "Template",
                 priority: "Priority",
                 capacity: "Capacity",
                 requiredRoles: "Required Roles",
@@ -475,7 +471,7 @@ export default function ShiftsPage() {
     setDeleteDialog({
       isOpen: true,
       shiftId,
-      shiftName: `${shift.template?.name ?? shift.type.replace("_", " ")} - ${shift.environment.name}`,
+      shiftName: `${getShiftLabel(shift)} - ${shift.environment.name}`,
       isLoading: false,
     });
   }
@@ -554,7 +550,7 @@ export default function ShiftsPage() {
           .map(
             (s: any) => `
           <tr>
-            <td>${s.template?.name || s.type || "—"}</td>
+            <td>${s.template?.name || "—"}</td>
             <td>${format(new Date(s.startTime), "HH:mm")} – ${format(new Date(s.endTime), "HH:mm")}</td>
             <td>${s.assignments?.map((a: any) => a.teamMember?.alias).join(", ") || "—"}</td>
             <td>${s.assignments?.length || 0}/${s.capacity}</td>
@@ -614,19 +610,6 @@ export default function ShiftsPage() {
       </div>
     );
   }
-
-  const getShiftTypeColor = (type: ShiftType) => {
-    switch (type) {
-      case "MOBILE_TEAM":
-        return "bg-blue-500";
-      case "STATIONARY":
-        return "bg-success-500";
-      case "SUPER":
-        return "bg-accent-500";
-      default:
-        return "bg-gray-400";
-    }
-  };
 
   return (
     <>
@@ -943,23 +926,7 @@ export default function ShiftsPage() {
                             </option>
                           ))}
                         </Select>
-                      ) : (
-                        <Select
-                          label="Shift Type"
-                          value={formData.type}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              type: e.target.value as ShiftType,
-                            })
-                          }
-                          className="bg-gray-50 border-gray-100 font-medium"
-                        >
-                          <option value="MOBILE_TEAM">Mobile Team</option>
-                          <option value="STATIONARY">Stationary</option>
-                          <option value="SUPER">SUPER</option>
-                        </Select>
-                      )}
+                      ) : null}
                       <DateTimePicker
                         label="Start Date & Time"
                         value={formData.startTime}
@@ -1132,10 +1099,8 @@ export default function ShiftsPage() {
                     >
                       <div className="flex flex-col md:flex-row">
                         <div
-                          className={cn(
-                            "w-2 md:w-3 shrink-0",
-                            getShiftTypeColor(shift.type),
-                          )}
+                          className="w-2 md:w-3 shrink-0"
+                          style={{ backgroundColor: info.color }}
                         />
                         <div className="flex-1 p-6">
                           <div className="flex items-start justify-between mb-4">
@@ -1312,23 +1277,7 @@ export default function ShiftsPage() {
                           </option>
                         ))}
                       </Select>
-                    ) : (
-                      <Select
-                        label="Shift Type"
-                        value={formData.type}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            type: e.target.value as ShiftType,
-                          })
-                        }
-                        className="bg-gray-50 border-gray-100 font-medium"
-                      >
-                        <option value="MOBILE_TEAM">Mobile Team</option>
-                        <option value="STATIONARY">Stationary</option>
-                        <option value="SUPER">SUPER</option>
-                      </Select>
-                    )}
+                    ) : null}
 
                     <div className="grid grid-cols-1 gap-4">
                       <DateTimePicker
@@ -1493,7 +1442,7 @@ export default function ShiftsPage() {
                       Configurable Slots
                     </h3>
                     <p className="text-sm text-primary-100 leading-relaxed opacity-90">
-                      Each shift defines its type, required capacity, and
+                      Each shift defines its template, required capacity, and
                       desirability. The algorithm uses the score to prioritize
                       popular or difficult slots.
                     </p>
@@ -1510,10 +1459,9 @@ export default function ShiftsPage() {
                           { name: string; color: string; count: number }
                         >();
                         for (const s of shifts) {
-                          const name =
-                            s.template?.name ?? s.type.replace(/_/g, " ");
+                          const name = getShiftLabel(s);
                           const color = s.template?.color ?? "#6b7280";
-                          const key = s.templateId ?? s.type;
+                          const key = s.templateId ?? "unassigned";
                           const entry = counts.get(key);
                           if (entry) {
                             entry.count++;

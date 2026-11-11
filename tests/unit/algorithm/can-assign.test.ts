@@ -14,8 +14,7 @@ function makeState(overrides: Partial<AssignmentState> = {}): AssignmentState {
 
 const baseShift = {
   id: "shift-1",
-  type: "MOBILE_TEAM",
-  templateId: "tmpl-1",
+  templateId: "tpl-1",
   capacity: 3,
   startTime: new Date("2026-08-01T08:00:00Z"),
   endTime: new Date("2026-08-01T16:00:00Z"),
@@ -71,7 +70,7 @@ describe("canAssign", () => {
     state.memberShifts.set("member-1", []);
     state.shiftCoverage.set("shift-1", 0);
     const rules: AllocationRule[] = [{
-      id: "rule-1", ruleKind: "FILTER", shiftType: "tmpl-1",
+      id: "rule-1", ruleKind: "FILTER", shiftType: "tpl-1",
       attribute: "role", operator: "EQUALS", value: "medic",
     }];
     const memberAttrs = new Map([["role", "driver"]]); // doesn't match
@@ -80,12 +79,26 @@ describe("canAssign", () => {
     expect(result.reason).toBe("filter_rule");
   });
 
+  it("does not apply a FILTER rule to a shift without a template", () => {
+    const state = makeState();
+    state.memberShifts.set("member-1", []);
+    state.shiftCoverage.set("shift-1", 0);
+    const rules: AllocationRule[] = [{
+      id: "rule-1", ruleKind: "FILTER", shiftType: "tpl-1",
+      attribute: "role", operator: "EQUALS", value: "medic",
+    }];
+    const memberAttrs = new Map([["role", "driver"]]);
+    const templateless = { ...baseShift, templateId: null } as unknown as ShiftWithRelations;
+    const result = canAssign("member-1", templateless, state, baseConfig, rules, new Map([[templateless.id, templateless]]), memberAttrs, []);
+    expect(result.eligible).toBe(true);
+  });
+
   it("allows when FILTER rule is satisfied", () => {
     const state = makeState();
     state.memberShifts.set("member-1", []);
     state.shiftCoverage.set("shift-1", 0);
     const rules: AllocationRule[] = [{
-      id: "rule-1", ruleKind: "FILTER", shiftType: "tmpl-1",
+      id: "rule-1", ruleKind: "FILTER", shiftType: "tpl-1",
       attribute: "role", operator: "EQUALS", value: "medic",
     }];
     const memberAttrs = new Map([["role", "medic"]]);
@@ -98,7 +111,7 @@ describe("canAssign", () => {
     state.memberShifts.set("member-1", []);
     state.shiftCoverage.set("shift-1", 0);
     const rules: AllocationRule[] = [{
-      id: "rule-1", ruleKind: "BALANCE", shiftType: "tmpl-1",
+      id: "rule-1", ruleKind: "BALANCE", shiftType: "tpl-1",
       attribute: "experience", operator: "EQUALS", value: "senior",
       balanceMode: "REQUIRE_RATIO", minRatio: 0.5, maxRatio: 1,
     }];

@@ -33,7 +33,6 @@ vi.mock("@/lib/utils/shift-display", () => ({
 
 const mockShift = {
   id: "s1",
-  type: "MOBILE_TEAM",
   startTime: "2026-06-01T08:00:00Z",
   endTime: "2026-06-01T14:00:00Z",
   capacity: 3,

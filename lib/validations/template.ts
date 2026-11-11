@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ShiftType, ShiftPriority, Role } from "@prisma/client";
+import { ShiftPriority, Role } from "@prisma/client";
 
 const idSchema = z.string().min(1);
 
@@ -10,7 +10,6 @@ const templateRoleSchema = z.object({
 
 export const shiftTemplateSchema = z.object({
   name: z.string().min(1, "Template name is required"),
-  type: z.nativeEnum(ShiftType),
   durationMinutes: z.number().int().positive(),
   startTime: z
     .string()

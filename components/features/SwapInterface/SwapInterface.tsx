@@ -29,6 +29,7 @@ import { useToast } from "@/components/ui/Toast";
 import { LaneCalendarCanvas } from "@/components/features/LaneCalendar/LaneCalendarCanvas";
 import { format, startOfDay, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
+import { getShiftLabel } from "@/lib/utils/shift-display";
 import dynamic from "next/dynamic";
 
 // Lazy load ConflictWizard
@@ -47,7 +48,6 @@ interface Assignment {
   role: string;
   shift: {
     id: string;
-    type: string;
     templateId?: string | null;
     template?: { id: string; name: string } | null;
     startTime: string;
@@ -143,8 +143,7 @@ function CompactAssignmentCard({
           </div>
           <div className="flex items-center gap-1.5 mt-1">
             <span className="text-xs font-medium text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
-              {assignment.shift.template?.name ??
-                assignment.shift.type.replace("_", " ")}
+              {getShiftLabel(assignment.shift)}
             </span>
           </div>
         </div>
@@ -209,8 +208,8 @@ export function SwapInterface({
   const uniqueTypes = useMemo(() => {
     const types = new Map<string, string>();
     assignments.forEach((a) => {
-      const key = a.shift.templateId ?? a.shift.type;
-      const label = a.shift.template?.name ?? a.shift.type.replace("_", " ");
+      const key = a.shift.templateId ?? "unassigned";
+      const label = getShiftLabel(a.shift);
       if (!types.has(key)) types.set(key, label);
     });
     return Array.from(types.entries()).sort(([, a], [, b]) =>
@@ -237,7 +236,7 @@ export function SwapInterface({
 
     if (filterType) {
       filtered = filtered.filter(
-        (a) => (a.shift.templateId ?? a.shift.type) === filterType,
+        (a) => (a.shift.templateId ?? "unassigned") === filterType,
       );
     }
 
@@ -289,7 +288,8 @@ export function SwapInterface({
         );
         map.set(assignment.shiftId, {
           id: assignment.shiftId,
-          type: assignment.shift.type,
+          templateId: assignment.shift.templateId,
+          template: assignment.shift.template,
           startTime: assignment.shift.startTime,
           endTime: assignment.shift.endTime,
           durationMinutes,
@@ -316,7 +316,6 @@ export function SwapInterface({
         label: "Assignments",
         color: "#6b7280",
         order: 0,
-        type: "MOBILE_TEAM",
       },
     ];
   }, [shiftsForCalendar]);
@@ -558,11 +557,11 @@ export function SwapInterface({
             ))}
           </Select>
           <Select
-            label="Shift Type"
+            label="Shift Template"
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
           >
-            <option value="">All types</option>
+            <option value="">All templates</option>
             {uniqueTypes.map(([key, label]) => (
               <option key={key} value={key}>
                 {label}
@@ -713,8 +712,7 @@ export function SwapInterface({
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <h3 className="text-sm font-bold text-gray-900">
-                    {activeSwapShift.template?.name ??
-                      activeSwapShift.type.replace("_", " ")}{" "}
+                    {getShiftLabel(activeSwapShift)}{" "}
                     Assignments
                   </h3>
                   <p className="text-xs text-gray-500">

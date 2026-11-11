@@ -1,5 +1,6 @@
 import { TeamMember, Shift, Assignment } from "@prisma/client";
 import { AssignmentState, ConstraintViolation } from "./types";
+import { getShiftLabel } from "@/lib/utils/shift-display";
 
 export function validateShiftOverlap(
   shift1: Shift,
@@ -171,7 +172,7 @@ export function validateNoOverlaps(
 export function validateRestPeriod(
   memberId: string,
   state: AssignmentState,
-  allShifts: Map<string, Shift>,
+  allShifts: Map<string, Shift & { template?: { name: string } | null }>,
   minRestMs: number,
 ): ConstraintViolation[] {
   const memberShiftIds = state.memberShifts.get(memberId) || [];
@@ -179,7 +180,7 @@ export function validateRestPeriod(
 
   const shifts = memberShiftIds
     .map((id) => allShifts.get(id))
-    .filter((s): s is Shift => s !== undefined)
+    .filter((s): s is NonNullable<typeof s> => s !== undefined)
     .sort(
       (a, b) =>
         new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
@@ -197,7 +198,7 @@ export function validateRestPeriod(
         d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
       violations.push({
         type: "REST_PERIOD",
-        message: `${s1.type} (ends ${fmt(new Date(s1.endTime))}) → ${s2.type} (starts ${fmt(new Date(s2.startTime))}): ${Math.round(gap / 3600000)}h gap, ${Math.round(minRestMs / 3600000)}h required`,
+        message: `${getShiftLabel(s1)} (ends ${fmt(new Date(s1.endTime))}) → ${getShiftLabel(s2)} (starts ${fmt(new Date(s2.startTime))}): ${Math.round(gap / 3600000)}h gap, ${Math.round(minRestMs / 3600000)}h required`,
         severity: "hard",
       });
     }

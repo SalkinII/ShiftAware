@@ -21,7 +21,7 @@ const analysisData = {
       assignedCount: 3,
       minShifts: 2,
       maxShifts: 5,
-      byType: {},
+      byTemplate: {},
       violations: [],
     },
   ],

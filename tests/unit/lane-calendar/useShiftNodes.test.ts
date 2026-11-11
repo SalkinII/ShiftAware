@@ -11,7 +11,6 @@ describe("buildShiftNodes", () => {
       label: "Mobile Team",
       color: "#0ea5e9",
       order: 1,
-      type: "MOBILE_TEAM",
     },
     {
       id: "unassigned",
@@ -19,14 +18,12 @@ describe("buildShiftNodes", () => {
       label: "Unassigned",
       color: "#6b7280",
       order: 999,
-      type: "MOBILE_TEAM",
     },
   ];
 
   const shifts = [
     {
       id: "shift-1",
-      type: "MOBILE_TEAM",
       startTime: "2026-06-26T08:00:00Z",
       endTime: "2026-06-26T12:00:00Z",
       durationMinutes: 240,
@@ -100,7 +97,6 @@ describe("buildShiftNodes with reordered lanes", () => {
     label: "Lane A",
     color: "#0ea5e9",
     order: 0,
-    type: "MOBILE_TEAM",
   };
   const laneB: LaneConfig = {
     id: "tpl-b",
@@ -108,7 +104,6 @@ describe("buildShiftNodes with reordered lanes", () => {
     label: "Lane B",
     color: "#22c55e",
     order: 1,
-    type: "STATIONARY",
   };
   const unassigned: LaneConfig = {
     id: "unassigned",
@@ -116,12 +111,10 @@ describe("buildShiftNodes with reordered lanes", () => {
     label: "Unassigned",
     color: "#6b7280",
     order: 999,
-    type: "MOBILE_TEAM",
   };
 
   const shift = {
     id: "shift-1",
-    type: "MOBILE_TEAM",
     startTime: "2026-06-26T08:00:00Z",
     endTime: "2026-06-26T12:00:00Z",
     durationMinutes: 240,

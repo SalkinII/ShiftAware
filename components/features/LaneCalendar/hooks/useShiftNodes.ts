@@ -6,7 +6,6 @@ import { Z_SHIFT_BLOCK, SHIFT_NODE_HEIGHT } from "../utils/constants";
 
 export interface ShiftLike {
   id: string;
-  type: string;
   startTime: string;
   endTime: string;
   durationMinutes?: number;
@@ -84,7 +83,6 @@ export function buildShiftNodes(
         data: {
           shiftId: shift.id,
           templateName: lane.label,
-          type: shift.type,
           color: lane.color,
           startTime: shift.startTime,
           endTime: shift.endTime,

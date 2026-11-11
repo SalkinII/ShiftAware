@@ -8,6 +8,7 @@ import {
   validateGenderBalance,
 } from "@/lib/algorithm/validator";
 import { AssignmentState } from "@/lib/algorithm/types";
+import { getShiftLabel } from "@/lib/utils/shift-display";
 import {
   createSuccessResponse,
 } from "@/lib/api-errors";
@@ -24,6 +25,7 @@ type ShiftWithRelations = Prisma.ShiftGetPayload<{
   include: {
     assignments: { include: { teamMember: true } };
     requiredRoles: true;
+    template: { select: { name: true } };
   };
 }>;
 
@@ -272,7 +274,7 @@ function detectCapacityConflicts(
         severity: violation.severity,
         message:
           violation.message ||
-          `Shift ${shift.type} exceeds capacity (${currentCount}/${shift.capacity})`,
+          `Shift ${getShiftLabel(shift)} exceeds capacity (${currentCount}/${shift.capacity})`,
         affectedEntities: {
           shifts: [shift.id],
           assignments: assignments.map((a) => a.id),
@@ -348,7 +350,7 @@ function generateSuggestions(
           if (assignment) {
             suggestions.push({
               action: "UNASSIGN",
-              description: `Unassign ${assignment.teamMember.alias} from ${assignment.shift.type}`,
+              description: `Unassign ${assignment.teamMember.alias} from ${getShiftLabel(shiftsMap.get(assignment.shiftId) ?? { template: null })}`,
               affectedAssignments: [assignmentId],
               confidence: 0.8,
             });
@@ -419,7 +421,7 @@ function generateSuggestions(
         if (assignment) {
           suggestions.push({
             action: "REASSIGN",
-            description: `Move ${assignment.teamMember.alias} to ${underCapacityShifts[0].type}`,
+            description: `Move ${assignment.teamMember.alias} to ${getShiftLabel(underCapacityShifts[0])}`,
             affectedAssignments: [assignment.id],
             targetShift: underCapacityShifts[0].id,
             confidence: 0.7,

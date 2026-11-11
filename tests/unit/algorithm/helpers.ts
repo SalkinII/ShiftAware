@@ -46,7 +46,6 @@ export function makeShift(
   const id = overrides.id || nextId();
   return {
     id,
-    type: "STATIONARY",
     startTime: overrides.startTime || new Date("2026-07-01T08:00:00Z"),
     endTime: overrides.endTime || new Date("2026-07-01T12:00:00Z"),
     durationMinutes: 240,

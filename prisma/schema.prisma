@@ -20,14 +20,6 @@ enum Role {
   SUPER
 }
 
-enum ShiftType {
-  MOBILE_TEAM
-  STATIONARY
-  SUPER
-  BUFFER
-  EXTENDED
-}
-
 enum ShiftPriority {
   BUFFER
   CORE
@@ -218,7 +210,6 @@ model Shift {
   environmentId String
   environment   Environment @relation(fields: [environmentId], references: [id])
 
-  type              ShiftType
   startTime         DateTime
   endTime           DateTime
   durationMinutes   Int
@@ -239,7 +230,7 @@ model Shift {
   updatedAt DateTime @updatedAt
 
   @@index([environmentId, startTime])
-  @@index([type, priority])
+  @@index([priority])
 }
 
 model ShiftRole {
@@ -339,8 +330,6 @@ model SystemConfig {
 model ShiftTemplate {
   id                String        @id @default(cuid())
   name              String
-  type              ShiftType
-  allowedLanes      ShiftType[]   @default([]) // Lanes this template can be dropped into
   durationMinutes   Int
   startTime         String // "08:00" - time only, no date
   priority          ShiftPriority @default(CORE)

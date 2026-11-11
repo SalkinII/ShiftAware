@@ -11,7 +11,6 @@ import { DesirabilityBadge } from "@/components/ui/DesirabilityBadge";
 export type ShiftBlockData = {
   shiftId: string;
   templateName: string;
-  type: string;
   color: string;
   startTime: string;
   endTime: string;

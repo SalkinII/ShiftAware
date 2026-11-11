@@ -10,9 +10,8 @@ const heatmapData = {
   shifts: [
     {
       id: "s1",
-      type: "MOBILE_TEAM",
-      templateId: null,
-      templateName: "Mobile Team",
+      templateId: "tpl-1",
+      template: { id: "tpl-1", name: "Mobile Night" },
       startTime: "2026-08-01T08:00:00.000Z",
       endTime: "2026-08-01T16:00:00.000Z",
       capacity: 2,
@@ -62,7 +61,7 @@ describe("DistributionHeatmap", () => {
     expect(onMemberSelect).not.toHaveBeenCalled();
   });
 
-  it("distinguishes same-day shifts by time and type in the column header", async () => {
+  it("distinguishes same-day shifts by time and template in the column header", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -71,8 +70,8 @@ describe("DistributionHeatmap", () => {
           shifts: [
             {
               id: "s1",
-              type: "MOBILE_TEAM",
-              templateId: null,
+              templateId: "tpl-1",
+              template: { id: "tpl-1", name: "Mobile Night" },
               startTime: "2026-08-01T08:00:00.000Z",
               endTime: "2026-08-01T16:00:00.000Z",
               capacity: 2,
@@ -80,8 +79,8 @@ describe("DistributionHeatmap", () => {
             },
             {
               id: "s2",
-              type: "STAGE",
               templateId: null,
+              template: null,
               startTime: "2026-08-01T16:00:00.000Z",
               endTime: "2026-08-01T22:00:00.000Z",
               capacity: 2,
@@ -114,8 +113,57 @@ describe("DistributionHeatmap", () => {
 
     const headers = screen.getAllByRole("columnheader");
     const shiftHeaders = headers.filter((h) => h.title);
-    expect(shiftHeaders.find((h) => h.title.includes("MOBILE_TEAM"))).toBeTruthy();
-    expect(shiftHeaders.find((h) => h.title.includes("STAGE"))).toBeTruthy();
+    expect(shiftHeaders.find((h) => h.title.includes("Mobile Night"))).toBeTruthy();
+    expect(shiftHeaders.find((h) => h.title.includes("Unassigned"))).toBeTruthy();
+  });
+
+  it("lists template names plus Unassigned in the template filter, never a raw enum value", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          ...heatmapData,
+          shifts: [
+            {
+              id: "s1",
+              templateId: "tpl-1",
+              template: { id: "tpl-1", name: "Mobile Night" },
+              startTime: "2026-08-01T08:00:00.000Z",
+              endTime: "2026-08-01T16:00:00.000Z",
+              capacity: 2,
+              requiredRoles: [],
+            },
+            {
+              id: "s2",
+              templateId: null,
+              template: null,
+              startTime: "2026-08-01T16:00:00.000Z",
+              endTime: "2026-08-01T22:00:00.000Z",
+              capacity: 2,
+              requiredRoles: [],
+            },
+          ],
+        }),
+      ),
+    );
+
+    render(
+      <DistributionHeatmap
+        environmentId="evt-1"
+        previewData={null}
+        highlightMemberId={null}
+        onMemberSelect={vi.fn()}
+      />,
+    );
+
+    await screen.findByText("Alice");
+    const options = screen
+      .getAllByRole("option")
+      .map((o) => o.textContent)
+      .filter((t): t is string => !!t);
+    expect(options).toContain("Mobile Night");
+    expect(options).toContain("Unassigned");
+    expect(options.some((t) => /[A-Z]+_[A-Z]+/.test(t))).toBe(false);
   });
 
   it("filters members by name search", async () => {

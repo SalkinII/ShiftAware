@@ -28,6 +28,7 @@ import { unwrapApiResponse } from "@/lib/api-errors";
 import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import type { LaneCalendarCanvasHandle } from "@/components/features/LaneCalendar/LaneCalendarCanvas";
 import type { MarkerLike } from "@/components/features/LaneCalendar/hooks/useMarkerNodes";
+import { getShiftLabel } from "@/lib/utils/shift-display";
 
 type CoverageState = "full" | "partial" | "empty";
 
@@ -42,7 +43,6 @@ interface Assignment {
 
 interface Shift {
   id: string;
-  type: string;
   templateId?: string | null;
   template?: { id: string; name: string } | null;
   startTime: string;
@@ -134,7 +134,6 @@ export default function UserCalendarPage() {
           label: "Unassigned",
           color: "#6b7280",
           order: 0,
-          type: "MOBILE_TEAM",
         },
       ];
     }
@@ -543,7 +542,6 @@ export default function UserCalendarPage() {
           ...p,
           shift: {
             id: shift.id,
-            type: shift.type,
             template: shift.template,
             startTime: shift.startTime,
             endTime: shift.endTime,
@@ -880,8 +878,7 @@ export default function UserCalendarPage() {
                 <div className="w-80 flex-shrink-0 border-l border-gray-200 overflow-y-auto bg-[var(--glass-bg)] backdrop-blur-[var(--glass-blur)]">
                   <div className="p-4 border-b border-gray-200 flex items-center justify-between">
                     <h3 className="text-sm font-bold text-gray-900">
-                      {selectedShift.template?.name ??
-                        selectedShift.type.replace(/_/g, " ")}
+                      {getShiftLabel(selectedShift)}
                     </h3>
                     <button
                       onClick={() => setSelectedShift(null)}
@@ -955,8 +952,7 @@ export default function UserCalendarPage() {
                 <p className="text-primary-200 text-xs font-semibold uppercase tracking-wider mt-1">
                   From:{" "}
                   <span className="text-white font-bold">
-                    {swapFromShift.template?.name ??
-                      swapFromShift.type.replace(/_/g, " ")}
+                    {getShiftLabel(swapFromShift)}
                   </span>
                   {" · "}
                   {format(new Date(swapFromShift.startTime), "EEE dd.MM HH:mm")}
@@ -981,7 +977,7 @@ export default function UserCalendarPage() {
                     className="w-full p-4 rounded-xl border border-gray-200 hover:border-primary-300 hover:bg-primary-50 transition-all text-left"
                   >
                     <div className="font-bold text-gray-900">
-                      {shift.template?.name ?? shift.type.replace(/_/g, " ")}
+                      {getShiftLabel(shift)}
                     </div>
                     <div className="text-sm text-gray-600 mt-1">
                       {format(

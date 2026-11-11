@@ -11,7 +11,7 @@ interface AnalysisMember {
   assignedCount: number;
   minShifts: number;
   maxShifts: number;
-  byType: Record<string, number>;
+  byTemplate: Record<string, number>;
   violations: string[];
 }
 

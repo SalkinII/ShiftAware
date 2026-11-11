@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ShiftType, ShiftPriority, Role } from "@prisma/client";
+import { ShiftPriority, Role } from "@prisma/client";
 
 // More lenient ID validation: accepts CUID format or any non-empty string
 // This handles cases where IDs might not be strict CUIDs but are valid database IDs
@@ -21,7 +21,6 @@ export const shiftRoleSchema = z.object({
 
 export const shiftSchemaBase = z.object({
   environmentId: idSchema,
-  type: z.nativeEnum(ShiftType),
   startTime: z.string().datetime(),
   endTime: z.string().datetime(),
   durationMinutes: z.number().int().positive(),

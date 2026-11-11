@@ -14,7 +14,6 @@ import { cn } from "@/lib/utils";
 interface ShiftTemplate {
   id: string;
   name: string;
-  type: string;
   durationMinutes: number;
   startTime: string;
   priority: string;
@@ -34,7 +33,6 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
   const [editingId, setEditingId] = useState<string | "new" | null>(null);
   const [formData, setFormData] = useState({
     name: "",
-    type: "MOBILE_TEAM",
     durationMinutes: 360,
     startTime: "08:00",
     priority: "CORE",
@@ -126,7 +124,6 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
     setEditingId("new");
     setFormData({
       name: "",
-      type: "MOBILE_TEAM",
       durationMinutes: 360,
       startTime: "08:00",
       priority: "CORE",
@@ -138,7 +135,6 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
     setEditingId(template.id);
     setFormData({
       name: template.name,
-      type: template.type,
       durationMinutes: template.durationMinutes,
       startTime: template.startTime,
       priority: template.priority,
@@ -255,7 +251,7 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
                 setFormData({ ...formData, name: e.target.value })
               }
             />
-            {/* Shift Type and Priority are set by defaults — hidden from UI */}
+            {/* Priority is set by default — hidden from UI */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Input
                 label="Start Time"

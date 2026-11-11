@@ -7,7 +7,7 @@ import { X, Clock, Users, Calendar } from "lucide-react";
 interface ShiftTemplate {
   id: string;
   name: string;
-  type: string;
+  color?: string;
   durationMinutes: number;
   startTime: string; // "HH:mm"
   priority: string;
@@ -125,14 +125,7 @@ export function ModifySlotDialog({
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm"
               style={{
-                backgroundColor:
-                  template.type === "MOBILE_TEAM"
-                    ? "#0ea5e9"
-                    : template.type === "STATIONARY"
-                      ? "#22c55e"
-                      : template.type === "SUPER"
-                        ? "#f59e0b"
-                        : "#78716c",
+                backgroundColor: template.color ?? "#6b7280",
               }}
             >
               {template.name.charAt(0)}

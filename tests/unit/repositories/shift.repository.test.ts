@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ShiftRepository } from "@/lib/repositories/shift.repository";
 import { publicEnvironment } from "@/lib/repositories/public-environment";
-import { ShiftType, ShiftPriority } from "@prisma/client";
+import { ShiftPriority } from "@prisma/client";
 
 // Mock the prisma client
 vi.mock("@/lib/db", () => ({
@@ -36,7 +36,6 @@ describe("ShiftRepository", () => {
       id: "shift-1",
       environmentId: "event-1",
       templateId: null,
-      type: ShiftType.MOBILE_TEAM,
       startTime: new Date("2026-06-26T10:00:00Z"),
       endTime: new Date("2026-06-26T16:00:00Z"),
       durationMinutes: 360,
@@ -66,7 +65,6 @@ describe("ShiftRepository", () => {
         id: "s1",
         environmentId: "event-1",
         templateId: null,
-        type: ShiftType.MOBILE_TEAM,
         startTime: new Date("2026-06-26T10:00:00Z"),
         endTime: new Date("2026-06-26T16:00:00Z"),
         durationMinutes: 360,
@@ -90,7 +88,6 @@ describe("ShiftRepository", () => {
   it("should create a new shift", async () => {
     const input = {
       environment: { connect: { id: "event-1" } },
-      type: ShiftType.MOBILE_TEAM,
       startTime: new Date("2026-06-26T10:00:00Z"),
       endTime: new Date("2026-06-26T16:00:00Z"),
       durationMinutes: 360,
@@ -100,7 +97,6 @@ describe("ShiftRepository", () => {
       id: "shift-3",
       environmentId: "event-1",
       templateId: null,
-      type: ShiftType.MOBILE_TEAM,
       startTime: new Date("2026-06-26T10:00:00Z"),
       endTime: new Date("2026-06-26T16:00:00Z"),
       durationMinutes: 360,
@@ -126,7 +122,6 @@ describe("ShiftRepository", () => {
       id: "shift-1",
       environmentId: "event-1",
       templateId: null,
-      type: ShiftType.MOBILE_TEAM,
       startTime: new Date("2026-06-26T10:00:00Z"),
       endTime: new Date("2026-06-26T16:00:00Z"),
       durationMinutes: 360,
@@ -151,7 +146,6 @@ describe("ShiftRepository", () => {
       id: "shift-1",
       environmentId: "event-1",
       templateId: null,
-      type: ShiftType.MOBILE_TEAM,
       startTime: new Date("2026-06-26T10:00:00Z"),
       endTime: new Date("2026-06-26T16:00:00Z"),
       durationMinutes: 360,
@@ -181,7 +175,6 @@ describe("ShiftRepository", () => {
     const mockResult = {
       id: "shift-1",
       environmentId: "event-1",
-      type: "MOBILE_TEAM",
       capacity: 3,
       requiredRoles,
       environment: { id: "event-1", name: "Test Event" },

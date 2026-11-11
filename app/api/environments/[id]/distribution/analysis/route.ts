@@ -2,6 +2,7 @@ import { withAccess, byEnvironmentPath } from "@/lib/api/withAccess";
 import { createSuccessResponse } from "@/lib/api-errors";
 import { prisma } from "@/lib/db";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
+import { getShiftLabel } from "@/lib/utils/shift-display";
 
 const environmentRepo = new EnvironmentRepository();
 
@@ -21,7 +22,10 @@ export const GET = withAccess("envAdmin", byEnvironmentPath, async (
     include: {
       member: {
         include: {
-          assignments: { where: { shift: { environmentId } }, include: { shift: true } },
+          assignments: {
+            where: { shift: { environmentId } },
+            include: { shift: { include: { template: { select: { name: true } } } } },
+          },
           attributes: { where: { definition: { requirements: { some: { environmentId } } } }, include: { definition: true } },
         },
       },
@@ -34,10 +38,10 @@ export const GET = withAccess("envAdmin", byEnvironmentPath, async (
     const violations: string[] = [];
     if (assignedCount < minShifts) violations.push(`Below minimum (${assignedCount}/${minShifts})`);
     if (assignedCount > maxShifts) violations.push(`Exceeds maximum (${assignedCount}/${maxShifts})`);
-    const byType: Record<string, number> = {};
+    const byTemplate: Record<string, number> = {};
     for (const a of m.assignments) {
-      const type = a.shift.type || "unknown";
-      byType[type] = (byType[type] ?? 0) + 1;
+      const label = getShiftLabel(a.shift);
+      byTemplate[label] = (byTemplate[label] ?? 0) + 1;
     }
     const attrMap: Record<string, string> = {};
     for (const attr of m.attributes) {
@@ -50,7 +54,7 @@ export const GET = withAccess("envAdmin", byEnvironmentPath, async (
       assignedCount,
       minShifts,
       maxShifts,
-      byType,
+      byTemplate,
       attributes: attrMap,
       violations,
     };

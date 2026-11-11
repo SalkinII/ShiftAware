@@ -45,7 +45,7 @@ vi.mock("jspdf-autotable", () => ({
 const sampleShifts = [
   {
     id: "s1",
-    type: "MOBILE_TEAM",
+    template: { name: "Mobile Night" },
     startTime: "2026-06-26T10:00:00Z",
     endTime: "2026-06-26T12:00:00Z",
     capacity: 2,
@@ -62,7 +62,6 @@ const sampleShifts = [
   },
   {
     id: "s2",
-    type: "STATIONARY",
     startTime: "2026-06-27T10:00:00Z",
     endTime: "2026-06-27T12:00:00Z",
     capacity: 1,
@@ -107,7 +106,7 @@ describe("exportScheduleToPDF", () => {
 
     const [, tableCfg] = autoTableMock.mock.calls[0];
     expect(tableCfg.body).toHaveLength(1);
-    expect(tableCfg.body[0][2]).toContain("MOBILE TEAM");
+    expect(tableCfg.body[0][2]).toContain("Mobile Night");
 
     const scopeLine = textMock.mock.calls.find(([text]) =>
       (text as string).startsWith("Scope: Member"),

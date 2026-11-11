@@ -241,6 +241,7 @@ export class ShiftRepository extends BaseRepository {
         include: {
           assignments: { include: { teamMember: true } },
           requiredRoles: true,
+          template: { select: { name: true } },
         },
       });
     } catch (error) {

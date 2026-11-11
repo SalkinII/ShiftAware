@@ -118,9 +118,10 @@ export async function runAssignmentAlgorithm(
 
   const balanceRulesAll = getBalanceRules(allocationRules);
   shifts.forEach((shift) => {
-    const applicable = balanceRulesAll.filter(
-      (r) => r.shiftType === (shift.templateId ?? shift.type),
-    );
+    const applicable =
+      shift.templateId == null
+        ? []
+        : balanceRulesAll.filter((r) => r.shiftType === shift.templateId);
     const reserved = applicable.reduce((sum, rule) => {
       if (rule.balanceMode === "REQUIRE_ONE") return sum + 1;
       if (rule.balanceMode === "REQUIRE_RATIO")
@@ -261,7 +262,7 @@ export async function runAssignmentAlgorithm(
           const reason = getRuleFilterExclusionReason(
             members.map((m) => ({ member: m })),
             shift.id,
-            shift.templateId ?? shift.type,
+            shift.templateId,
             allocationRules,
             eventConfig.memberAttributes || new Map(),
           );
@@ -276,7 +277,7 @@ export async function runAssignmentAlgorithm(
       const currentShiftAssignments = state.assignments.get(shift.id) || [];
       const filteredCandidates = enforceBalanceReservation(
         candidates,
-        shift.templateId ?? shift.type,
+        shift.templateId,
         getBalanceRules(allocationRules),
         currentShiftAssignments,
         eventConfig.memberAttributes || new Map(),

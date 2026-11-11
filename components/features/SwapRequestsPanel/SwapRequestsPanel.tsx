@@ -10,6 +10,7 @@ import type { EnvironmentStatus } from "@prisma/client";
 import { unwrapApiResponse } from "@/lib/api-errors";
 import { canShowSwapPanel } from "@/lib/domain/event-status";
 import { cn } from "@/lib/utils";
+import { getShiftLabel } from "@/lib/utils/shift-display";
 
 interface SwapRequest {
   id: string;
@@ -20,14 +21,12 @@ interface SwapRequest {
     role: string;
     shift: {
       template?: { name: string } | null;
-      type: string;
       startTime: string;
       endTime: string;
     };
   };
   toShift: {
     template?: { name: string } | null;
-    type: string;
     startTime: string;
     endTime: string;
     capacity: number;
@@ -42,8 +41,8 @@ interface SwapRequestsPanelProps {
   onRefresh?: () => void;
 }
 
-function shiftName(shift: { template?: { name: string } | null; type: string }) {
-  return shift.template?.name ?? shift.type.replace(/_/g, " ");
+function shiftName(shift: { template?: { name: string } | null }) {
+  return getShiftLabel(shift);
 }
 
 function shiftTime(startTime: string, endTime: string) {

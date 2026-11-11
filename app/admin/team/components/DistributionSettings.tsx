@@ -62,7 +62,7 @@ export function DistributionSettings() {
     }>
   >([]);
   const [templates, setTemplates] = useState<
-    Array<{ id: string; name: string; type: string }>
+    Array<{ id: string; name: string }>
   >([]);
 
   // Load config when event changes

@@ -33,7 +33,6 @@ const FESTIVAL_ID = "cl9ebqhxk00011234festival";
 const ENVIRONMENT_ID = "cl9ebqhxk00011234environ";
 const template = {
   name: "Mobile Night",
-  type: "MOBILE_TEAM",
   durationMinutes: 360,
   startTime: "00:00",
   priority: "CORE",

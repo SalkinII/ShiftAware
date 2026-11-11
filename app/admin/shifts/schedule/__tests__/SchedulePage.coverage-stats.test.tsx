@@ -94,6 +94,8 @@ vi.mock("@/lib/utils/shift-display", () => ({
     assignedCount: 0,
     capacity: 2,
   }),
+  getShiftLabel: (shift: { template?: { name: string } | null }) =>
+    shift.template?.name ?? "Unassigned",
 }));
 
 import ShiftsPage from "../page";

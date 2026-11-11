@@ -8,7 +8,6 @@ import { ShiftPreferencePanel } from "../ShiftPreferencePanel";
 describe("ShiftPreferencePanel", () => {
   const baseShift = {
     id: "s1",
-    type: "STATIONARY",
     startTime: "2026-03-01T08:00:00Z",
     endTime: "2026-03-01T14:00:00Z",
     capacity: 3,
@@ -29,9 +28,9 @@ describe("ShiftPreferencePanel", () => {
     expect(screen.getByText("Front Gate")).toBeInTheDocument();
   });
 
-  it("falls back to formatted type when templateName is missing", () => {
+  it("falls back to Unassigned when templateName is missing", () => {
     render(<ShiftPreferencePanel {...baseProps} />);
-    expect(screen.getByText("STATIONARY")).toBeInTheDocument();
+    expect(screen.getByText("Unassigned")).toBeInTheDocument();
   });
 
   it("renders three vote buttons: Want, Neutral, Don't want", () => {

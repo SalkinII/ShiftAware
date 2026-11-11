@@ -4,14 +4,12 @@ import { Clock, GripVertical } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useCache } from "@/lib/cache/useCache";
 import { unwrapApiResponse } from "@/lib/api-errors";
-import { ShiftType } from "@prisma/client";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 
 interface ShiftTemplate {
   id: string;
   name: string;
-  type: ShiftType;
   durationMinutes: number;
   startTime: string;
   priority: string;
