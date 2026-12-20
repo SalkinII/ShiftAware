@@ -54,6 +54,23 @@ export class AssignmentRepository extends BaseRepository {
     }
   }
 
+  async findByShiftIds(shiftIds: string[]) {
+    return prisma.assignment.findMany({
+      where: { shiftId: { in: shiftIds } },
+      include: { shift: true, teamMember: true },
+    });
+  }
+
+  async findCrossEnvironment(memberIds: string[], excludeEnvironmentId: string) {
+    return prisma.assignment.findMany({
+      where: {
+        teamMemberId: { in: memberIds },
+        shift: { environmentId: { not: excludeEnvironmentId } },
+      },
+      include: { shift: true },
+    });
+  }
+
   async findByEvent(environmentId: string) {
     return this.findAll({ shift: { environmentId } });
   }

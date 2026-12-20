@@ -2,6 +2,13 @@ import { prisma } from "@/lib/db";
 import { BaseRepository } from "./base.repository";
 
 export class EnvironmentRegistrationRepository extends BaseRepository {
+  async findByEnvironment(environmentId: string) {
+    return prisma.environmentRegistration.findMany({
+      where: { environmentId },
+      include: { member: true },
+    });
+  }
+
   async listRegistrations(environmentId: string) {
     try {
       return await prisma.environmentRegistration.findMany({

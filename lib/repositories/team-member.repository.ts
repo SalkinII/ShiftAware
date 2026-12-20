@@ -22,6 +22,14 @@ export class TeamMemberRepository extends BaseRepository {
     }
   }
 
+  async findByAlias(alias: string) {
+    return prisma.teamMember.findUnique({ where: { alias } });
+  }
+
+  async findByIds(ids: string[]) {
+    return prisma.teamMember.findMany({ where: { id: { in: ids } } });
+  }
+
   async findAll(where?: Prisma.TeamMemberWhereInput) {
     try {
       return await prisma.teamMember.findMany({
@@ -213,10 +221,20 @@ export class TeamMemberRepository extends BaseRepository {
   // --- TeamMemberAttribute methods ---
   async getAttributes(memberId: string, environmentId?: string) {
     try {
-      // TODO: Task 7 — filter through EnvironmentAttributeRequirement junction.
-      // Temporarily returns all attributes unfiltered (AttributeDefinition is now festival-scoped).
+      if (!environmentId) {
+        return await prisma.teamMemberAttribute.findMany({
+          where: { memberId },
+          include: { definition: true },
+        });
+      }
+      const requirementDefIds = (
+        await prisma.environmentAttributeRequirement.findMany({
+          where: { environmentId },
+          select: { definitionId: true },
+        })
+      ).map((r) => r.definitionId);
       return await prisma.teamMemberAttribute.findMany({
-        where: { memberId },
+        where: { memberId, definitionId: { in: requirementDefIds } },
         include: { definition: true },
       });
     } catch (error) {

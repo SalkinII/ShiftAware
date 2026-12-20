@@ -180,6 +180,18 @@ export class ShiftRepository extends BaseRepository {
     }
   }
 
+  async findByEnvironmentAndDateRange(environmentId: string, start: Date, end: Date) {
+    return prisma.shift.findMany({
+      where: {
+        environmentId,
+        startTime: { gte: start },
+        endTime: { lte: end },
+      },
+      include: { requiredRoles: true, assignments: { include: { teamMember: true } } },
+      orderBy: { startTime: "asc" },
+    });
+  }
+
   async findByEvent(environmentId: string) {
     try {
       return await prisma.shift.findMany({
