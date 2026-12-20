@@ -83,7 +83,7 @@ Before building a new visual element, check this table. If something fits, use i
 | `ColorStripe`       | Vertical lane color bar          | Any element showing lane or template color identity |
 | `AvatarStack`       | Overlapping gradient avatars     | Displaying multiple assigned members                |
 | `DesirabilityBadge` | Score pill with star icon        | Showing shift desirability score                    |
-| `StatusBadge`       | Event lifecycle status indicator | Header or status display; pulses on active statuses |
+| `StatusBadge`       | Environment lifecycle status indicator | Header or status display; pulses on active statuses |
 | `GlassPanel`        | Frosted glass container          | Sidebars, overlays, property panels                 |
 | `SectionLabel`      | Uppercase section header         | Grouping content within a panel                     |
 | `ProgressBar`       | Horizontal fill bar              | Staffing coverage, preference satisfaction          |
@@ -100,10 +100,10 @@ For new panels, use the `GlassPanel` structure from DESIGN.md §8.
 | `AlgorithmResultsModal`                     | Display algorithm preview results | ✓            | —            |
 | `SwapInterface`                             | Swap request workflow             | —            | ✓            |
 | `ConflictWizard`                            | Conflict detection and resolution | ✓            | —            |
-| `Identity/ProfileDetailCard`                | Member profile card (editable for admins via `editable` prop — alias, avatar, event attributes incl. Availability Window) | ✓ | ✓ |
+| `Identity/ProfileDetailCard`                | Member profile card (editable for admins via `editable` prop — alias, avatar, environment attributes incl. Availability Window) | ✓ | ✓ |
 | `ShiftPropertiesPanel/ShiftPreferencePanel` | Three-state preference toggle (Want/Neutral/Don't want); Neutral deletes the preference | — | ✓ |
 
-Distribution heatmap + analysis (`DistributionControlCenter`, `DistributionHeatmap`, `AnalysisTable`) lives under `app/admin/events/[id]/distribution/components/` — mounted event-scoped in the Team Management "Availability Heatmap" tab, and standalone at `/admin/events/[id]/distribution`. Superseded the old `components/features/AvailabilityHeatmap` (role-only eligibility, no click-to-assign) — that component and `GET /api/members/availability` were deleted.
+Distribution heatmap + analysis (`DistributionControlCenter`, `DistributionHeatmap`, `AnalysisTable`) lives under `app/admin/events/[id]/distribution/components/` — mounted environment-scoped in the Team Management "Availability Heatmap" tab, and standalone at `/admin/events/[id]/distribution`. Superseded the old `components/features/AvailabilityHeatmap` (role-only eligibility, no click-to-assign) — that component and `GET /api/members/availability` were deleted.
 
 ---
 
@@ -147,8 +147,8 @@ These prop patterns must be consistent across all shared and feature components.
 | `color`       | `string`      | Always a resolved hex string. Never a CSS class, Tailwind token, or enum value.                                 |
 | `readOnly`    | `boolean?`    | Standard gate for disabling interactions in shared components (e.g. `LaneCalendarCanvas`, `ShiftBlockNode`).    |
 | `onClose`     | `() => void`  | Panels always receive this. Never manage close state internally inside a panel.                                 |
-| `eventStatus` | `EventStatus` | Passed down from page level. Components never fetch event status themselves.                                    |
-| `eventId`     | `string`      | Always explicit. Only use `useEventContext` (from `@/lib/contexts/EventContext`) when a component is deeply nested and prop-drilling is impractical. |
+| `eventStatus` | `EnvironmentStatus` | Passed down from page level. Components never fetch environment status themselves.                                    |
+| `environmentId`     | `string`      | Always explicit. Only use `useEventContext` (from `@/lib/contexts/EventContext`) when a component is deeply nested and prop-drilling is impractical. |
 
 ---
 

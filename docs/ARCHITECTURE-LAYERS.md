@@ -31,7 +31,7 @@ Database
 - ✅ Call domain functions or repositories (no service layer)
 - ✅ Format response (createSuccessResponse, createErrorResponse)
 - ✅ Create audit logs (`lib/utils/audit`)
-- ✅ Handle complex query logic (event filtering, includes for relations)
+- ✅ Handle complex query logic (environment filtering, includes for relations)
 - ✅ Business validation that crosses layers (uniqueness checks)
 - ❌ **No direct Prisma for core CRUD** (validation/audit snapshots OK)
 
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
 
 **Responsibilities:**
 
-- ✅ Contain business logic / workflows (`allocation`, `swap`, `members`, `event-status`)
+- ✅ Contain business logic / workflows (`allocation`, `swap`, `members`, `environment-status`)
 - ✅ Orchestrate multiple repositories if needed
 - ✅ Handle transactions (future enhancement)
 - ✅ Repository coordination

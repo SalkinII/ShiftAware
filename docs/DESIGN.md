@@ -20,7 +20,7 @@
 | ------------------------ | --------------------------------------------------------------- |
 | Semantic Color Coding    | Every lane type has persistent color identity                   |
 | Progressive Disclosure   | Dense admin data reveals progressively; user views stay minimal |
-| Status-Driven Chromatics | Event lifecycle stages have distinct ambient color shifts       |
+| Status-Driven Chromatics | Environment lifecycle stages have distinct ambient color shifts       |
 | Motion as Feedback       | State changes have purposeful animation (500ms transitions)     |
 
 ---
@@ -61,7 +61,7 @@ To extend the palette: add entries to `LANE_PALETTE` in `lib/utils/palette.ts`.
 
 ### Status Ambient Theming
 
-Applied via `data-event-status` attribute on page wrappers:
+Applied via `data-environment-status` attribute on page wrappers:
 
 | Status               | Background | Accent    | Pulse |
 | -------------------- | ---------- | --------- | ----- |
@@ -203,9 +203,9 @@ Severity badges reuse ConflictWizard badge pattern
 **Structure:** Single chronological list. Each card shows: shift name, date, time, optional preference dot (green = WANT, red = DONT_WANT), and conditionally:
 - Three-state toggle (Want / Neutral / Don't want) — visible only in OPEN_FOR_PREFERENCES status
 - Assignment type badge — if assigned (ALGORITHM / MANUAL)
-- Swap request actions — if assigned and event allows swaps
+- Swap request actions — if assigned and environment allows swaps
 
-Preference-only items (shifts with a preference but no assignment) are hidden when event status is FINALIZED or COMPLETED.
+Preference-only items (shifts with a preference but no assignment) are hidden when environment status is FINALIZED or COMPLETED.
 
 **File:** `app/(routes)/app/calendar/components/MyShiftsList.tsx`
 
@@ -320,7 +320,7 @@ All color is derived from the template, not from CSS. Follow this flow:
 1. Add CSS selector to `globals.css @layer base`:
 
    ```css
-   [data-event-status="NEW_STATUS"] {
+   [data-environment-status="NEW_STATUS"] {
      --status-bg: #tint;
      --status-accent: #accent;
    }
