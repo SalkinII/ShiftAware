@@ -10,9 +10,15 @@ import {
 
 const prisma = new PrismaClient();
 
-const EVENT_NAME = "Starlight Meadow Festival 2026";
-const EVENT_START = new Date("2026-06-20T00:00:00.000Z");
-const EVENT_END = new Date("2026-06-24T23:59:59.000Z");
+const FESTIVAL_NAME = "Starlight Meadow Festival 2026";
+const FESTIVAL_START = new Date("2026-06-20T00:00:00.000Z");
+const FESTIVAL_END = new Date("2026-06-24T23:59:59.000Z");
+
+const ENVIRONMENTS = [
+  { name: "Bar", startDate: FESTIVAL_START, endDate: FESTIVAL_END },
+  { name: "Gate", startDate: FESTIVAL_START, endDate: FESTIVAL_END },
+  { name: "Stage", startDate: FESTIVAL_START, endDate: FESTIVAL_END },
+];
 
 // 10 members — mix JUNIOR/INTERMEDIATE/SENIOR, varied genders
 const memberGenders: Record<string, string> = {
@@ -29,66 +35,16 @@ const memberGenders: Record<string, string> = {
 };
 
 const teamMembers = [
-  {
-    alias: "Bunny",
-    avatarId: "🐰",
-    experienceLevel: "JUNIOR" as const,
-    capabilities: [Role.TEAM_MEMBER],
-  },
-  {
-    alias: "Otter",
-    avatarId: "🦦",
-    experienceLevel: "JUNIOR" as const,
-    capabilities: [Role.TEAM_MEMBER],
-  },
-  {
-    alias: "Chipmunk",
-    avatarId: "🐿️",
-    experienceLevel: "JUNIOR" as const,
-    capabilities: [Role.TEAM_MEMBER],
-  },
-  {
-    alias: "Hedgehog",
-    avatarId: "🦔",
-    experienceLevel: "INTERMEDIATE" as const,
-    capabilities: [Role.TEAM_MEMBER],
-  },
-  {
-    alias: "Squirrel",
-    avatarId: "🐿️",
-    experienceLevel: "INTERMEDIATE" as const,
-    capabilities: [Role.TEAM_MEMBER],
-  },
-  {
-    alias: "Robin",
-    avatarId: "🐦",
-    experienceLevel: "INTERMEDIATE" as const,
-    capabilities: [Role.TEAM_MEMBER],
-  },
-  {
-    alias: "Finch",
-    avatarId: "🐦",
-    experienceLevel: "INTERMEDIATE" as const,
-    capabilities: [Role.TEAM_MEMBER],
-  },
-  {
-    alias: "Duckling",
-    avatarId: "🦆",
-    experienceLevel: "SENIOR" as const,
-    capabilities: [Role.TEAM_MEMBER, Role.SHIFT_LEAD],
-  },
-  {
-    alias: "Wolf",
-    avatarId: "🐺",
-    experienceLevel: "SENIOR" as const,
-    capabilities: [Role.TEAM_MEMBER, Role.SHIFT_LEAD, Role.SUPER],
-  },
-  {
-    alias: "Bear",
-    avatarId: "🐻",
-    experienceLevel: "SENIOR" as const,
-    capabilities: [Role.TEAM_MEMBER, Role.SHIFT_LEAD],
-  },
+  { alias: "Bunny", avatarId: "🐰", experienceLevel: "JUNIOR" as const, capabilities: [Role.TEAM_MEMBER] },
+  { alias: "Otter", avatarId: "🦦", experienceLevel: "JUNIOR" as const, capabilities: [Role.TEAM_MEMBER] },
+  { alias: "Chipmunk", avatarId: "🐿️", experienceLevel: "JUNIOR" as const, capabilities: [Role.TEAM_MEMBER] },
+  { alias: "Hedgehog", avatarId: "🦔", experienceLevel: "INTERMEDIATE" as const, capabilities: [Role.TEAM_MEMBER] },
+  { alias: "Squirrel", avatarId: "🐿️", experienceLevel: "INTERMEDIATE" as const, capabilities: [Role.TEAM_MEMBER] },
+  { alias: "Robin", avatarId: "🐦", experienceLevel: "INTERMEDIATE" as const, capabilities: [Role.TEAM_MEMBER] },
+  { alias: "Finch", avatarId: "🐦", experienceLevel: "INTERMEDIATE" as const, capabilities: [Role.TEAM_MEMBER] },
+  { alias: "Duckling", avatarId: "🦆", experienceLevel: "SENIOR" as const, capabilities: [Role.TEAM_MEMBER, Role.SHIFT_LEAD] },
+  { alias: "Wolf", avatarId: "🐺", experienceLevel: "SENIOR" as const, capabilities: [Role.TEAM_MEMBER, Role.SHIFT_LEAD, Role.SUPER] },
+  { alias: "Bear", avatarId: "🐻", experienceLevel: "SENIOR" as const, capabilities: [Role.TEAM_MEMBER, Role.SHIFT_LEAD] },
 ];
 
 async function resetForSeed() {
@@ -96,16 +52,19 @@ async function resetForSeed() {
   await prisma.assignment.deleteMany();
   await prisma.shiftPreference.deleteMany();
   await prisma.teamMemberAttribute.deleteMany();
+  await prisma.environmentAttributeRequirement.deleteMany();
   await prisma.attributeDefinition.deleteMany();
   await prisma.environmentRegistration.deleteMany();
   await prisma.shiftRole.deleteMany();
   await prisma.shift.deleteMany();
   await prisma.scheduledShift.deleteMany();
   await prisma.environmentTemplate.deleteMany();
+  await prisma.planMarker.deleteMany();
   await prisma.shiftTemplateRole.deleteMany();
   await prisma.shiftTemplate.deleteMany();
   await prisma.environmentConfig.deleteMany();
   await prisma.environment.deleteMany();
+  await prisma.festival.deleteMany();
   await prisma.teamMember.deleteMany();
 }
 
@@ -129,59 +88,97 @@ async function seedTeam() {
   }
 }
 
-async function seedEvent() {
-  const event = await prisma.environment.create({
+async function seedFestivalAndEnvironments() {
+  const festival = await prisma.festival.create({
     data: {
-      name: EVENT_NAME,
-      startDate: EVENT_START,
-      endDate: EVENT_END,
-      status: EnvironmentStatus.OPEN_FOR_PREFERENCES,
-      config: {
-        create: {
-          minShiftsPerPerson: 2,
-          algorithmWeights: {
-            preferenceMatch: 0.35,
-            experienceBalance: 0.25,
-            workloadFairness: 0.15,
-            coreShiftCoverage: 0.05,
-          },
-          balanceThresholds: {},
-          autoAssignUnfilled: true,
-        },
-      },
+      name: FESTIVAL_NAME,
+      startDate: FESTIVAL_START,
+      endDate: FESTIVAL_END,
     },
   });
-  return event;
+
+  const environments = [];
+  for (const env of ENVIRONMENTS) {
+    const created = await prisma.environment.create({
+      data: {
+        festivalId: festival.id,
+        name: env.name,
+        startDate: env.startDate,
+        endDate: env.endDate,
+        status: EnvironmentStatus.OPEN_FOR_PREFERENCES,
+        config: {
+          create: {
+            minShiftsPerPerson: 2,
+            algorithmWeights: {
+              preferenceMatch: 0.35,
+              experienceBalance: 0.25,
+              workloadFairness: 0.15,
+              coreShiftCoverage: 0.05,
+            },
+            balanceThresholds: {},
+            autoAssignUnfilled: true,
+          },
+        },
+      },
+    });
+    environments.push(created);
+  }
+
+  return { festival, environments };
 }
 
-async function seedAttributeDefinitions(environmentId: string) {
+async function seedAttributeDefinitions(festivalId: string) {
   const genderDef = await prisma.attributeDefinition.create({
     data: {
-      environmentId,
+      festivalId,
       name: "gender",
       label: "Gender",
       type: AttributeType.SELECT,
       options: ["FINTA", "M"],
-      required: true,
     },
   });
 
   const canDriveDef = await prisma.attributeDefinition.create({
     data: {
-      environmentId,
+      festivalId,
       name: "can_drive",
       label: "Can Drive",
       type: AttributeType.BOOLEAN,
       options: [],
-      required: false,
     },
   });
 
   return { genderDef, canDriveDef };
 }
 
-// 3 templates: Mobile Night (MOBILE_TEAM), Stationary Day (STATIONARY), Super Shift (SUPER)
-async function seedShiftTemplates() {
+async function seedAttributeRequirements(
+  environments: { id: string; name: string }[],
+  genderDefId: string,
+  canDriveDefId: string,
+) {
+  const bar = environments.find((e) => e.name === "Bar")!;
+  const gate = environments.find((e) => e.name === "Gate")!;
+  const stage = environments.find((e) => e.name === "Stage")!;
+
+  // gender: required by Bar and Stage, not asked by Gate
+  await prisma.environmentAttributeRequirement.create({
+    data: { environmentId: bar.id, definitionId: genderDefId, required: true },
+  });
+  await prisma.environmentAttributeRequirement.create({
+    data: { environmentId: stage.id, definitionId: genderDefId, required: true },
+  });
+
+  // can_drive: required by Gate, optionally asked by Bar, not asked by Stage
+  // — demonstrates "answer once, reuse across environments"
+  await prisma.environmentAttributeRequirement.create({
+    data: { environmentId: gate.id, definitionId: canDriveDefId, required: true },
+  });
+  await prisma.environmentAttributeRequirement.create({
+    data: { environmentId: bar.id, definitionId: canDriveDefId, required: false },
+  });
+}
+
+async function seedShiftTemplates(festivalId: string) {
   const templates = [
     {
       name: "Mobile Night",
@@ -230,6 +227,7 @@ async function seedShiftTemplates() {
     const createdTemplate = await prisma.shiftTemplate.create({
       data: {
         ...data,
+        festivalId,
         requiredRoles: { create: requiredRoles },
       },
     });
@@ -251,7 +249,6 @@ function parseTime(timeStr: string): { hours: number; minutes: number } {
   return { hours, minutes };
 }
 
-// 15 shifts — 3 templates x 5 days, each with templateId
 async function seedShifts(
   environmentId: string,
   templates: {
@@ -266,7 +263,7 @@ async function seedShifts(
   }[],
 ) {
   const shifts = [];
-  const currentDate = new Date(EVENT_START);
+  const currentDate = new Date(FESTIVAL_START);
 
   for (let day = 0; day < 5; day++) {
     const dateStr = new Date(currentDate);
@@ -308,20 +305,21 @@ async function seedShifts(
   return shifts;
 }
 
-async function seedEnvironmentRegistrations(environmentId: string) {
+async function seedEnvironmentRegistrations(environmentId: string, adminAlias?: string) {
   const members = await prisma.teamMember.findMany();
   for (const member of members) {
     await prisma.environmentRegistration.create({
-      data: { environmentId, memberId: member.id, status: "REGISTERED" },
+      data: {
+        environmentId,
+        memberId: member.id,
+        status: "REGISTERED",
+        role: member.alias === adminAlias ? "ADMIN" : "MEMBER",
+      },
     });
   }
 }
 
-async function seedTeamMemberAttributes(
-  environmentId: string,
-  genderDefId: string,
-  canDriveDefId: string,
-) {
+async function seedTeamMemberAttributes(genderDefId: string, canDriveDefId: string) {
   const members = await prisma.teamMember.findMany();
   for (const member of members) {
     const genderValue = memberGenders[member.alias] ?? "FINTA";
@@ -358,7 +356,6 @@ async function seedTeamMemberAttributes(
   }
 }
 
-// 2-4 WANT preferences per member across core shifts
 async function seedPreferences(environmentId: string) {
   const members = await prisma.teamMember.findMany();
   const allShifts = await prisma.shift.findMany({
@@ -412,57 +409,51 @@ async function main() {
   await seedTeam();
   console.log(`✓ Seeded ${teamMembers.length} team members`);
 
-  const event = await seedEvent();
-  console.log(`✓ Seeded event: ${event.name}`);
+  const { festival, environments } = await seedFestivalAndEnvironments();
+  console.log(`✓ Seeded festival: ${festival.name} with ${environments.length} environments`);
 
-  const { genderDef, canDriveDef } = await seedAttributeDefinitions(
-    event.id,
-  );
-  console.log(`✓ Seeded 2 event attribute definitions`);
+  const { genderDef, canDriveDef } = await seedAttributeDefinitions(festival.id);
+  console.log(`✓ Seeded 2 festival-level attribute definitions`);
 
-  const templates = await seedShiftTemplates();
-  console.log(`✓ Seeded ${templates.length} shift templates`);
+  await seedAttributeRequirements(environments, genderDef.id, canDriveDef.id);
+  console.log(`✓ Seeded attribute requirements per environment`);
 
-  await seedEnvironmentTemplates(
-    event.id,
-    templates.map((t) => t.id),
-  );
-  console.log(`✓ Seeded ${templates.length} event-template assignments`);
+  const templates = await seedShiftTemplates(festival.id);
+  console.log(`✓ Seeded ${templates.length} shift templates in the festival library`);
 
   const templatesWithRoles = await prisma.shiftTemplate.findMany({
     where: { id: { in: templates.map((t) => t.id) } },
     include: { requiredRoles: true },
   });
 
-  const shifts = await seedShifts(
-    event.id,
-    templatesWithRoles.map((t) => ({
-      id: t.id,
-      startTime: t.startTime,
-      durationMinutes: t.durationMinutes,
-      type: t.type,
-      priority: ShiftPriority.CORE,
-      desirabilityScore: t.desirabilityScore,
-      capacity: t.capacity,
-      requiredRoles: t.requiredRoles.map((r) => ({
-        role: r.role,
-        count: r.count,
-      })),
-    })),
-  );
-  console.log(`✓ Seeded ${shifts.length} shifts`);
-
-  await seedEnvironmentRegistrations(event.id);
-  const regCount = await prisma.environmentRegistration.count({
-    where: { environmentId: event.id },
-  });
-  console.log(`✓ Seeded ${regCount} event registrations`);
-
-  await seedTeamMemberAttributes(event.id, genderDef.id, canDriveDef.id);
+  await seedTeamMemberAttributes(genderDef.id, canDriveDef.id);
   const attrCount = await prisma.teamMemberAttribute.count();
-  console.log(`✓ Seeded ${attrCount} team member attributes`);
+  console.log(`✓ Seeded ${attrCount} team member attributes (answered once, shared across environments)`);
 
-  await seedPreferences(event.id);
+  for (const env of environments) {
+    await seedEnvironmentTemplates(env.id, templates.map((t) => t.id));
+
+    const shifts = await seedShifts(
+      env.id,
+      templatesWithRoles.map((t) => ({
+        id: t.id,
+        startTime: t.startTime,
+        durationMinutes: t.durationMinutes,
+        type: t.type,
+        priority: ShiftPriority.CORE,
+        desirabilityScore: t.desirabilityScore,
+        capacity: t.capacity,
+        requiredRoles: t.requiredRoles.map((r) => ({ role: r.role, count: r.count })),
+      })),
+    );
+    console.log(`✓ Seeded ${shifts.length} shifts for ${env.name}`);
+
+    await seedEnvironmentRegistrations(env.id, env.name === "Bar" ? "Bunny" : undefined);
+    const regCount = await prisma.environmentRegistration.count({ where: { environmentId: env.id } });
+    console.log(`✓ Seeded ${regCount} registrations for ${env.name}`);
+
+    await seedPreferences(env.id);
+  }
   const prefCount = await prisma.shiftPreference.count();
   console.log(`✓ Seeded ${prefCount} preferences`);
 
