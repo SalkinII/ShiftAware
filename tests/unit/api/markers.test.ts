@@ -4,8 +4,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/lib/auth", () => ({ isAuthenticated: vi.fn().mockResolvedValue(true) }));
-vi.mock("@/lib/domain/event-status", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/domain/event-status")>("@/lib/domain/event-status");
+vi.mock("@/lib/domain/environment-status", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/domain/environment-status")>("@/lib/domain/environment-status");
   return { ...actual, assertEnvironmentStatusAllows: vi.fn() };
 });
 vi.mock("@/lib/repositories/marker.repository", () => ({
@@ -36,7 +36,7 @@ describe("POST /api/markers", () => {
   it("rejects when the event status disallows shift mutation", async () => {
     const { isAuthenticated } = await import("@/lib/auth");
     vi.mocked(isAuthenticated).mockResolvedValue(true);
-    const { assertEnvironmentStatusAllows, StatusGuardError } = await import("@/lib/domain/event-status");
+    const { assertEnvironmentStatusAllows, StatusGuardError } = await import("@/lib/domain/environment-status");
     (assertEnvironmentStatusAllows as any).mockRejectedValueOnce(new StatusGuardError("locked"));
     const { POST } = await import("@/app/api/markers/route");
     const req = new Request("http://localhost/api/markers", {

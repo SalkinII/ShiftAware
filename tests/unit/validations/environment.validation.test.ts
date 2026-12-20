@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { updateEventSchema } from "@/lib/validations/environment";
+import { updateEnvironmentSchema } from "@/lib/validations/environment";
 
-describe("updateEventSchema", () => {
+describe("updateEnvironmentSchema", () => {
   it("accepts valid partial update with only name", () => {
-    const result = updateEventSchema.safeParse({
+    const result = updateEnvironmentSchema.safeParse({
       id: "clxxxxxxxxxxxxxxxxxxxxxxxxx",
       name: "Updated Event",
     });
@@ -11,7 +11,7 @@ describe("updateEventSchema", () => {
   });
 
   it("accepts valid update with both dates in correct order", () => {
-    const result = updateEventSchema.safeParse({
+    const result = updateEnvironmentSchema.safeParse({
       id: "clxxxxxxxxxxxxxxxxxxxxxxxxx",
       startDate: "2026-06-01",
       endDate: "2026-06-03",
@@ -20,7 +20,7 @@ describe("updateEventSchema", () => {
   });
 
   it("rejects update where endDate is before startDate", () => {
-    const result = updateEventSchema.safeParse({
+    const result = updateEnvironmentSchema.safeParse({
       id: "clxxxxxxxxxxxxxxxxxxxxxxxxx",
       startDate: "2026-06-05",
       endDate: "2026-06-01",
@@ -33,7 +33,7 @@ describe("updateEventSchema", () => {
   });
 
   it("accepts update with only startDate (no cross-field check needed)", () => {
-    const result = updateEventSchema.safeParse({
+    const result = updateEnvironmentSchema.safeParse({
       id: "clxxxxxxxxxxxxxxxxxxxxxxxxx",
       startDate: "2026-06-05",
     });
@@ -41,7 +41,7 @@ describe("updateEventSchema", () => {
   });
 
   it("rejects empty id", () => {
-    const result = updateEventSchema.safeParse({
+    const result = updateEnvironmentSchema.safeParse({
       id: "",
       name: "Test",
     });

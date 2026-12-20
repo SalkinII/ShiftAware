@@ -33,7 +33,7 @@ vi.mock("@/lib/db", () => {
   };
 });
 
-vi.mock("@/lib/domain/event-status", () => ({
+vi.mock("@/lib/domain/environment-status", () => ({
   assertEnvironmentStatusAllows: vi.fn(),
 }));
 

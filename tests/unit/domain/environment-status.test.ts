@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, it, expect, vi } from "vitest";
-import { assertEnvironmentStatusAllows, StatusGuardError, canRunAlgorithm } from "@/lib/domain/event-status";
+import { assertEnvironmentStatusAllows, StatusGuardError, canRunAlgorithm } from "@/lib/domain/environment-status";
 
 vi.mock("@/lib/db", () => ({
   prisma: { environment: { findUnique: vi.fn() } },

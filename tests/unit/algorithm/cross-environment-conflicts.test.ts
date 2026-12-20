@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { seedCrossEventConflicts } from "@/lib/algorithm/cross-event-conflicts";
+import { seedCrossEventConflicts } from "@/lib/algorithm/cross-environment-conflicts";
 import type { ShiftWithRelations } from "@/lib/algorithm/types";
 
 function makeShift(id: string, environmentId: string): ShiftWithRelations {
