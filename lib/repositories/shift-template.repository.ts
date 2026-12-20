@@ -32,37 +32,22 @@ export class ShiftTemplateRepository extends BaseRepository {
     }
   }
 
-  async findForEvent(eventId: string, includeGlobal: boolean) {
+  async findForFestival(festivalId: string) {
     try {
-      let where: Prisma.ShiftTemplateWhereInput;
-
-      if (includeGlobal) {
-        const assignments = await prisma.eventTemplate.findMany({
-          where: { eventId },
-          select: { templateId: true },
-        });
-        const assignedIds = assignments.map((a) => a.templateId);
-        where = {
-          OR: [{ id: { in: assignedIds } }, { eventId }],
-        };
-      } else {
-        where = { eventId };
-      }
-
       return await prisma.shiftTemplate.findMany({
-        where,
+        where: { festivalId },
         include: { requiredRoles: true },
         orderBy: { createdAt: "desc" },
       });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to fetch event templates");
+      throw this.handlePrismaError(error, "Failed to fetch festival templates");
     }
   }
 
   async findGlobal() {
     try {
       return await prisma.shiftTemplate.findMany({
-        where: { eventId: null },
+        where: { festivalId: null },
         include: { requiredRoles: true },
         orderBy: { createdAt: "desc" },
       });
@@ -112,10 +97,10 @@ export class ShiftTemplateRepository extends BaseRepository {
     }
   }
 
-  async createScheduledShift(templateId: string, eventId: string, date: Date) {
+  async createScheduledShift(templateId: string, environmentId: string, date: Date) {
     try {
       return await prisma.scheduledShift.create({
-        data: { templateId, eventId, date },
+        data: { templateId, environmentId, date },
       });
     } catch (error) {
       throw this.handlePrismaError(error, "Failed to create scheduled shift");

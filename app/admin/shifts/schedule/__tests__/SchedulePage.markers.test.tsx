@@ -13,17 +13,17 @@ vi.mock("next/dynamic", () => ({
     return <div data-testid="lane-canvas" />;
   },
 }));
-vi.mock("@/lib/contexts/EventContext", () => ({
-  useEventContext: () => ({
-    selectedEventId: "evt-1",
-    selectedEvent: {
+vi.mock("@/lib/contexts/EnvironmentContext", () => ({
+  useEnvironmentContext: () => ({
+    selectedEnvironmentId: "evt-1",
+    selectedEnvironment: {
       id: "evt-1",
       name: "Test Event",
       status: "OPEN_FOR_PREFERENCES",
       startDate: "2026-06-01T00:00:00Z",
       endDate: "2026-06-05T00:00:00Z",
     },
-    refreshEvents: vi.fn(),
+    refreshEnvironments: vi.fn(),
   }),
 }));
 vi.mock("@/lib/cache/useCache", () => ({
@@ -58,11 +58,11 @@ vi.mock(
   "@/components/features/LaneCalendar/sidebar/ShiftPropertiesPanel",
   () => ({ ShiftPropertiesPanel: () => null }),
 );
-vi.mock("@/lib/domain/event-status", () => ({
+vi.mock("@/lib/domain/environment-status", () => ({
   canMutateShifts: () => true,
   canShowSwapPanel: () => true,
 }));
-vi.mock("@/lib/validations/event-transition", () => ({
+vi.mock("@/lib/validations/environment-transition", () => ({
   getNextStatus: () => null,
   getPreviousStatus: () => null,
 }));

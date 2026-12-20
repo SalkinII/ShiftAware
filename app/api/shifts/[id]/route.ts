@@ -9,7 +9,7 @@ import {
   createNotFoundResponse,
 } from "@/lib/api-errors";
 import { ShiftRepository } from "@/lib/repositories/shift.repository";
-import { assertEventStatusAllows } from "@/lib/domain/event-status";
+import { assertEnvironmentStatusAllows } from "@/lib/domain/environment-status";
 
 const shiftRepo = new ShiftRepository();
 
@@ -48,7 +48,7 @@ export const PUT = withAuth(withErrorHandling(async (request: Request,
   };
 
   const existingShift = await shiftRepo.findById(id);
-  await assertEventStatusAllows(existingShift.eventId, "SHIFT_MUTATE");
+  await assertEnvironmentStatusAllows(existingShift.environmentId, "SHIFT_MUTATE");
   const shift = await shiftRepo.updateWithRoles(
     id,
     shiftData,
@@ -80,7 +80,7 @@ export const DELETE = withAuth(withErrorHandling(async (request: Request,
   }
 
   const existing = await shiftRepo.findById(shiftId);
-  await assertEventStatusAllows(existing.eventId, "SHIFT_MUTATE");
+  await assertEnvironmentStatusAllows(existing.environmentId, "SHIFT_MUTATE");
   await shiftRepo.cascadeDelete(shiftId);
 
   await createAuditLog({

@@ -5,11 +5,11 @@ import { LogOut, Menu, X } from "lucide-react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { isAdminClient } from "@/lib/auth-client";
-import { EventSelector } from "@/components/ui/EventSelector";
+import { EnvironmentSelector } from "@/components/ui/EnvironmentSelector";
 import {
-  useEventContext,
-  formatEventDateRange,
-} from "@/lib/contexts/EventContext";
+  useEnvironmentContext,
+  formatEnvironmentDateRange,
+} from "@/lib/contexts/EnvironmentContext";
 import { useMemberContext } from "@/lib/hooks/useMemberContext";
 import {
   EMOJI_ADMIN,
@@ -31,11 +31,11 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
   const { selectedMember } = useMemberContext();
   const isAdminRoute = pathname?.startsWith("/admin");
   const {
-    selectedEventId,
-    events,
-    setSelectedEventId,
-    loading: eventsLoading,
-  } = useEventContext(isAdminRoute);
+    selectedEnvironmentId,
+    environments,
+    setSelectedEnvironmentId,
+    loading: environmentsLoading,
+  } = useEnvironmentContext();
 
   useEffect(() => {
     setIsAdmin(isAdminClient());
@@ -56,8 +56,8 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
       const res = await fetch("/api/auth/logout", { method: "POST" });
       if (res.ok) {
         localStorage.removeItem("selectedMemberId");
-        localStorage.removeItem("selectedEventId");
-        localStorage.removeItem("adminSelectedEventId");
+        localStorage.removeItem("selectedEnvironmentId");
+        localStorage.removeItem("adminSelectedEnvironmentId");
         router.push("/login");
       }
     } catch (error) {
@@ -91,14 +91,14 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
           </h1>
         </div>
 
-        {/* Center: Event Selector (admin only) */}
-        {isAdminRoute && !eventsLoading && (
+        {/* Center: Environment Selector (admin only) */}
+        {isAdminRoute && !environmentsLoading && (
           <div className="hidden md:flex items-center">
-            <EventSelector
-              events={events}
-              selectedEventId={selectedEventId}
-              onSelect={setSelectedEventId}
-              placeholder="Select event..."
+            <EnvironmentSelector
+              environments={environments}
+              selectedEnvironmentId={selectedEnvironmentId}
+              onSelect={setSelectedEnvironmentId}
+              placeholder="Select environment..."
             />
           </div>
         )}
@@ -154,9 +154,9 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
       <MobileSidebar
         isOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
-        events={events}
-        selectedEventId={selectedEventId}
-        onSelectEvent={setSelectedEventId}
+        environments={environments}
+        selectedEnvironmentId={selectedEnvironmentId}
+        onSelectEvent={setSelectedEnvironmentId}
       />
     </>
   );
@@ -166,20 +166,20 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
 function MobileSidebar({
   isOpen,
   onClose,
-  events,
-  selectedEventId,
+  environments,
+  selectedEnvironmentId,
   onSelectEvent,
 }: {
   isOpen: boolean;
   onClose: () => void;
-  events: any[];
-  selectedEventId: string | null;
+  environments: any[];
+  selectedEnvironmentId: string | null;
   onSelectEvent: (id: string) => void;
 }) {
   const pathname = usePathname();
   const [isAdmin, setIsAdmin] = useState(false);
-  const { selectedEvent: event, loading: eventLoading } =
-    useEventContext(false);
+  const { selectedEnvironment: environment, loading: environmentLoading } =
+    useEnvironmentContext();
 
   useEffect(() => {
     setIsAdmin(isAdminClient());
@@ -196,7 +196,7 @@ function MobileSidebar({
 
   // Admin navigation items (matching AdminSidebar)
   const adminNavItems = [
-    { label: "Event Setup", href: "/admin/setup", icon: "⚙️" },
+    { label: "Environment Setup", href: "/admin/setup", icon: "⚙️" },
     { label: "Shift Schedule", href: "/admin/shifts/schedule", icon: "📅" },
     { label: "Team Management", href: "/admin/team", icon: "👥" },
     { label: "Audit Log", href: "/admin/audit", icon: "📜" },
@@ -252,19 +252,19 @@ function MobileSidebar({
         </div>
 
         {/* Event selector — admin only */}
-        {isInAdminSection && events.length > 0 && (
+        {isInAdminSection && environments.length > 0 && (
           <div>
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-4 mb-3">
-              Active Event
+              Active Environment
             </p>
             <div className="px-4">
-              <EventSelector
-                events={events}
-                selectedEventId={selectedEventId}
+              <EnvironmentSelector
+                environments={environments}
+                selectedEnvironmentId={selectedEnvironmentId}
                 onSelect={(id) => {
                   if (id) onSelectEvent(id);
                 }}
-                placeholder="Select event..."
+                placeholder="Select environment..."
                 className="w-full"
               />
             </div>
@@ -308,35 +308,35 @@ function MobileSidebar({
           }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider opacity-80 mb-1">
-            {isInAdminSection ? "Admin Mode" : "Current Event"}
+            {isInAdminSection ? "Admin Mode" : "Current Environment"}
           </p>
           {isInAdminSection ? (
-            eventLoading ? (
+            environmentLoading ? (
               <div className="h-4 w-32 bg-white/20 rounded animate-pulse" />
-            ) : event ? (
-              <p className="text-sm font-semibold truncate">{event.name}</p>
+            ) : environment ? (
+              <p className="text-sm font-semibold truncate">{environment.name}</p>
             ) : (
               <p className="text-sm font-semibold truncate opacity-70">
-                No event
+                No environment
               </p>
             )
-          ) : eventLoading ? (
+          ) : environmentLoading ? (
             <div className="h-4 w-32 bg-white/20 rounded animate-pulse" />
-          ) : event ? (
+          ) : environment ? (
             <>
-              <p className="text-sm font-semibold truncate">{event.name}</p>
+              <p className="text-sm font-semibold truncate">{environment.name}</p>
               <div className="mt-3 flex items-center justify-between">
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/20 capitalize">
-                  {event.status.toLowerCase().replace("_", " ")}
+                  {environment.status.toLowerCase().replace("_", " ")}
                 </span>
                 <span className="text-[10px] opacity-80 italic">
-                  {formatEventDateRange(event.startDate, event.endDate)}
+                  {formatEnvironmentDateRange(environment.startDate, environment.endDate)}
                 </span>
               </div>
             </>
           ) : (
             <p className="text-sm font-semibold truncate opacity-70">
-              No event
+              No environment
             </p>
           )}
         </div>

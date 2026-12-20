@@ -12,11 +12,10 @@ const templateRepo = new ShiftTemplateRepository();
 
 export const GET = withAuth(withErrorHandling(async (request: Request) => {
   const { searchParams } = new URL(request.url);
-  const eventId = searchParams.get("eventId") || undefined;
-  const includeGlobal = searchParams.get("includeGlobal") !== "false";
+  const festivalId = searchParams.get("festivalId") || undefined;
 
-  const templates = eventId
-    ? await templateRepo.findForEvent(eventId, includeGlobal !== false)
+  const templates = festivalId
+    ? await templateRepo.findForFestival(festivalId)
     : await templateRepo.findGlobal();
 
   return createSuccessResponse(templates);
@@ -26,11 +25,11 @@ export const POST = withAuth(withErrorHandling(async (request: Request) => {
   const body = await request.json();
   const validated = shiftTemplateSchema.parse(body);
 
-  const { requiredRoles, eventId, ...templateData } = validated;
+  const { requiredRoles, festivalId, ...templateData } = validated;
 
   const template = await templateRepo.create({
     ...templateData,
-    ...(eventId ? { event: { connect: { id: eventId } } } : {}),
+    ...(festivalId ? { festival: { connect: { id: festivalId } } } : {}),
     requiredRoles: {
       create: requiredRoles,
     },

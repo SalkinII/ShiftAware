@@ -2,7 +2,7 @@
  * Data migration: Copy TeamMember.genderRole values into TeamMemberAttribute.
  *
  * For each event:
- * 1. Ensure an EventAttributeDefinition(name="gender") exists
+ * 1. Ensure an AttributeDefinition(name="gender") exists
  * 2. For each registered member, create a TeamMemberAttribute with their genderRole value
  *
  * Run BEFORE the schema migration that removes genderRole.
@@ -16,19 +16,19 @@ async function main() {
   console.log("Starting genderRole data migration...");
 
   // Get all events
-  const events = await prisma.event.findMany();
+  const events = await prisma.environment.findMany();
   console.log(`Found ${events.length} events`);
 
   for (const event of events) {
     // Ensure "gender" attribute definition exists for this event
-    let genderDef = await prisma.eventAttributeDefinition.findFirst({
-      where: { eventId: event.id, name: "gender" },
+    let genderDef = await prisma.attributeDefinition.findFirst({
+      where: { environmentId: event.id, name: "gender" },
     });
 
     if (!genderDef) {
-      genderDef = await prisma.eventAttributeDefinition.create({
+      genderDef = await prisma.attributeDefinition.create({
         data: {
-          eventId: event.id,
+          environmentId: event.id,
           name: "gender",
           label: "Gender",
           type: "SELECT",
@@ -42,8 +42,8 @@ async function main() {
     }
 
     // Get all registered members for this event
-    const registrations = await prisma.eventRegistration.findMany({
-      where: { eventId: event.id },
+    const registrations = await prisma.environmentRegistration.findMany({
+      where: { environmentId: event.id },
       include: { member: true },
     });
 

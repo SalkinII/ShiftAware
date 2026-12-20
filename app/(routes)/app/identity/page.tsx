@@ -5,21 +5,21 @@ import { useRouter } from "next/navigation";
 import { User, Plus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { useEventContext } from "@/lib/contexts/EventContext";
+import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { MemberList } from "./components/MemberList";
 import { CreateProfileForm } from "./components/CreateProfileForm";
-import { EventSelectionStep } from "./components/EventSelectionStep";
+import { EnvironmentSelectionStep } from "./components/EnvironmentSelectionStep";
 import { AttributePromptModal } from "@/components/features/Identity/AttributePromptModal";
 import { getMissingAttributes } from "@/lib/utils/attribute-check";
 
 export default function IdentityPage() {
   const router = useRouter();
-  const { setSelectedEventId: setContextEventId } = useEventContext();
+  const { setSelectedEnvironmentId: setContextEventId } = useEnvironmentContext();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
-  const [showEventSelection, setShowEventSelection] = useState(false);
+  const [showEnvironmentSelection, setShowEnvironmentSelection] = useState(false);
   const [showAttributeModal, setShowAttributeModal] = useState(false);
-  const [pendingEventId, setPendingEventId] = useState<string | null>(null);
+  const [pendingEnvironmentId, setPendingEventId] = useState<string | null>(null);
   const [missingDefinitions, setMissingDefinitions] = useState<any[]>([]);
   const [initialAttributeValues, setInitialAttributeValues] = useState<
     Record<string, unknown>
@@ -27,24 +27,24 @@ export default function IdentityPage() {
 
   const handleSelectMember = (memberId: string) => {
     setSelectedMemberId(memberId);
-    setShowEventSelection(true);
+    setShowEnvironmentSelection(true);
   };
 
-  const proceedToCalendar = (eventId: string) => {
+  const proceedToCalendar = (environmentId: string) => {
     if (selectedMemberId) {
       localStorage.setItem("selectedMemberId", selectedMemberId);
-      setContextEventId(eventId);
+      setContextEventId(environmentId);
       router.push("/app/calendar");
     }
   };
 
-  const handleEventSelected = async (eventId: string) => {
+  const handleEnvironmentSelected = async (environmentId: string) => {
     if (!selectedMemberId) return;
 
     try {
       const [defRes, valuesRes] = await Promise.all([
-        fetch(`/api/events/${eventId}/attributes`),
-        fetch(`/api/members/${selectedMemberId}/attributes?eventId=${eventId}`),
+        fetch(`/api/environments/${environmentId}/attributes`),
+        fetch(`/api/members/${selectedMemberId}/attributes?environmentId=${environmentId}`),
       ]);
 
       const defData = defRes.ok ? await defRes.json() : { data: [] };
@@ -65,25 +65,25 @@ export default function IdentityPage() {
         }
         setMissingDefinitions(missing);
         setInitialAttributeValues(initial);
-        setPendingEventId(eventId);
+        setPendingEventId(environmentId);
         setShowAttributeModal(true);
       } else {
-        proceedToCalendar(eventId);
+        proceedToCalendar(environmentId);
       }
     } catch {
-      proceedToCalendar(eventId);
+      proceedToCalendar(environmentId);
     }
   };
 
   const handleAttributeSubmit = async (attributes: Record<string, unknown>) => {
-    if (!selectedMemberId || !pendingEventId) return;
+    if (!selectedMemberId || !pendingEnvironmentId) return;
 
     for (const [key, value] of Object.entries(attributes)) {
       await fetch(`/api/members/${selectedMemberId}/attributes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          eventId: pendingEventId,
+          environmentId: pendingEnvironmentId,
           key,
           value,
         }),
@@ -93,12 +93,12 @@ export default function IdentityPage() {
     setShowAttributeModal(false);
     setPendingEventId(null);
     setMissingDefinitions([]);
-    proceedToCalendar(pendingEventId);
+    proceedToCalendar(pendingEnvironmentId);
   };
 
   const handleBackToMemberSelection = () => {
     setSelectedMemberId(null);
-    setShowEventSelection(false);
+    setShowEnvironmentSelection(false);
   };
 
   const handleCreateProfile = async (profileData: any) => {
@@ -113,10 +113,10 @@ export default function IdentityPage() {
         const data = await res.json();
         const newMemberId = data.data.id;
 
-        // If eventId provided, create registration
-        if (profileData.eventId) {
+        // If environmentId provided, create registration
+        if (profileData.environmentId) {
           const regRes = await fetch(
-            `/api/events/${profileData.eventId}/registrations`,
+            `/api/environments/${profileData.environmentId}/registrations`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -138,7 +138,7 @@ export default function IdentityPage() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                  eventId: profileData.eventId,
+                  environmentId: profileData.environmentId,
                   key,
                   value,
                 }),
@@ -149,7 +149,7 @@ export default function IdentityPage() {
 
         setSelectedMemberId(newMemberId);
         setShowCreateForm(false);
-        setShowEventSelection(true);
+        setShowEnvironmentSelection(true);
       } else {
         const error = await res.json();
         console.error("Failed to create profile:", error);
@@ -164,7 +164,7 @@ export default function IdentityPage() {
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="w-full max-w-4xl space-y-6">
-        {!showEventSelection ? (
+        {!showEnvironmentSelection ? (
           <>
             <div className="text-center">
               <div className="flex items-center justify-center mb-4">
@@ -215,9 +215,9 @@ export default function IdentityPage() {
           </>
         ) : (
           <>
-            <EventSelectionStep
+            <EnvironmentSelectionStep
               memberId={selectedMemberId!}
-              onEventSelected={handleEventSelected}
+              onEnvironmentSelected={handleEnvironmentSelected}
               onBack={handleBackToMemberSelection}
             />
             {showAttributeModal && missingDefinitions.length > 0 && (

@@ -3,7 +3,7 @@ import { withAuth } from "@/lib/api/withAuth";
 import { updateMarkerSchema } from "@/lib/validations/marker";
 import { createSuccessResponse } from "@/lib/api-errors";
 import { MarkerRepository } from "@/lib/repositories/marker.repository";
-import { assertEventStatusAllows } from "@/lib/domain/event-status";
+import { assertEnvironmentStatusAllows } from "@/lib/domain/environment-status";
 
 const markerRepo = new MarkerRepository();
 
@@ -16,7 +16,7 @@ export const PATCH = withAuth(withErrorHandling(async (
   const validated = updateMarkerSchema.parse({ ...body, id });
 
   const existing = await markerRepo.findById(id);
-  await assertEventStatusAllows(existing.eventId, "SHIFT_MUTATE");
+  await assertEnvironmentStatusAllows(existing.environmentId, "SHIFT_MUTATE");
 
   const { id: _id, ...updateData } = validated;
   const marker = await markerRepo.update(id, {
@@ -34,7 +34,7 @@ export const DELETE = withAuth(withErrorHandling(async (
 ) => {
   const { id } = await params;
   const existing = await markerRepo.findById(id);
-  await assertEventStatusAllows(existing.eventId, "SHIFT_MUTATE");
+  await assertEnvironmentStatusAllows(existing.environmentId, "SHIFT_MUTATE");
   await markerRepo.delete(id);
   return createSuccessResponse({ success: true });
 }));

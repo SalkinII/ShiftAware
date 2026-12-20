@@ -15,7 +15,7 @@ vi.mock("@/components/ui/Toast", () => ({
 vi.mock("@/components/features/Identity/ProfileDetailCard", () => ({
   ProfileDetailCard: () => null,
 }));
-vi.mock("@/lib/domain/event-status", () => ({
+vi.mock("@/lib/domain/environment-status", () => ({
   canManuallyAssign: () => false,
   canMutateShifts: () => false,
 }));

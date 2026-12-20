@@ -21,7 +21,7 @@ import {
   enforceBalanceReservation,
 } from "./rule-validator";
 import { canAssign } from "./can-assign";
-import { seedCrossEventConflicts, type CrossEventAssignment } from "./cross-event-conflicts";
+import { seedCrossEventConflicts, type CrossEventAssignment } from "./cross-environment-conflicts";
 
 const DEFAULT_WEIGHTS: AlgorithmWeights = {
   preferenceMatch: 0.7,

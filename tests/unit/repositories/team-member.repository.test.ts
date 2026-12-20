@@ -207,9 +207,9 @@ describe("TeamMemberRepository", () => {
     expect(prisma.teamMember.findUnique).toHaveBeenCalledWith({
       where: { id: "member-1" },
       include: {
-        eventRegistrations: {
+        environmentRegistrations: {
           include: {
-            event: {
+            environment: {
               include: { config: true },
             },
           },
@@ -238,7 +238,7 @@ describe("TeamMemberRepository", () => {
         updatedAt: new Date(),
         definition: {
           id: "def-1",
-          eventId: "event-1",
+          environmentId: "event-1",
           name: "T-Shirt Size",
           type: "SELECT" as const,
         },
@@ -258,7 +258,7 @@ describe("TeamMemberRepository", () => {
     });
   });
 
-  it("should get member attributes filtered by eventId", async () => {
+  it("should get member attributes filtered by environmentId", async () => {
     const mockAttributes = [
       {
         id: "attr-1",
@@ -269,7 +269,7 @@ describe("TeamMemberRepository", () => {
         updatedAt: new Date(),
         definition: {
           id: "def-1",
-          eventId: "event-1",
+          environmentId: "event-1",
           name: "T-Shirt Size",
           type: "SELECT" as const,
         },
@@ -284,7 +284,7 @@ describe("TeamMemberRepository", () => {
 
     expect(result).toEqual(mockAttributes);
     expect(prisma.teamMemberAttribute.findMany).toHaveBeenCalledWith({
-      where: { memberId: "member-1", definition: { eventId: "event-1" } },
+      where: { memberId: "member-1", definition: { environmentId: "event-1" } },
       include: { definition: true },
     });
   });
@@ -292,7 +292,7 @@ describe("TeamMemberRepository", () => {
   it("should find attribute definition", async () => {
     const mockDefinition = {
       id: "def-1",
-      eventId: "event-1",
+      environmentId: "event-1",
       name: "Dietary Requirements",
       type: "TEXT" as const,
       label: "Dietary Requirements",
@@ -302,7 +302,7 @@ describe("TeamMemberRepository", () => {
       updatedAt: new Date(),
     };
 
-    vi.mocked(prisma.eventAttributeDefinition.findFirst).mockResolvedValue(
+    vi.mocked(prisma.attributeDefinition.findFirst).mockResolvedValue(
       mockDefinition,
     );
 
@@ -312,8 +312,8 @@ describe("TeamMemberRepository", () => {
     );
 
     expect(result).toEqual(mockDefinition);
-    expect(prisma.eventAttributeDefinition.findFirst).toHaveBeenCalledWith({
-      where: { eventId: "event-1", name: "Dietary Requirements" },
+    expect(prisma.attributeDefinition.findFirst).toHaveBeenCalledWith({
+      where: { environmentId: "event-1", name: "Dietary Requirements" },
     });
   });
 
@@ -327,7 +327,7 @@ describe("TeamMemberRepository", () => {
       updatedAt: new Date(),
       definition: {
         id: "def-1",
-        eventId: "event-1",
+        environmentId: "event-1",
         name: "Dietary Requirements",
         type: "TEXT" as const,
       },
@@ -367,14 +367,14 @@ describe("TeamMemberRepository", () => {
 
     const result = await repo.findAll({
       isActive: true,
-      eventRegistrations: { some: { eventId: "event-1" } },
+      environmentRegistrations: { some: { environmentId: "event-1" } },
     });
 
     expect(vi.mocked(prisma.teamMember.findMany)).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           isActive: true,
-          eventRegistrations: { some: { eventId: "event-1" } },
+          environmentRegistrations: { some: { environmentId: "event-1" } },
         },
       }),
     );
@@ -382,15 +382,15 @@ describe("TeamMemberRepository", () => {
   });
 
   it("should find all members with includes", async () => {
-    const mockMembers = [{ id: "m1", alias: "alice", eventRegistrations: [] }];
+    const mockMembers = [{ id: "m1", alias: "alice", environmentRegistrations: [] }];
     vi.mocked(prisma.teamMember.findMany).mockResolvedValue(mockMembers as any);
 
     const result = await repo.findAllWithIncludes(
       { isActive: true },
       {
-        eventRegistrations: { where: { eventId: "event-1" } },
+        environmentRegistrations: { where: { environmentId: "event-1" } },
         attributes: {
-          where: { definition: { eventId: "event-1" } },
+          where: { definition: { environmentId: "event-1" } },
           include: { definition: true },
         },
       },
@@ -400,7 +400,7 @@ describe("TeamMemberRepository", () => {
       expect.objectContaining({
         where: { isActive: true },
         include: expect.objectContaining({
-          eventRegistrations: { where: { eventId: "event-1" } },
+          environmentRegistrations: { where: { environmentId: "event-1" } },
         }),
       }),
     );
@@ -543,7 +543,7 @@ describe("TeamMemberRepository", () => {
 
       const mockTx = {
         eventRegistration: {
-          findMany: vi.fn().mockResolvedValue([{ eventId: "event-1" }]),
+          findMany: vi.fn().mockResolvedValue([{ environmentId: "event-1" }]),
           delete: vi.fn().mockResolvedValue({}),
         },
         swapRequest: {
@@ -565,14 +565,14 @@ describe("TeamMemberRepository", () => {
       expect(result.isActive).toBe(false);
 
       expect(mockTx.eventRegistration.findMany).toHaveBeenCalledWith({
-        where: { memberId, event: { status: { not: "COMPLETED" } } },
-        select: { eventId: true },
+        where: { memberId, environment: { status: { not: "COMPLETED" } } },
+        select: { environmentId: true },
       });
 
       expect(mockTx.swapRequest.findMany).toHaveBeenCalledWith({
         where: {
           requesterId: memberId,
-          fromAssignment: { shift: { eventId: "event-1" } },
+          fromAssignment: { shift: { environmentId: "event-1" } },
         },
         select: { id: true },
       });
@@ -585,13 +585,13 @@ describe("TeamMemberRepository", () => {
       });
 
       expect(mockTx.assignment.deleteMany).toHaveBeenCalledWith({
-        where: { teamMemberId: memberId, shift: { eventId: "event-1" } },
+        where: { teamMemberId: memberId, shift: { environmentId: "event-1" } },
       });
       expect(mockTx.shiftPreference.deleteMany).toHaveBeenCalledWith({
-        where: { teamMemberId: memberId, shift: { eventId: "event-1" } },
+        where: { teamMemberId: memberId, shift: { environmentId: "event-1" } },
       });
       expect(mockTx.eventRegistration.delete).toHaveBeenCalledWith({
-        where: { memberId_eventId: { memberId, eventId: "event-1" } },
+        where: { memberId_environmentId: { memberId, environmentId: "event-1" } },
       });
 
       expect(mockTx.teamMember.update).toHaveBeenCalledWith({
@@ -604,7 +604,7 @@ describe("TeamMemberRepository", () => {
       const memberId = "member-no-swaps";
       const mockTx = {
         eventRegistration: {
-          findMany: vi.fn().mockResolvedValue([{ eventId: "event-1" }]),
+          findMany: vi.fn().mockResolvedValue([{ environmentId: "event-1" }]),
           delete: vi.fn().mockResolvedValue({}),
         },
         swapRequest: {
