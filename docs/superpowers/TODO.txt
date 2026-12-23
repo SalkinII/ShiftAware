@@ -7,7 +7,7 @@ Bugs:
 TypeError: (intermediate value).includes is not a function
 
 -Open defects, not yet fixed:
-- A config save without algorithm weights stores an empty object, so a later run has no weights. This is the most important one. I'd fix it.
+- [x] A config save without algorithm weights stores an empty object, so a later run has no weights. This is the most important one. I'd fix it.
 
 - Conflict reassignment locks only the target trade and never checks the moved booking's trade. This predates my work.
 
