@@ -22,11 +22,7 @@ import {
 } from "./rule-validator";
 import { canAssign } from "./can-assign";
 import { seedCrossEventConflicts, type CrossEventAssignment } from "./cross-event-conflicts";
-
-const DEFAULT_WEIGHTS: AlgorithmWeights = {
-  preferenceMatch: 0.7,
-  workloadFairness: 0.3,
-};
+import { resolveAlgorithmWeights } from "./weights";
 
 /**
  * Fisher-Yates shuffle. Randomizes iteration/tie-break order so the same
@@ -94,7 +90,7 @@ export async function runAssignmentAlgorithm(
   },
 ): Promise<AlgorithmResult> {
   const random = eventConfig.random ?? Math.random;
-  const weights = eventConfig.weights || DEFAULT_WEIGHTS;
+  const weights = resolveAlgorithmWeights(eventConfig.weights);
   const minRestMs = eventConfig.minRestMs ?? 15 * 60 * 1000;
   const maxShiftsPerPerson = eventConfig.maxShiftsPerPerson ?? Infinity;
   const allocationRules = eventConfig.allocationRules ?? [];

@@ -181,7 +181,7 @@ Environment question requirements live at `/api/environments/{id}/attribute-requ
 **Auth required:** Yes
 **Body:** `{ "minShiftsPerPerson"?: number, "algorithmWeights"?: { "preferenceMatch": number, "workloadFairness": number }, "balanceThresholds"?: { "maxShiftsPerPerson"?: number, "minRestHours"?: number }, "allocationRules"?: AllocationRule[] }`
 **Response:** `{ "data": EnvironmentConfig }`
-**Notes:** Replaces the whole config. An omitted field takes its default: `minShiftsPerPerson` 2 (an integer of 0 or more), `algorithmWeights` and `balanceThresholds` `{}`, `allocationRules` `[]`. Returns 400 when `minShiftsPerPerson` exceeds `balanceThresholds.maxShiftsPerPerson`. The distribution settings page also stores its slider positions in `algorithmWeights` as `_uiFairness` and `_uiPreferences`; the algorithm reads only `preferenceMatch` and `workloadFairness`.
+**Notes:** Replaces the whole config. An omitted field takes its default: `minShiftsPerPerson` 2 (an integer of 0 or more), `balanceThresholds` `{}`, `allocationRules` `[]`. `algorithmWeights` is stored with both scoring factors present: an omitted or empty object stores the defaults `{ preferenceMatch: 0.7, workloadFairness: 0.3 }`, and a missing or non-finite factor is filled from its default. Returns 400 when `minShiftsPerPerson` exceeds `balanceThresholds.maxShiftsPerPerson`. The distribution settings page also stores its slider positions in `algorithmWeights` as `_uiFairness` and `_uiPreferences`, which are kept as sent; the algorithm reads only `preferenceMatch` and `workloadFairness`.
 
 ### `GET /api/environments/[id]/registrations`
 

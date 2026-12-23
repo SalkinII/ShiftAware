@@ -82,7 +82,7 @@ interface AlgorithmWeights {
 | `preferenceMatch`  | WANT → +100, DONT_WANT → -50, none → 0        | -50 to 100  |
 | `workloadFairness` | Prefer members with fewer current assignments | 0–100       |
 
-**Overall score:** `preferenceMatch * weights.preferenceMatch + workloadFairness * weights.workloadFairness`. The weights come from `EnvironmentConfig.algorithmWeights`; when the trade has no stored weights, the default above applies.
+**Overall score:** `preferenceMatch * weights.preferenceMatch + workloadFairness * weights.workloadFairness`. The weights come from `EnvironmentConfig.algorithmWeights`; when the trade has no stored weights, an empty `{}` or a missing factor, the default above applies per factor (`resolveAlgorithmWeights` in `lib/algorithm/weights.ts`).
 
 ---
 

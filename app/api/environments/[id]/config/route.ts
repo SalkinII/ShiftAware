@@ -10,6 +10,7 @@ import { eventConfigSchema } from "@/lib/validations/event-config";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { EnvironmentConfigRepository } from "@/lib/repositories/environment-config.repository";
+import { weightsToStore } from "@/lib/algorithm/weights";
 const environmentRepo = new EnvironmentRepository();
 const configRepo = new EnvironmentConfigRepository();
 
@@ -28,7 +29,7 @@ export const GET = withAccess("member", byEnvironmentPath, async (request: NextR
       config: null,
       defaults: {
         minShiftsPerPerson: resolveShiftLimits(null).minShifts,
-        algorithmWeights: {},
+        algorithmWeights: weightsToStore(undefined),
         balanceThresholds: {},
       },
     });
@@ -45,7 +46,7 @@ export const PUT = withAccess("envAdmin", byEnvironmentPath, async (request: Nex
 
   const config = await configRepo.upsertConfig(id, {
     minShiftsPerPerson: validated.minShiftsPerPerson,
-    algorithmWeights: validated.algorithmWeights || {},
+    algorithmWeights: weightsToStore(validated.algorithmWeights),
     balanceThresholds: validated.balanceThresholds || {},
     allocationRules: validated.allocationRules,
   });

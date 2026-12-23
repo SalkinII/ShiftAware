@@ -4,6 +4,7 @@ import { publicEnvironment } from "@/lib/repositories/public-environment";
 import { AssignmentRepository } from "@/lib/repositories/assignment.repository";
 import { assertEventStatusAllows } from "@/lib/domain/event-status";
 import { runAssignmentAlgorithm } from "@/lib/algorithm/optimizer";
+import { resolveAlgorithmWeights } from "@/lib/algorithm/weights";
 import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { computeInputHash } from "@/lib/domain/allocation-hash";
 import { BadRequestError } from "@/lib/auth/access";
@@ -15,8 +16,6 @@ import { environmentOfAssignment } from "@/lib/domain/route-scopes";
 import { Prisma, type Assignment } from "@prisma/client";
 
 const assignmentRepo = new AssignmentRepository();
-
-const DEFAULT_WEIGHTS = { preferenceMatch: 0.7, workloadFairness: 0.3 };
 
 export interface AllocationScope {
   memberIds: string[];
@@ -106,10 +105,7 @@ async function loadAllocationContext(
     }));
   const memberIds = members.map((m) => m.id);
 
-  const weights =
-    typeof config?.algorithmWeights === "object" && config.algorithmWeights !== null
-      ? (config.algorithmWeights as any)
-      : DEFAULT_WEIGHTS;
+  const weights = resolveAlgorithmWeights(config?.algorithmWeights);
   const limits = resolveShiftLimits(config);
   const allocationRules = Array.isArray(config?.allocationRules) ? (config.allocationRules as any[]) : [];
 

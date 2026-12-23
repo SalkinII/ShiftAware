@@ -172,6 +172,16 @@ describe("runAllocation preview", () => {
     expect(second.assignments).toEqual(first.assignments);
   });
 
+  it("runs and hashes like the default weights when the stored weights are an empty object", async () => {
+    state.fixture.config.algorithmWeights = {};
+    const stored = await preview({ seed: 1234 });
+    state.fixture.config.algorithmWeights = { preferenceMatch: 0.7, workloadFairness: 0.3 };
+    const explicit = await preview({ seed: 1234 });
+
+    expect(stored.assignments).toEqual(explicit.assignments);
+    expect(stored.inputHash).toBe(explicit.inputHash);
+  });
+
   it("does not book a shift that a member outside the scope already fills", async () => {
     state.fixture.bookings = [{ teamMemberId: "m4", shiftId: "s1" }];
 
