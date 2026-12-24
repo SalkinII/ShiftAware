@@ -21,7 +21,7 @@ export function TimePicker({
   error,
   required,
   className = "",
-  use24Hour = false,
+  use24Hour = true,
 }: TimePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [hour, setHour] = useState(12);

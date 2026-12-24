@@ -47,7 +47,7 @@ describe("AttributeValueField — TIME_CONSTRAINT", () => {
     render(<AttributeValueField attr={timeConstraintAttr} value={value} readOnly />);
 
     expect(screen.queryByText(/availabilityWindows/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Aug 21/)).toBeInTheDocument();
+    expect(screen.getByText(/21 Aug/)).toBeInTheDocument();
   });
 });
 

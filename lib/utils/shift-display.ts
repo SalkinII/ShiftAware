@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { formatDate, formatTime } from "@/lib/utils/date-format";
 import { getShiftLabel } from "@/lib/domain/shift-label";
 
 export interface ShiftDisplayInfo {
@@ -47,8 +47,8 @@ export function getShiftDisplayInfo(
   const start = shift.startTime ? new Date(shift.startTime) : null;
   const end = shift.endTime ? new Date(shift.endTime) : null;
   const timeRange =
-    start && end ? `${format(start, "HH:mm")}–${format(end, "HH:mm")}` : "—";
-  const date = start ? format(start, "MMM do, yyyy") : "—";
+    start && end ? `${formatTime(start)}–${formatTime(end)}` : "—";
+  const date = start ? formatDate(start) : "—";
   const capacity = shift.capacity ?? 0;
   const assignments = shift.assignments ?? [];
   const assignedCount = assignments.length ?? shift._count?.assignments ?? 0;

@@ -61,7 +61,8 @@ Setting surfaces now carry a level badge (`components/ui/ScopeBadge.tsx`: Global
 Follow-up (2026-12-24): `docs/superpowers/specs/2026-12-24-ui-level-cues-spec.md` (A7–A9) adds the
 Festival badge to the existing festival editor, the Global/Trade badge and trade name to the Member
 Directory, the Trade badge to Trade Members, and the Trade badge + trade name to the Availability
-Heatmap.
+Heatmap. A final pass (`docs/superpowers/specs/2026-12-24-european-date-time-spec.md`, A11–A12)
+switches every displayed and exported date and time to day-first European format with 24-hour times.
 
 ## 3. Route guard and scoping — fixed and known limits
 

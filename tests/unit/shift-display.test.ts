@@ -38,6 +38,14 @@ describe("getShiftDisplayInfo", () => {
     expect(info.timeRange).toMatch(/\d{2}:\d{2}–\d{2}:\d{2}/);
   });
 
+  it("formats the shift date day-first", () => {
+    const info = getShiftDisplayInfo({
+      startTime: "2026-06-26T08:00:00Z",
+      endTime: "2026-06-26T16:00:00Z",
+    });
+    expect(info.date).toBe("26 Jun 2026");
+  });
+
   it("counts members from assignments", () => {
     const info = getShiftDisplayInfo({
       assignments: [

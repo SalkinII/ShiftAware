@@ -18,6 +18,7 @@ import { useAuthSummary } from "@/lib/auth-client";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { ProfileDetailCard } from "@/components/features/Identity/ProfileDetailCard";
 import { ScopeBadge } from "@/components/ui/ScopeBadge";
+import { formatTimestamp } from "@/lib/utils/date-format";
 
 interface TeamMember {
   id: string;
@@ -231,7 +232,7 @@ export function MemberManagement() {
       doc.setFontSize(10);
       doc.setTextColor(100);
       doc.text("CONFIDENTIAL - FOR INTERNAL USE ONLY", 14, 28);
-      doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 34);
+      doc.text(`Generated on: ${formatTimestamp(new Date())}`, 14, 34);
 
       const tableData = (members || []).map((m) => [
         m.alias,

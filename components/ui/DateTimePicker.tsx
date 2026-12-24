@@ -22,7 +22,7 @@ export function DateTimePicker({
   error,
   required,
   className = "",
-  use24Hour = false,
+  use24Hour = true,
 }: DateTimePickerProps) {
   // Parse datetime-local format (YYYY-MM-DDTHH:mm) or ISO string
   const parseValue = (val: string) => {
@@ -88,6 +88,7 @@ export function DateTimePicker({
             error={error && !currentDate ? "Date is required" : undefined}
             required={required}
             className="bg-gray-50 border-gray-100 font-medium"
+            overlayClassName="font-medium"
             aria-label={`${label || "Date"} date selection`}
           />
         </div>

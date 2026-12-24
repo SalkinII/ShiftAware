@@ -3,7 +3,7 @@
 import { memo, useRef, useState, useEffect } from "react";
 import { type NodeProps, NodeResizer } from "@xyflow/react";
 import { ThumbsUp, ThumbsDown } from "lucide-react";
-import { format } from "date-fns";
+import { formatTime } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils";
 import { SNAP_PIXELS } from "../utils/constants";
 import { DesirabilityBadge } from "@/components/ui/DesirabilityBadge";
@@ -127,8 +127,8 @@ function ShiftContent({
           </span>
           {showTime && !isMarker && (
             <span className="text-[100px] leading-[1.15] text-gray-500 whitespace-nowrap flex-shrink-0">
-              {format(new Date(startTime), "HH:mm")}–
-              {format(new Date(endTime), "HH:mm")}
+              {formatTime(startTime)}–
+              {formatTime(endTime)}
             </span>
           )}
         </div>

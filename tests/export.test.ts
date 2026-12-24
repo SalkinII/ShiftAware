@@ -112,7 +112,7 @@ describe("exportDistributionReport", () => {
     const summary = texts.find((t) => t.startsWith("Filled:"))!;
     expect(summary).toContain("(1 below minimum)");
     expect(summary).not.toMatch(/[a-z]+_[a-z]+/);
-    expect(texts).toContain("Generated on: 2026-06-26 10:00");
+    expect(texts).toContain("Generated on: 26.06.2026 10:00");
   });
 
   it("prints the bare count in Assigned, the limits in Min and Max, and none for a null max", () => {
@@ -127,6 +127,6 @@ describe("exportDistributionReport", () => {
   it("saves a filename derived from the trade name and mode", () => {
     exportDistributionReport(sampleReport);
     expect(saveMock).toHaveBeenCalledTimes(1);
-    expect(saveMock.mock.calls[0][0]).toContain("Starlight_Distribution_Preview");
+    expect(saveMock.mock.calls[0][0]).toBe("Starlight_Distribution_Preview_26.06.2026.pdf");
   });
 });

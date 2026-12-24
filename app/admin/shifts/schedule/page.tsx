@@ -47,6 +47,7 @@ import { getShiftDisplayInfo } from "@/lib/utils/shift-display";
 import { getShiftLabel } from "@/lib/domain/shift-label";
 import type { Role } from "@prisma/client";
 import { format } from "date-fns";
+import { formatLongDate, formatTime } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
 import type { LaneCalendarCanvasHandle } from "@/components/features/LaneCalendar/LaneCalendarCanvas";
@@ -530,7 +531,7 @@ export default function ShiftsPage() {
             (s: any) => `
           <tr>
             <td>${getShiftLabel(s)}</td>
-            <td>${format(new Date(s.startTime), "HH:mm")} – ${format(new Date(s.endTime), "HH:mm")}</td>
+            <td>${formatTime(s.startTime)} – ${formatTime(s.endTime)}</td>
             <td>${s.assignments?.map((a: any) => a.teamMember?.alias).join(", ") || "—"}</td>
             <td>${s.assignments?.length || 0}/${s.capacity}</td>
           </tr>
@@ -539,7 +540,7 @@ export default function ShiftsPage() {
           .join("");
 
         return `
-        <h2>${format(new Date(day), "EEEE, d MMMM yyyy")}</h2>
+        <h2>${formatLongDate(day)}</h2>
         <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
           <thead><tr><th>Shift</th><th>Time</th><th>Assigned</th><th>Capacity</th></tr></thead>
           <tbody>${rows}</tbody>

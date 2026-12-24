@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { format } from "date-fns";
+import { formatTime, formatWeekdayDate } from "@/lib/utils/date-format";
 import { Calendar, Clock, ArrowLeftRight } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -173,12 +173,12 @@ export function MyShiftsList({
                   <div className="flex items-center gap-3 text-sm text-gray-500">
                     <span className="flex items-center gap-1">
                       <Calendar className="w-3.5 h-3.5" />
-                      {format(new Date(item.shift.startTime), "EEE, dd.MM.yyyy")}
+                      {formatWeekdayDate(item.shift.startTime)}
                     </span>
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
-                      {format(new Date(item.shift.startTime), "HH:mm")} –{" "}
-                      {format(new Date(item.shift.endTime), "HH:mm")}
+                      {formatTime(item.shift.startTime)} –{" "}
+                      {formatTime(item.shift.endTime)}
                     </span>
                   </div>
                 </div>
@@ -230,12 +230,12 @@ export function MyShiftsList({
             <div className="flex items-center gap-3 text-sm text-gray-600 mb-2">
               <span className="flex items-center gap-1.5">
                 <Calendar className="w-4 h-4" />
-                {format(new Date(shift.startTime), "EEE, dd.MM.yyyy")}
+                {formatWeekdayDate(shift.startTime)}
               </span>
               <span className="flex items-center gap-1.5">
                 <Clock className="w-4 h-4" />
-                {format(new Date(shift.startTime), "HH:mm")} –{" "}
-                {format(new Date(shift.endTime), "HH:mm")}
+                {formatTime(shift.startTime)} –{" "}
+                {formatTime(shift.endTime)}
               </span>
             </div>
 

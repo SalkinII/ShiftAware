@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
+import { TemporalInput } from "@/components/ui/TemporalInput";
 import { X } from "lucide-react";
 import { getShiftDisplayInfo } from "@/lib/utils/shift-display";
 import { Button } from "@/components/ui/Button";
@@ -325,20 +326,22 @@ export function ShiftPropertiesPanel({
             <SectionLabel className="mb-2">Edit Times</SectionLabel>
             <label className="block text-xs text-gray-600">
               Start
-              <input
+              <TemporalInput
                 type="datetime-local"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="mt-1 block w-full border rounded px-2 py-1 text-sm"
+                className="mt-1 block w-full border rounded px-2 py-1 text-sm text-gray-900"
+                overlayClassName="left-2"
               />
             </label>
             <label className="block text-xs text-gray-600">
               End
-              <input
+              <TemporalInput
                 type="datetime-local"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="mt-1 block w-full border rounded px-2 py-1 text-sm"
+                className="mt-1 block w-full border rounded px-2 py-1 text-sm text-gray-900"
+                overlayClassName="left-2"
               />
             </label>
             <label className="block text-xs text-gray-600">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { format } from "date-fns";
+import { formatShortDateTime, formatTime } from "@/lib/utils/date-format";
 import { ArrowRight, CheckCircle, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -46,7 +46,7 @@ function shiftName(shift: { template?: { name: string } | null }) {
 }
 
 function shiftTime(startTime: string, endTime: string) {
-  return `${format(new Date(startTime), "EEE dd.MM HH:mm")}–${format(new Date(endTime), "HH:mm")}`;
+  return `${formatShortDateTime(startTime)}–${formatTime(endTime)}`;
 }
 
 export function SwapRequestsPanel({

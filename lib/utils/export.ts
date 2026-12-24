@@ -131,6 +131,6 @@ export function exportDistributionReport(report: DistributionReport) {
     });
   }
 
-  const filename = `${report.tradeName.replace(/\s+/g, "_")}_Distribution_${preview ? "Preview" : "Final"}_${format(report.generatedAt, "yyyyMMdd")}.pdf`;
+  const filename = `${report.tradeName.replace(/\s+/g, "_")}_Distribution_${preview ? "Preview" : "Final"}_${format(report.generatedAt, "dd.MM.yyyy")}.pdf`;
   doc.save(filename);
 }

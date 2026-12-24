@@ -1,7 +1,7 @@
 "use client";
 
 import { Clock, Users, Star } from "lucide-react";
-import { format } from "date-fns";
+import { formatTime } from "@/lib/utils/date-format";
 import { getShiftLabel } from "@/lib/domain/shift-label";
 
 interface ShiftPreferencePanelProps {
@@ -51,8 +51,8 @@ export function ShiftPreferencePanel({
         <div className="flex items-center gap-2 text-gray-600">
           <Clock className="w-4 h-4" />
           <span>
-            {format(new Date(shift.startTime), "HH:mm")} –{" "}
-            {format(new Date(shift.endTime), "HH:mm")}
+            {formatTime(shift.startTime)} –{" "}
+            {formatTime(shift.endTime)}
           </span>
         </div>
 

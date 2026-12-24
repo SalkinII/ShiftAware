@@ -1,7 +1,18 @@
 process.env.TZ = "UTC";
 
 import { describe, it, expect } from "vitest";
-import { formatDay, formatTime, formatRange, formatRangeWithYear } from "@/lib/utils/date-format";
+import {
+  formatDate,
+  formatDay,
+  formatDayMonth,
+  formatLongDay,
+  formatNumericDate,
+  formatTime,
+  formatRange,
+  formatRangeWithYear,
+  formatTimestamp,
+  formatTimestampSeconds,
+} from "@/lib/utils/date-format";
 
 describe("date-format (en-GB, 24h)", () => {
   it("formats the day", () => {
@@ -32,5 +43,17 @@ describe("date-format (en-GB, 24h)", () => {
     expect(
       formatRangeWithYear("2026-12-30T10:00:00Z", "2027-01-02T10:00:00Z"),
     ).toBe("30 Dec 2026 – 2 Jan 2027");
+  });
+
+  it("formats full dates day-first in European style", () => {
+    expect(formatDate("2026-06-21T07:45:00Z")).toBe("21 Jun 2026");
+    expect(formatNumericDate("2026-06-21T07:45:00Z")).toBe("21.06.2026");
+    expect(formatDayMonth("2026-06-21T07:45:00Z")).toBe("21 Jun");
+    expect(formatLongDay("2026-06-21T07:45:00Z")).toBe("Sunday, 21 Jun");
+  });
+
+  it("formats timestamps day-first with a 24-hour time", () => {
+    expect(formatTimestamp("2026-06-21T07:45:09Z")).toBe("21.06.2026 07:45");
+    expect(formatTimestampSeconds("2026-06-21T07:45:09Z")).toBe("21.06.2026 07:45:09");
   });
 });

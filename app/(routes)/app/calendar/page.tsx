@@ -19,6 +19,12 @@ const LaneCalendarCanvas = dynamic(
 import { MyShiftsList } from "./components/MyShiftsList";
 import { deriveLanesFromTemplates } from "@/lib/types/lane";
 import { format } from "date-fns";
+import {
+  formatLongDay,
+  formatShortDateTime,
+  formatTime,
+  formatWeekdayDateTime,
+} from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils";
 import { useCache } from "@/lib/cache/useCache";
 import { invalidateEventCache } from "@/lib/cache/invalidateEventCache";
@@ -879,12 +885,9 @@ export default function UserCalendarPage() {
                   </div>
                   <div className="p-4 space-y-4">
                     <div className="text-xs text-gray-500">
-                      {format(new Date(selectedShift.startTime), "EEEE, MMM d")}
+                      {formatLongDay(selectedShift.startTime)}
                       {" · "}
-                      {format(
-                        new Date(selectedShift.startTime),
-                        "HH:mm",
-                      )} – {format(new Date(selectedShift.endTime), "HH:mm")}
+                      {formatTime(selectedShift.startTime)} – {formatTime(selectedShift.endTime)}
                     </div>
                     <div>
                       <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
@@ -945,9 +948,9 @@ export default function UserCalendarPage() {
                     {getShiftLabel(swapFromShift)}
                   </span>
                   {" · "}
-                  {format(new Date(swapFromShift.startTime), "EEE dd.MM HH:mm")}
+                  {formatShortDateTime(swapFromShift.startTime)}
                   {" – "}
-                  {format(new Date(swapFromShift.endTime), "HH:mm")}
+                  {formatTime(swapFromShift.endTime)}
                 </p>
               )}
               <p className="text-primary-100 text-sm mt-2">
@@ -970,11 +973,8 @@ export default function UserCalendarPage() {
                       {getShiftLabel(shift)}
                     </div>
                     <div className="text-sm text-gray-600 mt-1">
-                      {format(
-                        new Date(shift.startTime),
-                        "EEE, dd.MM.yyyy HH:mm",
-                      )}{" "}
-                      -{format(new Date(shift.endTime), "HH:mm")}
+                      {formatWeekdayDateTime(shift.startTime)}{" "}
+                      -{formatTime(shift.endTime)}
                     </div>
                   </button>
                 ))

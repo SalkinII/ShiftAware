@@ -5,6 +5,7 @@ import { Plus, Edit, Trash2, Save, X, Clock, Users, Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { TimePicker } from "@/components/ui/TimePicker";
 
 import { useToast } from "@/components/ui/Toast";
 import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
@@ -250,12 +251,11 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
               }
             />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Input
+              <TimePicker
                 label="Start Time"
-                type="time"
                 value={formData.startTime}
-                onChange={(e) =>
-                  setFormData({ ...formData, startTime: e.target.value })
+                onChange={(startTime) =>
+                  setFormData({ ...formData, startTime })
                 }
               />
               <Input

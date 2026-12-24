@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { format } from "date-fns";
+import { formatDayMonth, formatWeekdayTime } from "@/lib/utils/date-format";
 import type { TimeConstraintValue } from "@/lib/algorithm/time-constraint";
 
 export function toDatetimeLocalValue(isoUtc: string): string {
@@ -51,7 +51,7 @@ function TimeConstraintDisplay({ value }: { value: unknown }) {
   if (parsed.availabilityWindows.length === 0 && parsed.dailyBlackouts.length === 0) {
     return <span className="text-sm text-gray-500">No constraints set</span>;
   }
-  const fmt = (iso: string) => format(new Date(iso), "EEE HH:mm");
+  const fmt = (iso: string) => formatWeekdayTime(iso);
   return (
     <div className="text-sm text-gray-700 space-y-1">
       {parsed.availabilityWindows.map((w, i) => (
@@ -59,7 +59,7 @@ function TimeConstraintDisplay({ value }: { value: unknown }) {
       ))}
       {parsed.dailyBlackouts.map((b, i) => (
         <div key={i}>
-          Blackout {format(new Date(`${b.date}T00:00:00Z`), "MMM d")}:{" "}
+          Blackout {formatDayMonth(new Date(`${b.date}T00:00:00`))}:{" "}
           {String(b.startHour).padStart(2, "0")}:00–{String(b.endHour).padStart(2, "0")}:00
         </div>
       ))}

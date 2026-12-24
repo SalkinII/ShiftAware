@@ -5,8 +5,14 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { TemporalInput } from "@/components/ui/TemporalInput";
 import { useToast } from "@/components/ui/Toast";
-import { format } from "date-fns";
+import {
+  formatDate,
+  formatNumericDate,
+  formatTimeSeconds,
+  formatTimestampSeconds,
+} from "@/lib/utils/date-format";
 import { Download, Search, RefreshCw, RotateCcw } from "lucide-react";
 import { AuditAction, EntityType } from "@/lib/constants/audit";
 import { cn } from "@/lib/utils";
@@ -130,7 +136,7 @@ export default function AuditLogPage() {
       "IP Address",
     ];
     const rows = safeFilteredLogs.map((log) => [
-      format(new Date(log.createdAt), "yyyy-MM-dd HH:mm:ss"),
+      formatTimestampSeconds(log.createdAt),
       log.action,
       log.entityType,
       log.entityId,
@@ -146,7 +152,7 @@ export default function AuditLogPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `audit_log_${format(new Date(), "yyyyMMdd")}.csv`;
+    a.download = `audit_log_${formatNumericDate(new Date())}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -363,17 +369,21 @@ export default function AuditLogPage() {
               Date Range
             </label>
             <div className="grid grid-cols-2 gap-2">
-              <input
+              <TemporalInput
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 bg-white focus:border-primary-400 focus:outline-none"
+                aria-label="Start date"
+                className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 bg-white focus:border-primary-400 focus:outline-none"
+                overlayClassName="left-3 font-semibold text-gray-700"
               />
-              <input
+              <TemporalInput
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 bg-white focus:border-primary-400 focus:outline-none"
+                aria-label="End date"
+                className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 bg-white focus:border-primary-400 focus:outline-none"
+                overlayClassName="left-3 font-semibold text-gray-700"
               />
             </div>
           </div>
@@ -460,9 +470,9 @@ export default function AuditLogPage() {
                 <div className="flex flex-col items-start sm:items-end gap-2 flex-shrink-0">
                   <div className="text-right text-xs text-gray-500">
                     <p className="font-semibold">
-                      {format(new Date(log.createdAt), "MMM d, yyyy")}
+                      {formatDate(log.createdAt)}
                     </p>
-                    <p>{format(new Date(log.createdAt), "HH:mm:ss")}</p>
+                    <p>{formatTimeSeconds(log.createdAt)}</p>
                     {log.ipAddress && (
                       <p className="mt-1 text-[10px]">IP: {log.ipAddress}</p>
                     )}
