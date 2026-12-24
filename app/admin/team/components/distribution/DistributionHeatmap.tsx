@@ -97,31 +97,35 @@ export function DistributionHeatmap({
         }
       }
 
-      if (currentState === "assigned" || currentState === "conflict") {
-        if (!confirm("Remove this assignment?")) return;
-        const assignment = data?.assignments.find(
-          (a) => a.teamMemberId === memberId && a.shiftId === shiftId,
-        );
-        if (!assignment) return;
-        await apiFetch(`/api/assignments?id=${assignment.id}`, { method: "DELETE" });
-      } else {
-        await apiFetch("/api/assignments", {
-          method: "POST",
-          body: {
-            environmentId,
-            assignments: [
-              {
-                shiftId,
-                teamMemberId: memberId,
-                role: "TEAM_MEMBER",
-                assignmentType: "MANUAL",
-              },
-            ],
-          },
-        });
-      }
+      try {
+        if (currentState === "assigned" || currentState === "conflict") {
+          if (!confirm("Remove this assignment?")) return;
+          const assignment = data?.assignments.find(
+            (a) => a.teamMemberId === memberId && a.shiftId === shiftId,
+          );
+          if (!assignment) return;
+          await apiFetch(`/api/assignments?id=${assignment.id}`, { method: "DELETE" });
+        } else {
+          await apiFetch("/api/assignments", {
+            method: "POST",
+            body: {
+              environmentId,
+              assignments: [
+                {
+                  shiftId,
+                  teamMemberId: memberId,
+                  role: "TEAM_MEMBER",
+                  assignmentType: "MANUAL",
+                },
+              ],
+            },
+          });
+        }
 
-      refetch();
+        refetch();
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : "Failed to update assignment");
+      }
     },
     [environmentId, data?.assignments, refetch, previewOpen],
   );
@@ -138,7 +142,12 @@ export function DistributionHeatmap({
     [previewOpen, selectedMemberIds, onSelectedMemberIdsChange],
   );
 
-  if (!data) return <div className="text-sm text-gray-400">Loading heatmap...</div>;
+  if (!data) {
+    if (loadError) {
+      return <div role="alert" className="text-sm text-red-600">{loadError}</div>;
+    }
+    return <div className="text-sm text-gray-400">Loading heatmap...</div>;
+  }
 
   const shifts = data.shifts ?? [];
   const members = data.members ?? [];
@@ -249,6 +258,9 @@ export function DistributionHeatmap({
   return (
     <div className="overflow-auto border rounded p-3">
       {preview && <PreviewSummaryBar preview={preview} shiftCount={shifts.filter((s) => s.capacity > 0).length} />}
+      {loadError && (
+        <div role="alert" className="text-sm text-red-600 mb-2">{loadError}</div>
+      )}
       <div className="flex items-center gap-2 mb-3">
         <span className="text-sm font-medium">Heatmap</span>
         <select

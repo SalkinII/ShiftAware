@@ -26,20 +26,16 @@ describe("AttributeValueField — TIME_CONSTRAINT", () => {
     );
     const parsed = JSON.parse(onChange.mock.calls[0][0]);
     expect(parsed.availabilityWindows).toHaveLength(1);
-    expect(parsed.dailyBlackouts).toEqual([]);
+    expect(parsed.dailyBlackouts).toBeUndefined();
   });
 
-  it("adds a blackout row and reports the updated JSON shape", () => {
-    const onChange = vi.fn();
-    render(<AttributeValueField attr={timeConstraintAttr} value={undefined} onChange={onChange} />);
-
-    fireEvent.click(screen.getByRole("button", { name: /add blackout/i }));
-
-    const parsed = JSON.parse(onChange.mock.calls[0][0]);
-    expect(parsed.dailyBlackouts).toHaveLength(1);
+  it("does not render a daily blackout editor", () => {
+    render(<AttributeValueField attr={timeConstraintAttr} value={undefined} onChange={vi.fn()} />);
+    expect(screen.queryByText(/daily blackouts/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /add blackout/i })).not.toBeInTheDocument();
   });
 
-  it("renders formatted read-only text instead of raw JSON", () => {
+  it("renders formatted read-only text instead of raw JSON and ignores legacy blackouts", () => {
     const value = JSON.stringify({
       availabilityWindows: [{ arriveAfter: "2026-08-21T18:00:00Z", leaveBefore: "2026-08-22T09:00:00Z" }],
       dailyBlackouts: [{ date: "2026-08-21", startHour: 22, endHour: 6 }],
@@ -47,7 +43,8 @@ describe("AttributeValueField — TIME_CONSTRAINT", () => {
     render(<AttributeValueField attr={timeConstraintAttr} value={value} readOnly />);
 
     expect(screen.queryByText(/availabilityWindows/)).not.toBeInTheDocument();
-    expect(screen.getByText(/21 Aug/)).toBeInTheDocument();
+    expect(screen.queryByText(/Blackout/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Available/)).toBeInTheDocument();
   });
 });
 

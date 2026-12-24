@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { formatDayMonth, formatWeekdayTime } from "@/lib/utils/date-format";
+import { formatWeekdayTime } from "@/lib/utils/date-format";
 import type { TimeConstraintValue } from "@/lib/algorithm/time-constraint";
+import { parseStoredAttributeValue } from "@/lib/utils/attribute-value";
 
 export function toDatetimeLocalValue(isoUtc: string): string {
   const date = new Date(isoUtc);
@@ -34,34 +35,25 @@ interface AttributeValueFieldProps {
 }
 
 function parseTimeConstraint(value: unknown): TimeConstraintValue {
-  if (typeof value !== "string" || !value) return { availabilityWindows: [], dailyBlackouts: [] };
-  try {
-    const parsed = JSON.parse(value);
-    return {
-      availabilityWindows: parsed.availabilityWindows ?? [],
-      dailyBlackouts: parsed.dailyBlackouts ?? [],
-    };
-  } catch {
-    return { availabilityWindows: [], dailyBlackouts: [] };
-  }
+  if (!value) return { availabilityWindows: [] };
+  const parsed = parseStoredAttributeValue(value);
+  if (!parsed || typeof parsed !== "object") return { availabilityWindows: [] };
+  const windows = (parsed as { availabilityWindows?: unknown }).availabilityWindows;
+  return {
+    availabilityWindows: Array.isArray(windows) ? windows : [],
+  };
 }
 
 function TimeConstraintDisplay({ value }: { value: unknown }) {
   const parsed = parseTimeConstraint(value);
-  if (parsed.availabilityWindows.length === 0 && parsed.dailyBlackouts.length === 0) {
-    return <span className="text-sm text-gray-500">No constraints set</span>;
+  if (parsed.availabilityWindows.length === 0) {
+    return <span className="text-sm text-gray-500">No availability window set</span>;
   }
   const fmt = (iso: string) => formatWeekdayTime(iso);
   return (
     <div className="text-sm text-gray-700 space-y-1">
       {parsed.availabilityWindows.map((w, i) => (
         <div key={i}>Available {fmt(w.arriveAfter)} – {fmt(w.leaveBefore)}</div>
-      ))}
-      {parsed.dailyBlackouts.map((b, i) => (
-        <div key={i}>
-          Blackout {formatDayMonth(new Date(`${b.date}T00:00:00`))}:{" "}
-          {String(b.startHour).padStart(2, "0")}:00–{String(b.endHour).padStart(2, "0")}:00
-        </div>
       ))}
     </div>
   );
@@ -80,7 +72,8 @@ function TimeConstraintEditor({
   const [confirmedRow, setConfirmedRow] = useState<string | null>(null);
 
   function emit(next: TimeConstraintValue) {
-    onChange(JSON.stringify(next));
+    // Emit only availabilityWindows so legacy dailyBlackouts are cleaned up on save.
+    onChange(JSON.stringify({ availabilityWindows: next.availabilityWindows }));
   }
 
   function confirmRow(key: string) {
@@ -99,7 +92,7 @@ function TimeConstraintEditor({
               className="min-w-0 flex-1"
               value={toDatetimeLocalValue(w.arriveAfter)}
               onChange={(e) => {
-                const next = { ...parsed, availabilityWindows: [...parsed.availabilityWindows] };
+                const next = { availabilityWindows: [...parsed.availabilityWindows] };
                 next.availabilityWindows[i] = { ...w, arriveAfter: fromDatetimeLocalValue(e.target.value) };
                 emit(next);
                 confirmRow(`w${i}`);
@@ -110,7 +103,7 @@ function TimeConstraintEditor({
               className="min-w-0 flex-1"
               value={toDatetimeLocalValue(w.leaveBefore)}
               onChange={(e) => {
-                const next = { ...parsed, availabilityWindows: [...parsed.availabilityWindows] };
+                const next = { availabilityWindows: [...parsed.availabilityWindows] };
                 next.availabilityWindows[i] = { ...w, leaveBefore: fromDatetimeLocalValue(e.target.value) };
                 emit(next);
                 confirmRow(`w${i}`);
@@ -122,7 +115,7 @@ function TimeConstraintEditor({
               size="sm"
               className="flex-shrink-0"
               onClick={() =>
-                emit({ ...parsed, availabilityWindows: parsed.availabilityWindows.filter((_, j) => j !== i) })
+                emit({ availabilityWindows: parsed.availabilityWindows.filter((_, j) => j !== i) })
               }
             >
               Remove
@@ -138,7 +131,6 @@ function TimeConstraintEditor({
           size="sm"
           onClick={() =>
             emit({
-              ...parsed,
               availabilityWindows: [
                 ...parsed.availabilityWindows,
                 tradeWindow
@@ -152,78 +144,6 @@ function TimeConstraintEditor({
         </Button>
       </div>
 
-      <div>
-        <div className="text-xs font-medium text-gray-500 mb-1">Daily blackouts</div>
-        {parsed.dailyBlackouts.map((b, i) => (
-          <div key={i} className="flex flex-wrap gap-2 mb-1 items-center">
-            <Input
-              type="date"
-              className="min-w-0 flex-1"
-              value={b.date}
-              onChange={(e) => {
-                const next = { ...parsed, dailyBlackouts: [...parsed.dailyBlackouts] };
-                next.dailyBlackouts[i] = { ...b, date: e.target.value };
-                emit(next);
-                confirmRow(`b${i}`);
-              }}
-            />
-            <Input
-              type="number"
-              min={0}
-              max={23}
-              className="w-20 flex-shrink-0"
-              value={b.startHour}
-              onChange={(e) => {
-                const next = { ...parsed, dailyBlackouts: [...parsed.dailyBlackouts] };
-                next.dailyBlackouts[i] = { ...b, startHour: Number(e.target.value) };
-                emit(next);
-                confirmRow(`b${i}`);
-              }}
-            />
-            <Input
-              type="number"
-              min={0}
-              max={23}
-              className="w-20 flex-shrink-0"
-              value={b.endHour}
-              onChange={(e) => {
-                const next = { ...parsed, dailyBlackouts: [...parsed.dailyBlackouts] };
-                next.dailyBlackouts[i] = { ...b, endHour: Number(e.target.value) };
-                emit(next);
-                confirmRow(`b${i}`);
-              }}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="flex-shrink-0"
-              onClick={() => emit({ ...parsed, dailyBlackouts: parsed.dailyBlackouts.filter((_, j) => j !== i) })}
-            >
-              Remove
-            </Button>
-            {confirmedRow === `b${i}` && (
-              <span className="text-success-600 text-xs flex-shrink-0" role="status">✓ Saved</span>
-            )}
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() =>
-            emit({
-              ...parsed,
-              dailyBlackouts: [
-                ...parsed.dailyBlackouts,
-                { date: new Date().toISOString().slice(0, 10), startHour: 22, endHour: 6 },
-              ],
-            })
-          }
-        >
-          Add blackout
-        </Button>
-      </div>
     </div>
   );
 }

@@ -171,6 +171,7 @@ describe("POST /api/auth/grants", () => {
 
     expect(res.status).toBe(403);
     expect(registration.createRegistration).not.toHaveBeenCalled();
+    expect(await sessionGrants()).toEqual([{ role: "festivalAdmin", scopeId: "fest-1", v: 1 }]);
   });
 
   it("a member grant with an unknown memberId is 404", async () => {
@@ -181,5 +182,6 @@ describe("POST /api/auth/grants", () => {
 
     expect(res.status).toBe(404);
     expect(registration.createRegistration).not.toHaveBeenCalled();
+    expect(await sessionGrants()).toEqual([{ role: "festivalAdmin", scopeId: "fest-1", v: 1 }]);
   });
 });

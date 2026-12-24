@@ -7,6 +7,7 @@ import {
   createNotFoundResponse,
 } from "@/lib/api-errors";
 import { createAttributeSchema } from "@/lib/validations/member-attribute";
+import { normalizeTimeConstraintInput } from "@/lib/utils/attribute-value";
 import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
 
 const memberRepo = new TeamMemberRepository();
@@ -53,11 +54,15 @@ export const POST = withAccess("any", () => "session", async (request: Request,
     );
   }
 
-  // Upsert attribute value
+  // Upsert attribute value; TIME_CONSTRAINT arrives as an object or JSON string
+  const storedValue =
+    definition.type === "TIME_CONSTRAINT"
+      ? normalizeTimeConstraintInput(validated.value)
+      : validated.value;
   const attribute = await memberRepo.upsertAttribute(
     memberId,
     definition.id,
-    JSON.stringify(validated.value),
+    JSON.stringify(storedValue),
   );
 
   return createSuccessResponse(attribute, 201);

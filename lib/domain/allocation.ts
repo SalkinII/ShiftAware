@@ -9,6 +9,7 @@ import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { computeInputHash } from "@/lib/domain/allocation-hash";
 import { BadRequestError } from "@/lib/auth/access";
 import { createRandom, newSeed } from "@/lib/algorithm/random";
+import { parseStoredAttributeValue } from "@/lib/utils/attribute-value";
 import type { CrossEventAssignment } from "@/lib/algorithm/cross-event-conflicts";
 import type { Violation } from "@/lib/algorithm/types";
 import { lockEnvironmentForBookingWrite, lockEnvironmentRow } from "@/lib/repositories/environment-lock";
@@ -131,7 +132,7 @@ async function loadAllocationContext(
   const memberAttributes = new Map<string, Map<string, string>>();
   for (const id of [...memberIds, ...holderIds]) memberAttributes.set(id, new Map());
   for (const attr of attributeRows) {
-    memberAttributes.get(attr.memberId)?.set(attr.definition.name, JSON.parse(attr.value));
+    memberAttributes.get(attr.memberId)?.set(attr.definition.name, parseStoredAttributeValue(attr.value) as string);
   }
   const attributeRecord: Record<string, Record<string, unknown>> = {};
   for (const [id, attrs] of memberAttributes) attributeRecord[id] = Object.fromEntries(attrs);

@@ -151,14 +151,13 @@ describe("canAssign", () => {
     const memberAttrs = new Map([
       ["availability", JSON.stringify({
         availabilityWindows: [{ arriveAfter: "2026-08-02T00:00:00Z", leaveBefore: "2026-08-03T00:00:00Z" }],
-        dailyBlackouts: [],
       })],
     ]);
     const result = canAssign("member-1", baseShift, state, baseConfig, noRules, new Map([[baseShift.id, baseShift]]), memberAttrs, ["availability"]);
     expect(result).toEqual({ eligible: false, reason: "outside_availability" });
   });
 
-  it("blocks with blackout_window when the shift overlaps a blackout", () => {
+  it("ignores legacy dailyBlackouts when checking availability", () => {
     const state = makeState();
     state.memberShifts.set("member-1", []);
     state.shiftCoverage.set("shift-1", 0);
@@ -169,7 +168,7 @@ describe("canAssign", () => {
       })],
     ]);
     const result = canAssign("member-1", baseShift, state, baseConfig, noRules, new Map([[baseShift.id, baseShift]]), memberAttrs, ["availability"]);
-    expect(result).toEqual({ eligible: false, reason: "blackout_window" });
+    expect(result.eligible).toBe(true);
   });
 
   it("does not block when the member has no TIME_CONSTRAINT value set", () => {

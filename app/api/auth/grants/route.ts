@@ -36,8 +36,6 @@ export const POST = withAccess("any", () => "session", async (request: Request, 
   }
   loginRateLimiter.reset(clientIp);
 
-  await writeSession(addGrant(access.grants, grant));
-
   if (grant.role === "member" && grant.scopeId) {
     if (typeof body.memberId === "string") {
       const member = await memberRepo.findExistingById(body.memberId);
@@ -56,7 +54,9 @@ export const POST = withAccess("any", () => "session", async (request: Request, 
         await registrationRepo.createRegistration(grant.scopeId, body.memberId, "REGISTERED");
       }
     }
+    await writeSession(addGrant(access.grants, grant));
     return NextResponse.json({ success: true, environmentId: grant.scopeId });
   }
+  await writeSession(addGrant(access.grants, grant));
   return NextResponse.json({ success: true });
 });

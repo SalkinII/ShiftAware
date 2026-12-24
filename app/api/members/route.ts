@@ -40,7 +40,9 @@ export const GET = withAccess("any", () => "session", async (request: Request, _
     if (search) {
       where.alias = { contains: search, mode: "insensitive" };
     }
-    members = await memberRepo.findAll(where);
+    members = await memberRepo.findAllWithIncludes(where, {
+      attributes: { include: { definition: true } },
+    });
   }
 
   return createSuccessResponse(members);

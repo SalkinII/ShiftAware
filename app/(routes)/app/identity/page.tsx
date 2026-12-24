@@ -12,6 +12,7 @@ import { MemberList } from "./components/MemberList";
 import { CreateProfileForm } from "./components/CreateProfileForm";
 import { EnvironmentSelectionStep } from "./components/EnvironmentSelectionStep";
 import { AttributePromptModal } from "@/components/features/Identity/AttributePromptModal";
+import { parseStoredAttributeValue } from "@/lib/utils/attribute-value";
 
 export default function IdentityPage() {
   const router = useRouter();
@@ -62,11 +63,7 @@ export default function IdentityPage() {
       if (missing.length > 0) {
         const initial: Record<string, unknown> = {};
         for (const v of answers) {
-          try {
-            initial[v.definition.name] = JSON.parse(v.value);
-          } catch {
-            initial[v.definition.name] = v.value;
-          }
+          initial[v.definition.name] = parseStoredAttributeValue(v.value);
         }
         setMissingDefinitions(missing);
         setInitialAttributeValues(initial);
@@ -112,25 +109,13 @@ export default function IdentityPage() {
   };
 
   const handleCreateProfile = async (profileData: any) => {
+    let newMemberId: string;
     try {
       const data = await apiFetch<{ id: string }>("/api/members", {
         method: "POST",
         body: profileData,
       });
-      const newMemberId = data.id;
-
-      // POST /api/members already registers the profile in its trade; only the answers remain
-      if (profileData.attributes && Object.keys(profileData.attributes).length > 0) {
-        await submitAttributeAnswers(
-          newMemberId,
-          profileData.environmentId,
-          profileData.attributes,
-        );
-      }
-
-      setSelectedMemberId(newMemberId);
-      setShowCreateForm(false);
-      setShowEventSelection(true);
+      newMemberId = data.id;
     } catch (error) {
       if (error instanceof ApiRequestError) {
         console.error("Failed to create profile:", error);
@@ -139,6 +124,33 @@ export default function IdentityPage() {
         console.error("Failed to create profile:", error);
         alert("Failed to create profile");
       }
+      return;
+    }
+
+    // POST /api/members already registers the profile in its trade; only the answers remain.
+    // A failed answer must not make the flow look like profile creation failed, because
+    // retrying would hit the alias conflict.
+    let attributeError: string | null = null;
+    if (profileData.attributes && Object.keys(profileData.attributes).length > 0) {
+      try {
+        await submitAttributeAnswers(
+          newMemberId,
+          profileData.environmentId,
+          profileData.attributes,
+        );
+      } catch (error) {
+        attributeError =
+          error instanceof Error ? error.message : "Could not save all attributes";
+      }
+    }
+
+    setSelectedMemberId(newMemberId);
+    setShowCreateForm(false);
+    setShowEventSelection(true);
+    if (attributeError) {
+      alert(
+        `Profile created, but some attributes could not be saved: ${attributeError}. You can complete them after selecting a trade.`,
+      );
     }
   };
 

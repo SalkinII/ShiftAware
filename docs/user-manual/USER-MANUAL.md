@@ -99,9 +99,8 @@ Attributes are extra properties you can collect from team members for this trade
 
 > **Setting when a member arrives, leaves, or is unavailable.** This is not a separate feature — it is the **Availability Window** attribute type. Create one attribute of this type (e.g. named "Availability") and the allocation algorithm will hard-block any shift that falls outside it:
 > - **Availability windows** — one or more arrive/leave time ranges. If any are set, a member can only be assigned to shifts that fall *entirely inside* one of their windows.
-> - **Daily blackouts** — one or more per-date hour ranges (e.g. "no shifts July 12, 22:00–06:00"). A member is blocked from any shift that *overlaps* a blackout at all.
 >
-> Both lists are optional and independent; a member can have windows only, blackouts only, both, or neither (no constraint = available for everything). Values are set per member from the **Trade Members tab**, not here — this tab only defines the attribute once per event.
+> Availability windows are optional; a member with none has no constraint and is available for everything. Values are set per member from the **Trade Members tab**, not here — this tab only defines the attribute once per event.
 
 ---
 
@@ -179,7 +178,7 @@ All team members across every trade are shown here (not scoped to the currently 
 
 Shows all members registered for the currently selected trade. Click a member avatar to open their **Profile Detail** card, which shows attributes when present; from the card you can edit alias, avatar, and trade attributes — including **Availability Window** attributes.
 
-- For an **Availability Window** attribute, use **Add availability window** to add an arrive/leave time range, or **Add blackout** to add a per-date blocked-hour range. Each row has its own **Remove** button.
+- For an **Availability Window** attribute, use **Add availability window** to add an arrive/leave time range. Each row has its own **Remove** button.
 - Newly registered members are also prompted for any attributes immediately after registration; you can skip that prompt and fill it in later from the Profile Detail card.
 
 > Team members register themselves via the identity page. You do not need to create profiles for them — they self-onboard using their chosen alias and avatar.

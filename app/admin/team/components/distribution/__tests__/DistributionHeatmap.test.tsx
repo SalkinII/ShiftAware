@@ -544,7 +544,7 @@ describe("DistributionHeatmap", () => {
     expect(cell.title).toContain("another trade");
   });
 
-  it("renders a blackout_window-blocked cell as blocked", async () => {
+  it("renders an outside-availability cell as blocked", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -556,8 +556,9 @@ describe("DistributionHeatmap", () => {
               alias: "Alice",
               attributes: {
                 availability: JSON.stringify({
-                  availabilityWindows: [],
-                  dailyBlackouts: [{ date: "2026-08-01", startHour: 0, endHour: 23 }],
+                  availabilityWindows: [
+                    { arriveAfter: "2026-08-02T00:00:00.000Z", leaveBefore: "2026-08-03T00:00:00.000Z" },
+                  ],
                 }),
               },
             },
@@ -580,7 +581,7 @@ describe("DistributionHeatmap", () => {
     );
 
     const cell = await screen.findByTitle(/blocked/);
-    expect(cell.title).toContain("blackout");
+    expect(cell.title).toContain("not present");
   });
 
   it("does not count a non-overlapping cross-event assignment toward maxShiftsPerPerson", async () => {

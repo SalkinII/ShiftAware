@@ -26,7 +26,7 @@ test.describe("Critical User Flows", () => {
   test("complete assignment flow", async ({ page }) => {
     // 1. Navigate to Team Manage page (formerly Members)
     await page.goto("/admin/team");
-    await expect(page).toHaveURL(/\/admin\/team\/manage/);
+    await expect(page).toHaveURL(/\/admin\/team(?:$|[?#])/);
 
     // 2. Create a member (if form is visible)
     const createButton = page.locator(

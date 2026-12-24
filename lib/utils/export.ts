@@ -12,7 +12,6 @@ const REASON_SHORT_LABEL: Record<string, string> = {
   filter_rule: "attribute rule",
   capacity: "over capacity",
   outside_availability: "not present",
-  blackout_window: "blackout",
 };
 
 // Plain labels for the violation kinds of an allocation run

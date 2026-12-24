@@ -264,16 +264,26 @@ function LaneCalendarCanvasInner(
   }
 
   const handleMarkerSave = useCallback(async (markerId: string, text: string) => {
-    await apiFetch(`/api/markers/${markerId}`, {
-      method: "PATCH",
-      body: { text },
-    });
-    onShiftUpdated?.();
+    try {
+      await apiFetch(`/api/markers/${markerId}`, {
+        method: "PATCH",
+        body: { text },
+      });
+    } catch (err) {
+      console.error("Failed to save marker:", err);
+    } finally {
+      onShiftUpdated?.();
+    }
   }, [onShiftUpdated]);
 
   const handleMarkerDelete = useCallback(async (markerId: string) => {
-    await apiFetch(`/api/markers/${markerId}`, { method: "DELETE" });
-    onShiftUpdated?.();
+    try {
+      await apiFetch(`/api/markers/${markerId}`, { method: "DELETE" });
+    } catch (err) {
+      console.error("Failed to delete marker:", err);
+    } finally {
+      onShiftUpdated?.();
+    }
   }, [onShiftUpdated]);
 
   const { fitView } = useReactFlow();

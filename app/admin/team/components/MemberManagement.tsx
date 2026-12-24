@@ -28,12 +28,22 @@ interface TeamMember {
   isActive: boolean;
 }
 
+interface AttributeDefinition {
+  id: string;
+  name: string;
+  label: string;
+  type: "BOOLEAN" | "SELECT" | "MULTISELECT" | "TEXT" | "TIME_CONSTRAINT";
+  required: boolean;
+  options?: string[];
+}
+
 export function MemberManagement() {
   const toast = useToast();
   const auth = useAuthSummary();
   const { selectedEnvironmentId, selectedEnvironment } = useEnvironmentContext();
   const isGlobal = auth.roles.includes("global");
   const [profileCardMember, setProfileCardMember] = useState<TeamMember | null>(null);
+  const [attributeDefinitions, setAttributeDefinitions] = useState<AttributeDefinition[]>([]);
   const [isExporting, setIsExporting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteDialog, setDeleteDialog] = useState<{
@@ -74,6 +84,28 @@ export function MemberManagement() {
       return await apiGet<TeamMember[]>(url);
     },
   });
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!selectedEnvironmentId) {
+      setAttributeDefinitions([]);
+      return;
+    }
+    (async () => {
+      try {
+        const data = await apiGet<AttributeDefinition[]>(
+          `/api/environments/${selectedEnvironmentId}/attributes`,
+        );
+        if (!cancelled) setAttributeDefinitions(data || []);
+      } catch (error) {
+        console.error("Failed to load attribute definitions:", error);
+        if (!cancelled) setAttributeDefinitions([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedEnvironmentId]);
 
   useEffect(() => {
     const handleCacheInvalidate = (e: CustomEvent) => {
@@ -474,6 +506,13 @@ export function MemberManagement() {
         onClose={() => setProfileCardMember(null)}
         editable
         onUpdate={loadMembers}
+        environmentId={selectedEnvironmentId ?? undefined}
+        attributeDefinitions={attributeDefinitions}
+        tradeWindow={
+          selectedEnvironment?.startDate && selectedEnvironment?.endDate
+            ? { start: selectedEnvironment.startDate, end: selectedEnvironment.endDate }
+            : undefined
+        }
       />
     </>
   );

@@ -22,6 +22,7 @@ export function AttributePromptModal({
 }: AttributePromptModalProps) {
   const [values, setValues] = useState<Record<string, unknown>>(initialValues);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleChange = (key: string, value: unknown) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -30,8 +31,11 @@ export function AttributePromptModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setError(null);
     try {
       await onSubmit(values);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save attributes");
     } finally {
       setSaving(false);
     }
@@ -62,6 +66,12 @@ export function AttributePromptModal({
               />
             </div>
           ))}
+
+          {error && (
+            <p role="alert" className="text-sm text-red-600">
+              {error}
+            </p>
+          )}
 
           <div className="flex gap-3 pt-4">
             {onCancel && (

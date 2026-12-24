@@ -51,15 +51,16 @@ describe("TIME_CONSTRAINT editor", () => {
     arriveAfter: "2026-06-20T18:00:00.000Z",
     leaveBefore: "2026-06-20T22:00:00.000Z",
   };
-  const blackout = { date: "2026-06-20", startHour: 22, endHour: 6 };
-
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("shows availability in local time and emits UTC after an edit", () => {
+  it("shows availability in local time and emits only availabilityWindows after an edit", () => {
     const onChange = vi.fn();
-    const value = JSON.stringify({ availabilityWindows: [availability], dailyBlackouts: [] });
+    const value = JSON.stringify({
+      availabilityWindows: [availability],
+      dailyBlackouts: [{ date: "2026-06-20", startHour: 22, endHour: 6 }],
+    });
     const { container } = render(<AttributeValueField attr={attr} value={value} onChange={onChange} />);
     const arriveAfter = container.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
 
@@ -69,11 +70,12 @@ describe("TIME_CONSTRAINT editor", () => {
 
     const emitted = JSON.parse(onChange.mock.calls[0][0]);
     expect(emitted.availabilityWindows[0].arriveAfter).toBe("2026-06-20T19:30:00.000Z");
+    expect(emitted.dailyBlackouts).toBeUndefined();
   });
 
   it("marks an edit as saved, then clears the mark after 1.2 seconds", () => {
     vi.useFakeTimers();
-    const value = JSON.stringify({ availabilityWindows: [availability], dailyBlackouts: [] });
+    const value = JSON.stringify({ availabilityWindows: [availability] });
     const { container } = render(<AttributeValueField attr={attr} value={value} onChange={vi.fn()} />);
     const arriveAfter = container.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
 
@@ -86,13 +88,13 @@ describe("TIME_CONSTRAINT editor", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("marks only the edited row when an availability row and a blackout row share an index", () => {
-    const value = JSON.stringify({ availabilityWindows: [availability], dailyBlackouts: [blackout] });
-    const { container } = render(<AttributeValueField attr={attr} value={value} onChange={vi.fn()} />);
-    const arriveAfter = container.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
-
-    fireEvent.change(arriveAfter, { target: { value: "2026-06-20T21:30" } });
-
-    expect(screen.getAllByRole("status")).toHaveLength(1);
+  it("renders only availability rows even when legacy blackouts exist", () => {
+    const value = JSON.stringify({
+      availabilityWindows: [availability],
+      dailyBlackouts: [{ date: "2026-06-20", startHour: 22, endHour: 6 }],
+    });
+    render(<AttributeValueField attr={attr} value={value} onChange={vi.fn()} />);
+    expect(screen.getAllByRole("button", { name: /remove/i })).toHaveLength(1);
+    expect(screen.queryByText(/blackout/i)).toBeNull();
   });
 });

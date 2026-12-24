@@ -9,10 +9,16 @@ import { EmojiPicker } from "@/components/ui/EmojiPicker";
 import { useToast } from "@/components/ui/Toast";
 import { apiFetch, ApiRequestError } from "@/lib/api/client";
 import { AttributeValueField } from "./AttributeValueField";
+import { parseStoredAttributeValue } from "@/lib/utils/attribute-value";
 interface RawAttribute {
   name?: string;
   value?: unknown;
-  definition?: { name?: string; label?: string } | null;
+  definition?: {
+    name?: string;
+    label?: string;
+    type?: string;
+    options?: string[];
+  } | null;
 }
 
 interface ProfileMember {
@@ -73,8 +79,19 @@ function AttributeList({
     <div className="space-y-1">
       {attributes.map((attr, index) => {
         const name = attributeName(attr);
-        const label = humanize(name || "attribute");
-        const def = definitions.find((d) => d.name === name);
+        const definition = attr.definition;
+        const def =
+          definitions.find((d) => d.name === name) ??
+          (definition?.type === "TIME_CONSTRAINT"
+            ? {
+                id: name,
+                name,
+                label: definition.label || humanize(name || "attribute"),
+                type: "TIME_CONSTRAINT" as const,
+                required: false,
+              }
+            : undefined);
+        const label = def?.label || humanize(name || "attribute");
         if (def?.type === "TIME_CONSTRAINT") {
           const rawValue =
             typeof attr.value === "string"
@@ -131,12 +148,7 @@ export function ProfileDetailCard({
     for (const a of member.attributes || []) {
       const name = attributeName(a);
       if (!name) continue;
-      try {
-        const v = typeof a.value === "string" ? JSON.parse(a.value) : a.value;
-        attrs[name] = v;
-      } catch {
-        attrs[name] = a.value;
-      }
+      attrs[name] = parseStoredAttributeValue(a.value);
     }
     setAttributeValues(attrs);
   }, [member]);
@@ -159,13 +171,17 @@ export function ProfileDetailCard({
     if (!draft?.id || !onUpdate) return;
     setSaving(true);
     try {
+      const updateBody: { id: string; alias: string; avatarId?: string } = {
+        id: draft.id,
+        alias: draft.alias,
+      };
+      // Send the avatar only when changed: an existing seeded avatar may be reserved.
+      if (draft.avatarId && draft.avatarId !== member?.avatarId) {
+        updateBody.avatarId = draft.avatarId;
+      }
       await apiFetch(`/api/members/${draft.id}`, {
         method: "PUT",
-        body: {
-          id: draft.id,
-          alias: draft.alias,
-          avatarId: draft.avatarId || "👤",
-        },
+        body: updateBody,
       });
       if (environmentId && attributeDefinitions.length > 0) {
         for (const attr of attributeDefinitions) {

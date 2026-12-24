@@ -7,6 +7,7 @@ import { AssignmentRepository } from "@/lib/repositories/assignment.repository";
 import { EnvironmentRegistrationRepository } from "@/lib/repositories/environment-registration.repository";
 import { PreferenceRepository } from "@/lib/repositories/preference.repository";
 import { AttributeDefinitionRepository } from "@/lib/repositories/attribute-definition.repository";
+import { parseStoredAttributeValue } from "@/lib/utils/attribute-value";
 
 const environmentRepo = new EnvironmentRepository();
 const memberRepo = new TeamMemberRepository();
@@ -34,7 +35,7 @@ export const GET = withAccess("envAdmin", byEnvironmentPath, async (
       const attrs = await memberRepo.getAttributes(reg.member.id, environmentId);
       const attrMap: Record<string, string> = {};
       for (const attr of attrs) {
-        attrMap[attr.definition.name] = JSON.parse(attr.value);
+        attrMap[attr.definition.name] = parseStoredAttributeValue(attr.value) as string;
       }
       return {
         id: reg.member.id,

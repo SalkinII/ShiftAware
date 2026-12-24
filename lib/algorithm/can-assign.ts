@@ -17,8 +17,7 @@ export interface CanAssignResult {
     | "cross_event_conflict"
     | "filter_rule"
     | "capacity"
-    | "outside_availability"
-    | "blackout_window";
+    | "outside_availability";
 }
 
 export const CAN_ASSIGN_REASON_LABELS: Record<
@@ -31,7 +30,6 @@ export const CAN_ASSIGN_REASON_LABELS: Record<
   filter_rule: "doesn't meet a required attribute for this shift template",
   capacity: "would exceed this shift's capacity",
   outside_availability: "is not present during this shift's arrival/departure window",
-  blackout_window: "has a blackout period overlapping this shift",
 };
 
 export function canAssign(

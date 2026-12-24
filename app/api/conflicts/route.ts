@@ -13,6 +13,7 @@ import {
   createSuccessResponse,
 } from "@/lib/api-errors";
 import { Prisma } from "@prisma/client";
+import { parseStoredAttributeValue } from "@/lib/utils/attribute-value";
 
 const memberRepo = new TeamMemberRepository();
 
@@ -111,7 +112,7 @@ export const GET = withAccess("envAdmin", (request: Request) => ({ environmentId
       const attrMap = new Map<string, string>();
       for (const attr of attrs) {
         try {
-          attrMap.set(attr.definition.name, JSON.parse(attr.value));
+          attrMap.set(attr.definition.name, parseStoredAttributeValue(attr.value) as string);
         } catch {
           attrMap.set(attr.definition.name, attr.value);
         }

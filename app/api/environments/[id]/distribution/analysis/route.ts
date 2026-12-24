@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { getShiftLabel } from "@/lib/domain/shift-label";
+import { parseStoredAttributeValue } from "@/lib/utils/attribute-value";
 
 const environmentRepo = new EnvironmentRepository();
 
@@ -44,7 +45,7 @@ export const GET = withAccess("envAdmin", byEnvironmentPath, async (
     }
     const attrMap: Record<string, string> = {};
     for (const attr of m.attributes) {
-      attrMap[attr.definition.name] = JSON.parse(attr.value);
+      attrMap[attr.definition.name] = parseStoredAttributeValue(attr.value) as string;
     }
     return {
       id: m.id,

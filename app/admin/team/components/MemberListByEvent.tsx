@@ -23,9 +23,9 @@ interface Member {
   avatarId: string;
   capabilities?: string[];
   attributes?: Array<{
-    definition?: { name?: string };
+    definition?: { name?: string; label?: string; type?: string; options?: string[] };
     name?: string;
-    value: string;
+    value?: unknown;
   }>;
 }
 
@@ -66,7 +66,11 @@ export function MemberListByEvent({
     alias: string;
     avatarId: string;
     capabilities?: string[];
-    attributes?: { name: string; value: string }[];
+    attributes?: Array<{
+      definition?: { name?: string; label?: string; type?: string; options?: string[] };
+      name?: string;
+      value?: unknown;
+    }>;
   } | null>(null);
 
   useEffect(() => {
@@ -193,21 +197,32 @@ export function MemberListByEvent({
   }
 
   async function handleCreateMember(profileData: ProfileData) {
+    let newMemberId: string;
     try {
       // Create the member
       const data = await apiFetch<{ id: string }>("/api/members", {
         method: "POST",
         body: profileData,
       });
-      const newMemberId = data.id;
+      newMemberId = data.id;
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
+        toast.error(error.message || "Failed to create member");
+      } else {
+        console.error("Failed to create member:", error);
+        toast.error("Failed to create member. Please try again.");
+      }
+      return;
+    }
 
-      // POST /api/members already registers the member in profileData.environmentId
-
-      // Save attributes if any
-      if (
-        profileData.attributes &&
-        Object.keys(profileData.attributes).length > 0
-      ) {
+    // POST /api/members already registers the member in profileData.environmentId.
+    // Report attribute failures separately so the form does not invite a duplicate retry.
+    let attributesFailed = false;
+    if (
+      profileData.attributes &&
+      Object.keys(profileData.attributes).length > 0
+    ) {
+      try {
         await Promise.all(
           Object.entries(profileData.attributes).map(([key, value]) =>
             apiFetch(`/api/members/${newMemberId}/attributes`, {
@@ -216,19 +231,19 @@ export function MemberListByEvent({
             }),
           ),
         );
-      }
-
-      toast.success("Member created and registered for trade");
-      setShowCreateForm(false);
-      loadMembers();
-    } catch (error) {
-      if (error instanceof ApiRequestError) {
-        toast.error(error.message || "Failed to create member");
-      } else {
-        console.error("Failed to create member:", error);
-        toast.error("Failed to create member. Please try again.");
+      } catch (error) {
+        attributesFailed = true;
+        console.error("Failed to save attributes for new member:", error);
       }
     }
+
+    if (attributesFailed) {
+      toast.error("Member created, but some attributes could not be saved");
+    } else {
+      toast.success("Member created and registered for trade");
+    }
+    setShowCreateForm(false);
+    loadMembers();
   }
 
   const filteredMembers = members.filter((m) =>
@@ -294,23 +309,7 @@ export function MemberListByEvent({
                       alias: member.alias,
                       avatarId: member.avatarId,
                       capabilities: member.capabilities,
-                      attributes: member.attributes?.map((a) => {
-                        const name =
-                          a.definition?.name ||
-                          (a as { name?: string }).name ||
-                          "Unknown";
-                        let val: string;
-                        try {
-                          const v =
-                            typeof a.value === "string"
-                              ? JSON.parse(a.value)
-                              : a.value;
-                          val = typeof v === "boolean" ? String(v) : String(v);
-                        } catch {
-                          val = String(a.value);
-                        }
-                        return { name, value: val };
-                      }),
+                      attributes: member.attributes,
                     })
                   }
                   className="text-2xl cursor-pointer"
