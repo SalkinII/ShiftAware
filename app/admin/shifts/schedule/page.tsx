@@ -1121,11 +1121,6 @@ export default function ShiftsPage() {
                                 Capacity
                               </p>
                             </div> */}
-                              {/* <ShiftCardActions
-                              shiftId={shift.id}
-                              onDelete={() => handleDeleteShift(shift.id)}
-                            />
-                             */}
                               <button
                                 type="button"
                                 onClick={(e) => {

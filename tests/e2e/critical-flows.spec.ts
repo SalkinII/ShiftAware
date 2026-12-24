@@ -25,7 +25,7 @@ test.describe("Critical User Flows", () => {
 
   test("complete assignment flow", async ({ page }) => {
     // 1. Navigate to Team Manage page (formerly Members)
-    await page.goto("/admin/team/manage");
+    await page.goto("/admin/team");
     await expect(page).toHaveURL(/\/admin\/team\/manage/);
 
     // 2. Create a member (if form is visible)
@@ -159,7 +159,7 @@ test.describe("Critical User Flows", () => {
       "/app/calendar",
       "/app/vote",
       "/app/export",
-      "/admin/team/manage",
+      "/admin/team",
       "/admin/shifts/schedule",
       "/admin/allocation",
       "/admin/audit",
