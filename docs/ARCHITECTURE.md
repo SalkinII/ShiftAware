@@ -1,7 +1,7 @@
 # ShiftAware Architecture Guide
 
-> Comprehensive reference for system architecture, data flow, and the three-layer pattern.
-> Last updated: 2026-02-28
+> Comprehensive reference for system architecture, data flow, and the route → domain → repository pattern.
+> Last updated: 2026-12-24 (A2–A5 architecture refurbish; see `docs/superpowers/specs/2026-12-24-arch-refurbish-end-state.md` and its baseline)
 
 ---
 
@@ -22,28 +22,29 @@
          ▼                           ▼
 ┌──────────────────────────────────────────────────────────────────────┐
 │                      API ROUTES (/api/*)                              │
-│  Validation | Auth | Response Formatting                             │
+│  withAccess + withErrorHandling HOFs | Zod validation | audit        │
 │  members | events | shifts | templates | preferences | assignments   │
 └──────────────────────────────────────────────────────────────────────┘
          │
          ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│                      SERVICES (lib/services/)                         │
-│  Business Logic | Orchestration | Transaction Management             │
-│  MembersService | EventsService | ShiftsService | PreferencesService │
+│                   DOMAIN (lib/domain/) — when needed                  │
+│  Orchestration & status guards (plain async functions, no classes)   │
+│  event-status | allocation | swap | members                          │
+│  Simple CRUD routes call repositories directly (no domain hop)       │
 └──────────────────────────────────────────────────────────────────────┘
          │
          ▼
 ┌──────────────────────────────────────────────────────────────────────┐
 │                  REPOSITORIES (lib/repositories/)                     │
 │  Data Access | Prisma Abstraction | Error Handling                   │
-│  TeamMemberRepository | EventRepository | ShiftRepository | ...      │
+│  TeamMemberRepository | EnvironmentRepository | EnvironmentConfigRepository | …  │
 └──────────────────────────────────────────────────────────────────────┘
          │
          ▼
 ┌──────────────────────────────────────────────────────────────────────┐
 │                    DATABASE (PostgreSQL + Prisma)                     │
-│  TeamMember | Event | Shift | ShiftTemplate | Assignment | ...       │
+│  TeamMember | Environment | Shift | ShiftTemplate | Assignment | ...       │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -51,64 +52,61 @@ Stack: Next.js 15.5.14 App Router | React 19 | @xyflow/react 12.10 | Prisma 5.18
 
 ---
 
-## 2. Three-Layer Architecture Pattern
+## 2. Route → Domain → Repository Pattern
 
-ShiftAware uses a clean three-layer architecture to separate concerns:
+As of v2.5 Sub-project A, the old `lib/services/` layer is gone. Routes are thin intent + HOFs; domain functions hold orchestration when needed; repositories own Prisma.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │  ROUTE LAYER (app/api/*)                                    │
 │  ─────────────────────────                                  │
-│  • HTTP request handling                                    │
-│  • Authentication & authorization                           │
+│  • Wrapped: withAccess(scope, role, handler)                │
 │  • Input validation (Zod schemas)                           │
 │  • Response formatting                                      │
-│  • Audit logging                                            │
-│  • Query param extraction and filtering                    │
+│  • Audit logging (createAuditLog from lib/utils/audit)      │
+│  • Query param extraction                                   │
 │  ✓ Direct Prisma allowed for: business validation,         │
 │    audit "before" snapshots, analytical utilities          │
 │  ✗ No direct Prisma for core data operations              │
 └─────────────────────────────────────────────────────────────┘
                           │
-                          ▼ delegates to
+                          ▼ domain function OR repository
 
 ### Authentication & Session Security
 
-ShiftAware uses a shared-password model with two roles (admin, user). The auth system has three layers of protection:
+ShiftAware uses role passwords: one global admin password, plus an admin and a member password for each festival and trade. The auth system has three layers of protection:
 
 **Signed session cookies.** All session cookies (`authenticated`, `user_role`) are HMAC-SHA256 signed using `SESSION_SECRET`. The middleware verifies signatures on every request — forged cookies are rejected. The client reads the role payload (before the `.` separator) for UI purposes only; the server is the sole authority.
 
 **Login rate limiting.** An in-memory rate limiter tracks failed login attempts per IP address. After 5 failures within 15 minutes, the IP is locked out with a 429 response. The sliding window resets on successful login. This is sufficient for single-instance deployments — no external store (Redis) needed.
 
-**Hashed passwords.** Passwords are stored as `salt:scryptHash` in `ADMIN_PASSWORD_HASH` / `USER_PASSWORD_HASH` env vars. Scrypt is memory-hard, making brute-force expensive even if hashes leak. Verification uses `timingSafeEqual` to prevent timing side-channels. Plain-text `ADMIN_PASSWORD` is supported as a dev fallback with a logged warning.
+**Hashed passwords.** The global admin's password is stored as `salt:scryptHash` in the `ADMIN_PASSWORD_HASH` env var. Festival and trade passwords are stored the same way on the festival and environment rows (`adminPasswordHash`, `memberPasswordHash`), set from the setup screens. Scrypt is memory-hard, making brute-force expensive even if hashes leak. Verification uses `timingSafeEqual` to prevent timing side-channels. Plain-text `ADMIN_PASSWORD` is supported as a dev fallback with a logged warning.
 
-Key files: `lib/crypto.ts` (signing), `lib/rate-limit.ts` (throttling), `lib/auth.ts` (verification), `middleware.ts` (enforcement).
+Key files: `lib/crypto.ts` (signing), `lib/rate-limit.ts` (throttling), `lib/auth/passwords.ts` (verification), `lib/auth/access.ts` (grants and scope checks), `middleware.ts` (enforcement). Route wrappers: `lib/api/withAccess.ts`, `lib/api/withErrorHandling.ts`.
 
 ```
 
                           │
-                          ▼ delegates to
+                          ▼
 
 ┌─────────────────────────────────────────────────────────────┐
-│ SERVICE LAYER (lib/services/) │
-│ ────────────────────────────── │
-│ • Business logic │
-│ • Workflow orchestration │
-│ • Transaction management │
-│ • Repository coordination │
-│ ✗ No HTTP concerns │
-│ ✗ No direct Prisma calls │
+│ DOMAIN (lib/domain/) — orchestration when needed            │
+│ ─────────────────────────────────────────────────────────── │
+│ • Status guards (assertEventStatusAllows, canRunAlgorithm)  │
+│ • Allocation / swap / member compound workflows             │
+│ • Plain async functions — no service classes                │
+│ ✗ No HTTP concerns                                          │
 └─────────────────────────────────────────────────────────────┘
 │
 ▼ uses
 ┌─────────────────────────────────────────────────────────────┐
-│ REPOSITORY LAYER (lib/repositories/) │
-│ ──────────────────────────────────── │
-│ • Data access abstraction │
-│ • Prisma client calls │
-│ • Consistent error handling (RepositoryError) │
-│ • Query construction │
-│ • Single responsibility (one entity per repo) │
+│ REPOSITORY LAYER (lib/repositories/)                        │
+│ ────────────────────────────────────                        │
+│ • Data access abstraction                                   │
+│ • Prisma client calls                                       │
+│ • Consistent error handling (RepositoryError)               │
+│ • Query construction                                        │
+│ • Focused repos (Environment* split into 4 classes in v2.5-A)     │
 └─────────────────────────────────────────────────────────────┘
 │
 ▼ calls
@@ -120,21 +118,16 @@ Prisma → Database
 
 ```typescript
 // 1. ROUTE: app/api/members/route.ts
-export async function POST(request: Request) {
-  // Auth & validation
-  if (!(await isAuthenticated())) return createUnauthorizedResponse();
+export const POST = withAccess("member", environmentFromBody, async (request: Request) => {
   const validated = teamMemberSchema.parse(await request.json());
 
-  // Business validation (alias uniqueness)
   const existing = await prisma.teamMember.findUnique({
     where: { alias: validated.alias }
   });
   if (existing) return createConflictResponse("Alias already exists");
 
-  // Delegate to service
-  const member = await service.createMember(validated);
+  const member = await memberRepo.create(validated);
 
-  // Audit logging
   await createAuditLog({
     action: AuditAction.CREATE,
     entityType: EntityType.TEAM_MEMBER,
@@ -143,16 +136,9 @@ export async function POST(request: Request) {
   });
 
   return createSuccessResponse(member, 201);
-}
+}));
 
-// 2. SERVICE: lib/services/members.service.ts
-export class MembersService {
-  async createMember(data: Prisma.TeamMemberCreateInput) {
-    return this.repo.create(data);
-  }
-}
-
-// 3. REPOSITORY: lib/repositories/team-member.repository.ts
+// 2. REPOSITORY: lib/repositories/team-member.repository.ts
 export class TeamMemberRepository extends BaseRepository {
   async create(data: Prisma.TeamMemberCreateInput) {
     try {
@@ -170,30 +156,33 @@ export class TeamMemberRepository extends BaseRepository {
 
 ## 3. Core Concepts
 
-### Event-Scoped Data
+### Environment-Scoped Data
 
-Everything in ShiftAware is **scoped to an Event**:
+A **festival** is the parent of one or more **environments** (for example Bar, Gate and Stage). The attribute library and the shift-template library belong to the festival, so a question is written once and reused. Which questions an environment asks (and whether they are required), its shifts, configuration, team and allocation belong to the environment. The full rationale is in [the multi-environment scoping design](superpowers/specs/2026-09-03-multi-environment-scoping-design.md).
 
-| Global (shared across events) | Event-Scoped             |
+Everything in ShiftAware is **scoped to an Environment**:
+
+| Global (shared across environments) | Environment-Scoped |
 | ----------------------------- | ------------------------ |
 | TeamMember                    | Shift                    |
 | ShiftTemplate (global)        | Assignment               |
-| -                             | EventRegistration        |
+| -                             | EnvironmentRegistration        |
 | -                             | ShiftPreference          |
-| -                             | EventConfig              |
-| -                             | EventAttributeDefinition |
+| -                             | EnvironmentConfig              |
+| -                             | AttributeDefinition |
 
 ### Key Relationships
 
 ```
-Event
-  ├── EventConfig (1:1) - algorithm weights, thresholds
-  ├── EventRegistration (1:N) - which members participate
+Festival (shared attribute and template library)
+  └── Environment (one per working area)
+  ├── EnvironmentConfig (1:1) - algorithm weights, thresholds
+  ├── EnvironmentRegistration (1:N) - which members participate
   ├── Shift (1:N) - actual shifts for this event
   │     ├── Assignment (1:N) - who works this shift
   │     └── ShiftPreference (1:N) - voting (WANT/DONT_WANT)
-  ├── EventTemplate (1:N) - which templates are assigned
-  └── EventAttributeDefinition (1:N) - custom fields for this event
+  ├── EnvironmentTemplate (1:N) - which templates are assigned
+  └── AttributeDefinition (1:N) - custom fields for this event
 
 ShiftTemplate (Global)
   ├── name → defines calendar LANE
@@ -203,16 +192,16 @@ ShiftTemplate (Global)
 
 TeamMember (Global)
   ├── alias (unique identifier)
-  ├── avatarId, experienceLevel
+  ├── avatarId
   ├── capabilities (TEAM_MEMBER | SHIFT_LEAD | SUPER)
   └── attributes (via TeamMemberAttribute) - dynamic properties like gender
-  ├── EventRegistration → which events they're registered for
+  ├── EnvironmentRegistration → which events they're registered for
   └── ShiftPreference → their shift votes
 ```
 
 ---
 
-## 4. Event Lifecycle
+## 4. Environment Lifecycle
 
 ShiftAware's workflow is driven by the event status. Each status unlocks specific capabilities and locks others.
 
@@ -235,9 +224,11 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
 | **FINALIZED**            | Published schedule, operational      | Admin         | Manual reassignment (dropouts/late adds), registration |
 | **COMPLETED**            | Archive / read-only                  | Nobody        | Nothing — revertible to FINALIZED if needed            |
 
+**Deletion policy:** Only `PLANNING` and `COMPLETED` environments can be permanently deleted. Environments in `OPEN_FOR_PREFERENCES`, `ASSIGNING`, or `FINALIZED` states must be transitioned before deletion is permitted — this prevents accidental removal of events that have active team participation or live assignments.
+
 ### Permission Matrix
 
-| EventStatus          | SHIFT_MUTATE | PREFERENCE_MUTATE | ASSIGNMENT_ALGORITHM | ASSIGNMENT_MANUAL | REGISTRATION_MUTATE |
+| EnvironmentStatus          | SHIFT_MUTATE | PREFERENCE_MUTATE | ASSIGNMENT_ALGORITHM | ASSIGNMENT_MANUAL | REGISTRATION_MUTATE |
 | -------------------- | ------------ | ----------------- | -------------------- | ----------------- | ------------------- |
 | PLANNING             | **yes**      | no                | no                   | no                | **yes**             |
 | OPEN_FOR_PREFERENCES | no           | **yes**           | no                   | no                | **yes**             |
@@ -247,7 +238,7 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
 
 **Key design decision:** FINALIZED allows manual assignment changes and new registrations. This handles real-world scenarios: dropouts, late additions, and last-minute reassignments. Only COMPLETED locks everything — and even COMPLETED can revert to FINALIZED.
 
-**Status transitions via:** `POST /api/events/{id}/transition` → EventsService.transitionStatus()
+**Status transitions via:** `POST /api/environments/{id}/transition` → EventsService.transitionStatus()
 
 **Validation in:** lib/validations/event-transition.ts
 
@@ -271,15 +262,15 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
      │
      ├─[2]─ Select member ─────────────► localStorage: selectedMemberId
      │      │
-     │      └─[3]─ GET /api/events ────► Show events user can register for
+     │      └─[3]─ GET /api/environments ────► Show events user can register for
      │             │
-     │             └─[4]─ Select event ► localStorage: selectedEventId
+     │             └─[4]─ Select event ► localStorage: selectedEnvironmentId
      │
      └─[5]─ Create new profile
             │
             ├── POST /api/members ─────► Create TeamMember
-            │   (Route validates → Service → Repository → Prisma)
-            ├── POST /api/events/{id}/registrations ► Register for event
+            │   (Route → TeamMemberRepository → Prisma)
+            ├── POST /api/environments/{id}/registrations ► Register for event
             └── POST /api/members/{id}/attributes ► Save custom attributes
 ```
 
@@ -288,27 +279,28 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
 ```
 /admin/shifts/schedule
      │
-     ├─[1]─ useEventContext() ─────────► Get selectedEventId from header
+     ├─[1]─ useEnvironmentContext() ─────────► Get selectedEnvironmentId from header
+     │      (from @/lib/contexts/EnvironmentContext)
      │
-     ├─[2]─ GET /api/shifts?eventId ───► Load existing shifts
-     │      (Service → Repository → Prisma with relations)
+     ├─[2]─ GET /api/shifts?environmentId ───► Load existing shifts
+     │      (Route → ShiftRepository → Prisma with relations)
      │
-     ├─[3]─ GET /api/events/{id}/templates ► Load templates → derive lanes
+     ├─[3]─ GET /api/environments/{id}/templates ► Load templates → derive lanes
      │
      ├─[4]─ LaneCalendarCanvas displays lanes from template names
      │
      ├─[5]─ Admin drags template to calendar
      │      │
-     │      ├── POST /api/shifts ──────► { eventId, templateId, startTime, ... }
-     │      │   (Route validates → ShiftsService → ShiftRepository → Prisma)
+     │      ├── POST /api/shifts ──────► { environmentId, templateId, startTime, ... }
+     │      │   (Route → ShiftRepository → Prisma)
      │      │
      │      └── Shift appears in correct lane (by templateId)
      │
      └─[6]─ Admin clicks "Publish Shifts"
             │
-            └── POST /api/events/{id}/transition
+            └── POST /api/environments/{id}/transition
                 └── { targetStatus: "OPEN_FOR_PREFERENCES" }
-                └── EventsService.transitionStatus() validates + updates
+                └── Route validates via lib/domain/event-status + EnvironmentRepository
 ```
 
 ### Journey C: Team Votes on Preferences (OPEN_FOR_PREFERENCES)
@@ -316,11 +308,12 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
 ```
 /app/calendar
      │
-     ├─[1]─ useEventContext() ─────────► Get selectedEventId, selectedMemberId
+     ├─[1]─ useEnvironmentContext() ─────────► Get selectedEnvironmentId, selectedMemberId
+     │      (from @/lib/contexts/EnvironmentContext)
      │
-     ├─[2]─ GET /api/shifts?eventId ───► Load all shifts with assignments
+     ├─[2]─ GET /api/shifts?environmentId ───► Load all shifts with assignments
      │
-     ├─[3]─ GET /api/events/{id}/templates ► Derive lanes from templates
+     ├─[3]─ GET /api/environments/{id}/templates ► Derive lanes from templates
      │
      ├─[4]─ Canvas shows shifts with desirability score (1-5 badge)
      │      + thumbs up/down voting buttons
@@ -328,7 +321,7 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
      └─[5]─ User votes on shift
             │
             ├── POST /api/preferences ► { shiftId, wantLevel: WANT|DONT_WANT }
-            │   (Route validates → PreferencesService → PreferenceRepository)
+            │   (Route → PreferenceRepository)
             │
             └── UI shows vote confirmation
 ```
@@ -336,28 +329,30 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
 ### Journey D: Running Allocation Algorithm (ASSIGNING)
 
 ```
-/admin/team (Allocation tab)
+/admin/team (Allocation tab, then Availability Heatmap tab)
      │
-     ├─[1]─ GET /api/events/{id}/config ► Load algorithm weights
+     ├─[1]─ GET /api/environments/{id}/config ► Load algorithm weights
      │
      ├─[2]─ Admin adjusts weights + attribute-aware balance rules
-     │      (dropdowns populated from EventAttributeDefinition options)
+     │      (dropdowns populated from AttributeDefinition options)
      │
-     ├─[3]─ PUT /api/events/{id}/config ► Save weights
+     ├─[3]─ PUT /api/environments/{id}/config ► Save weights
      │
-     ├─[4]─ Click "Preview Assignment"
+     ├─[4]─ Heatmap tab: "Preview all" (or tick members, "Preview N selected")
      │      │
-     │      └── POST /api/assignments?preview=true&eventId=X
-     │          └── Returns proposed assignments WITHOUT saving
+     │      └── POST /api/assignments { environmentId, dryRun: true, scope }
+     │          └── Returns proposed assignments + seed + inputHash WITHOUT saving
      │
-     ├─[5]─ Click "Run Assignment"
+     ├─[5]─ Click "Commit preview"
      │      │
-     │      └── POST /api/assignments?eventId=X
-     │          └── AssignmentsService.runAllocation() saves to DB
+     │      └── POST /api/assignments { environmentId, seed, inputHash }
+     │          ├── lib/domain/allocation.runAllocation() saves to DB
+     │          ├── 400 if seed / inputHash missing
+     │          └── 409 "Data changed since preview, preview again" if stale
      │
      └─[6]─ Admin clicks "Finalize Schedule"
             │
-            └── POST /api/events/{id}/transition
+            └── POST /api/environments/{id}/transition
                 └── { targetStatus: "FINALIZED" }
 ```
 
@@ -372,11 +367,11 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
      │      └── DELETE /api/assignments?id=X
      │
      ├─[3]─ Add member to shift
-     │      └── POST /api/assignments { eventId, assignments: [{ shiftId, teamMemberId, role, assignmentType: "MANUAL" }] }
+     │      └── POST /api/assignments { environmentId, assignments: [{ shiftId, teamMemberId, role, assignmentType: "MANUAL" }] }
      │
      └─[4]─ Handle dropout
             ├── Remove old member's assignment
-            ├── Register new member: POST /api/events/{id}/registrations
+            ├── Register new member: POST /api/environments/{id}/registrations
             └── Assign new member to open shift
 ```
 
@@ -402,15 +397,15 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
 | Component          | User Action  | API Call                            | Service        | Repository           | DB Table          |
 | ------------------ | ------------ | ----------------------------------- | -------------- | -------------------- | ----------------- |
 | MemberList         | Click member | -                                   | -              | -                    | localStorage      |
-| EventSelectionStep | Select event | -                                   | -              | -                    | localStorage      |
+| EnvironmentSelectionStep | Select event | -                                   | -              | -                    | localStorage      |
 | CreateProfileForm  | Submit       | POST /api/members                   | MembersService | TeamMemberRepository | TeamMember        |
-| CreateProfileForm  | Register     | POST /api/events/{id}/registrations | -              | -                    | EventRegistration |
+| CreateProfileForm  | Register     | POST /api/environments/{id}/registrations | -              | -                    | EnvironmentRegistration |
 
 ### Calendar (User)
 
 | Component                 | User Action     | API Call                | Service             | Repository            | DB Table        |
 | ------------------------- | --------------- | ----------------------- | ------------------- | --------------------- | --------------- |
-| LaneCalendarCanvas        | Load            | GET /api/shifts?eventId | ShiftsService       | ShiftRepository       | Shift           |
+| LaneCalendarCanvas        | Load            | GET /api/shifts?environmentId | ShiftsService       | ShiftRepository       | Shift           |
 | ShiftBlockNode (readOnly) | Vote Want       | POST /api/preferences   | PreferencesService  | PreferenceRepository  | ShiftPreference |
 | ShiftBlockNode (readOnly) | Vote Don't Want | POST /api/preferences   | PreferencesService  | PreferenceRepository  | ShiftPreference |
 | MyShiftsList (swap badge) | Cancel swap          | DELETE /api/swap-requests/{id}      | SwapRequestsService | SwapRequestRepository | SwapRequest |
@@ -421,12 +416,12 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
 
 | Component            | User Action       | API Call                         | Service            | Repository           | DB Table      |
 | -------------------- | ----------------- | -------------------------------- | ------------------ | -------------------- | ------------- |
-| LaneCalendarCanvas   | Load              | GET /api/shifts?eventId          | ShiftsService      | ShiftRepository      | Shift         |
+| LaneCalendarCanvas   | Load              | GET /api/shifts?environmentId          | ShiftsService      | ShiftRepository      | Shift         |
 | TemplatePalette      | Load              | GET /api/shifts/templates        | -                  | -                    | ShiftTemplate |
 | LaneCalendarCanvas   | Drop template     | POST /api/shifts                 | ShiftsService      | ShiftRepository      | Shift         |
 | ShiftPropertiesPanel | Delete            | DELETE /api/shifts/{id}          | ShiftsService      | ShiftRepository      | Shift         |
 | ShiftBlockNode       | Resize            | PUT /api/shifts/{id}             | ShiftsService      | ShiftRepository      | Shift         |
-| Header buttons       | Transition status | POST /api/events/{id}/transition | EventsService      | EventRepository      | Event         |
+| Header buttons       | Transition status | POST /api/environments/{id}/transition | EventsService      | EnvironmentRepository      | Event         |
 | ShiftPropertiesPanel | Add assignment    | POST /api/assignments            | AssignmentsService | AssignmentRepository | Assignment    |
 | ShiftPropertiesPanel | Remove assignment | DELETE /api/assignments          | AssignmentsService | AssignmentRepository | Assignment    |
 | Header               | Export            | (client-side)                    | -                  | -                    | -             |
@@ -435,24 +430,23 @@ Every status can step backward one step. COMPLETED → FINALIZED is always allow
 
 | Component            | User Action | API Call                         | Service       | Repository      | DB Table                 |
 | -------------------- | ----------- | -------------------------------- | ------------- | --------------- | ------------------------ |
-| FestivalSettings     | Save        | POST /api/events                 | EventsService | EventRepository | Event                    |
-| FestivalSettings     | Update      | PUT /api/events/{id}             | EventsService | EventRepository | Event                    |
+| EnvironmentSettings  | Save        | POST /api/environments                 | EventsService | EnvironmentRepository | Event                    |
+| EnvironmentSettings  | Update      | PUT /api/environments/{id}             | EventsService | EnvironmentRepository | Event                    |
 | TemplateManager      | Create      | POST /api/shifts/templates       | -             | -               | ShiftTemplate            |
-| TemplateManager      | Assign      | POST /api/events/{id}/templates  | -             | -               | EventTemplate            |
-| AttributeDefinitions | Create      | POST /api/events/{id}/attributes | -             | -               | EventAttributeDefinition |
+| TemplateManager      | Assign      | POST /api/environments/{id}/templates  | -             | -               | EnvironmentTemplate            |
+| AttributeDefinitions | Create      | POST /api/environments/{id}/attributes | -             | -               | AttributeDefinition |
 
 ### Team (Admin)
 
 | Component             | User Action     | API Call                                | Service            | Repository           | DB Table                       |
 | --------------------- | --------------- | --------------------------------------- | ------------------ | -------------------- | ------------------------------ |
-| MemberListByEvent     | Load            | GET /api/members?eventId                | MembersService     | TeamMemberRepository | TeamMember + EventRegistration |
-| MemberListByEvent     | Add member      | POST /api/events/{id}/registrations     | EventsService      | EventRepository      | EventRegistration              |
-| DistributionSettings  | Load config     | GET /api/events/{id}/config             | EventsService      | EventRepository      | EventConfig                    |
-| DistributionSettings  | Save config     | PUT /api/events/{id}/config             | EventsService      | EventRepository      | EventConfig                    |
-| DistributionSettings  | Load attributes | GET /api/events/{id}/attributes         | EventsService      | EventRepository      | EventAttributeDefinition       |
-| DistributionSettings  | Preview         | POST /api/assignments?preview=true      | AssignmentsService | AssignmentRepository | -                              |
-| DistributionSettings  | Run Algorithm   | POST /api/assignments                   | AssignmentsService | AssignmentRepository | Assignment                     |
-| AlgorithmResultsModal | Display results | (receives AlgorithmResult from preview) | -                  | -                    | -                              |
+| MemberListByEvent     | Load            | GET /api/members?environmentId                | MembersService     | TeamMemberRepository | TeamMember + EnvironmentRegistration |
+| MemberListByEvent     | Add member      | POST /api/environments/{id}/registrations     | EventsService      | EnvironmentRepository      | EnvironmentRegistration              |
+| DistributionSettings  | Load config     | GET /api/environments/{id}/config             | EventsService      | EnvironmentRepository      | EnvironmentConfig                    |
+| DistributionSettings  | Save config     | PUT /api/environments/{id}/config             | EventsService      | EnvironmentRepository      | EnvironmentConfig                    |
+| DistributionSettings  | Load attributes | GET /api/environments/{id}/attributes         | EventsService      | EnvironmentRepository      | AttributeDefinition       |
+| DistributionControlCenter | Preview     | POST /api/assignments (dryRun, scope)   | AssignmentsService | AssignmentRepository | -                              |
+| DistributionControlCenter | Commit preview | POST /api/assignments (seed, inputHash) | AssignmentsService | AssignmentRepository | Assignment                  |
 
 ---
 
@@ -484,7 +478,6 @@ app/
 
 components/
 ├── features/
-│   ├── AlgorithmResultsModal.tsx      # Preview results (v3.8)
 │   ├── LaneCalendar/                  # React Flow canvas (@xyflow/react 12)
 │   │   ├── LaneCalendarCanvas.tsx     # Main wrapper + exportToPng()
 │   │   ├── nodes/                     # LaneZoneNode, ShiftBlockNode, DaySeparatorNode, HourGridNode
@@ -495,8 +488,6 @@ components/
 │   ├── TemplatePalette/
 │   ├── Identity/
 │   │   └── ProfileDetailCard.tsx      # Read-only member info on avatar click
-│   ├── SwapInterface/
-│   ├── AvailabilityHeatmap/
 │   └── ConflictWizard/
 ├── layout/
 └── ui/
@@ -507,31 +498,34 @@ lib/
 │   ├── optimizer.ts           # 3-phase algorithm orchestration
 │   ├── scorer.ts              # Scoring functions
 │   ├── validator.ts           # Constraint validation functions
-│   └── rule-validator.ts      # Attribute-based rule enforcement (v3.10)
+│   └── rule-validator.ts      # Attribute-based rule enforcement
+├── api/                       # Route HOF wrappers (v2.5-A)
+│   ├── withAccess.ts
+│   └── withErrorHandling.ts
+├── domain/                    # Orchestration & guards (v2.5-A; replaced services)
+│   ├── event-status.ts        # assertEventStatusAllows, canMutateShifts, canRunAlgorithm, …
+│   ├── allocation.ts          # runAllocation, manual assign/delete/swap
+│   ├── swap.ts                # swap request state machine
+│   └── members.ts             # permanentDeleteMember, …
 ├── repositories/              # Repository Layer
 │   ├── base.repository.ts
 │   ├── team-member.repository.ts
-│   ├── event.repository.ts
+│   ├── event.repository.ts              # CRUD + cascade delete
+│   ├── event-config.repository.ts       # getConfig / upsertConfig
+│   ├── event-registration.repository.ts # registrations + cleanup
+│   ├── event-metadata.repository.ts     # templates + attributes
 │   ├── shift.repository.ts
 │   ├── preference.repository.ts
 │   ├── shift-template.repository.ts
 │   ├── assignment.repository.ts
 │   └── swap-request.repository.ts
-├── services/                  # Service Layer
-│   ├── members.service.ts
-│   ├── events.service.ts
-│   ├── shifts.service.ts
-│   ├── preferences.service.ts
-│   ├── shift-templates.service.ts
-│   ├── assignments.service.ts        # Orchestrates algorithm
-│   ├── swap-requests.service.ts
-│   ├── event-status-guard.ts         # assertEventStatusAllows()
-│   ├── event-status-permissions.ts   # canMutateShifts(), canRunAlgorithm(), ...
-│   ├── audit.ts
-│   └── export.ts
+├── contexts/
+│   └── EnvironmentContext.tsx       # useEnvironmentContext lives here (wrapper hook deleted in v2.5-A)
 ├── hooks/
-│   ├── useEventContext.ts
 │   └── useMemberContext.ts
+├── utils/
+│   ├── audit.ts               # createAuditLog
+│   └── export.ts              # exportDistributionReport
 ├── types/
 │   └── lane.ts                # Lane type + deriveLanesFromTemplates()
 ├── validations/
@@ -544,8 +538,9 @@ lib/
 tests/
 ├── unit/
 │   ├── algorithm/             # scorer, validator, optimizer, rule-validator tests
-│   ├── repositories/          # Repository unit tests (mock Prisma)
-│   └── services/              # Service unit tests (mock repos)
+│   ├── api/                   # withAccess / withErrorHandling tests
+│   ├── domain/                # domain function unit tests
+│   └── repositories/          # Repository unit tests (mock Prisma)
 └── integration.test.ts
 
 prisma/
@@ -577,16 +572,11 @@ async findById(id: string) {
   return member;
 }
 
-// Routes handle RepositoryErrors
-try {
-  const member = await service.getMember(id);
+// Routes use withErrorHandling HOF — maps RepositoryError / StatusGuardError / ZodError
+export const GET = withAccess("any", () => "session", async (_req, ctx) => {
+  const member = await memberRepo.findById(ctx.params.id);
   return createSuccessResponse(member);
-} catch (error) {
-  if (error instanceof RepositoryError && error.code === "NOT_FOUND") {
-    return createNotFoundResponse("Team member");
-  }
-  return createErrorResponse(error, "Failed to fetch member");
-}
+}));
 ```
 
 ### Error Code Mapping
@@ -608,8 +598,8 @@ try {
 
 ### StatusGuardError
 
-- Thrown by `assertEventStatusAllows()` in lib/services/event-status-guard.ts
-- HTTP 403 in routes that catch it
+- Thrown by `assertEventStatusAllows()` in `lib/domain/event-status.ts`
+- Mapped to HTTP 409 by `withErrorHandling`
 
 ---
 
@@ -631,13 +621,14 @@ async createMember(data: Prisma.TeamMemberCreateInput) {
 
 ## 10. Testing Strategy
 
-Current test count: ~420 tests, 62 test files
+Current test count: ~462 tests (post v2.5-A; service-layer tests removed)
 Test runner: Vitest 4.1.1
 
 Layers:
 
 - Repository tests: mock Prisma client via vi.mock('@/lib/db')
-- Service tests: mock repositories directly
+- Domain tests: mock repositories / pure domain logic
+- API wrapper tests: withAccess / withErrorHandling
 - Algorithm tests: pure function tests in tests/unit/algorithm/ — no mocking needed
 
 Run tests: `npm test` | `npx vitest run --reporter=verbose` | `npx vitest run tests/unit/algorithm/`
@@ -646,11 +637,12 @@ Run tests: `npm test` | `npx vitest run --reporter=verbose` | `npx vitest run te
 
 ## 11. Context Management
 
-### useEventContext
+### useEnvironmentContext
 
-- Admin: localStorage key = 'adminSelectedEventId'
-- User: localStorage key = 'selectedEventId'
-- Returns: { selectedEventId, selectedEvent, events, setSelectedEventId, refreshEvents, loading }
+- Import from `@/lib/contexts/EnvironmentContext` (the old `lib/hooks/useEnvironmentContext` re-export was deleted in v2.5-A)
+- Admin: localStorage key = 'adminSelectedEnvironmentId'
+- User: localStorage key = 'selectedEnvironmentId'
+- Returns: { selectedEnvironmentId, selectedEvent, events, setSelectedEventId, refreshEvents, loading }
 
 ### useMemberContext
 
@@ -665,11 +657,11 @@ User calendar auto-refreshes shifts every 30 seconds (setInterval in useEffect).
 
 ## 12. Quick Debugging
 
-**"Lanes not showing"** → Check templates assigned to event via EventTemplate junction table.
+**"Lanes not showing"** → Check templates assigned to event via EnvironmentTemplate junction table.
 
 **"Shifts in wrong lane"** → Verify Shift.templateId matches a template assigned to the event.
 
-**"Algorithm returns empty"** → Check EventRegistration exists for members + event is ASSIGNING status.
+**"Algorithm returns empty"** → Check EnvironmentRegistration exists for members + event is ASSIGNING status.
 
 **"Can't vote on shifts"** → Verify selectedMemberId in localStorage.
 

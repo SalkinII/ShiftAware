@@ -1,15 +1,16 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { format } from "date-fns";
+import { formatShortDateTime, formatTime } from "@/lib/utils/date-format";
 import { ArrowRight, CheckCircle, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
-import type { EventStatus } from "@prisma/client";
-import { unwrapApiResponse } from "@/lib/api-errors";
-import { canShowSwapPanel } from "@/lib/services/event-status-permissions";
+import type { EnvironmentStatus } from "@prisma/client";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
+import { canShowSwapPanel } from "@/lib/domain/event-status";
 import { cn } from "@/lib/utils";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 
 interface SwapRequest {
   id: string;
@@ -20,14 +21,12 @@ interface SwapRequest {
     role: string;
     shift: {
       template?: { name: string } | null;
-      type: string;
       startTime: string;
       endTime: string;
     };
   };
   toShift: {
     template?: { name: string } | null;
-    type: string;
     startTime: string;
     endTime: string;
     capacity: number;
@@ -36,22 +35,22 @@ interface SwapRequest {
 }
 
 interface SwapRequestsPanelProps {
-  eventId: string | null;
-  eventStatus?: EventStatus;
+  environmentId: string | null;
+  eventStatus?: EnvironmentStatus;
   onHasRequests?: (has: boolean, count?: number) => void;
   onRefresh?: () => void;
 }
 
-function shiftName(shift: { template?: { name: string } | null; type: string }) {
-  return shift.template?.name ?? shift.type.replace(/_/g, " ");
+function shiftName(shift: { template?: { name: string } | null }) {
+  return getShiftLabel(shift);
 }
 
 function shiftTime(startTime: string, endTime: string) {
-  return `${format(new Date(startTime), "EEE dd.MM HH:mm")}–${format(new Date(endTime), "HH:mm")}`;
+  return `${formatShortDateTime(startTime)}–${formatTime(endTime)}`;
 }
 
 export function SwapRequestsPanel({
-  eventId,
+  environmentId,
   eventStatus,
   onHasRequests,
   onRefresh,
@@ -68,7 +67,7 @@ export function SwapRequestsPanel({
   });
 
   const fetchRequests = useCallback(() => {
-    if (!eventId) return;
+    if (!environmentId) return;
     if (eventStatus && !canShowSwapPanel(eventStatus)) {
       onHasRequestsRef.current?.(false);
       return;
@@ -76,11 +75,9 @@ export function SwapRequestsPanel({
     onHasRequestsRef.current?.(false);
     setLoading(true);
     setError(null);
-    fetch(`/api/swap-requests?eventId=${eventId}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Failed to load");
-        const data = await res.json();
-        const all = unwrapApiResponse<SwapRequest[]>(data) || [];
+    apiGet<SwapRequest[]>(`/api/swap-requests?environmentId=${environmentId}`)
+      .then((data) => {
+        const all = data || [];
         const filtered = all.filter(
           (r) =>
             r.status === "PENDING" ||
@@ -91,34 +88,32 @@ export function SwapRequestsPanel({
       })
       .catch(() => setError("Failed to load swap requests"))
       .finally(() => setLoading(false));
-  }, [eventId, eventStatus]);
+  }, [environmentId, eventStatus]);
 
   useEffect(() => {
     fetchRequests();
   }, [fetchRequests]);
 
-  if (!eventId) return null;
+  if (!environmentId) return null;
 
   if (eventStatus && !canShowSwapPanel(eventStatus)) return null;
 
   async function handleAction(id: string, status: "APPROVED" | "DECLINED") {
     setActing(id);
     try {
-      const res = await fetch(`/api/swap-requests/${id}`, {
+      await apiFetch(`/api/swap-requests/${id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: { status },
       });
-      if (res.ok) {
-        toast.success(status === "APPROVED" ? "Swap approved" : "Swap declined");
-        fetchRequests();
-        onRefresh?.();
-      } else {
-        const err = await res.json();
-        toast.error(err.message || "Action failed");
-      }
-    } catch {
-      toast.error("Action failed");
+      toast.success(status === "APPROVED" ? "Swap approved" : "Swap declined");
+      fetchRequests();
+      onRefresh?.();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiRequestError
+          ? err.message || "Action failed"
+          : "Action failed",
+      );
     } finally {
       setActing(null);
     }

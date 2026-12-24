@@ -1,20 +1,21 @@
-import { isAuthenticated } from "@/lib/auth";
-import { prisma } from "@/lib/db";
-import { MembersService } from "@/lib/services/members.service";
-
-const membersService = new MembersService();
+import { withAccess, requireEnvironmentIdQuery } from "@/lib/api/withAccess";
+import { AssignmentRepository } from "@/lib/repositories/assignment.repository";
+import { ShiftRepository } from "@/lib/repositories/shift.repository";
+import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
 import {
   validateShiftOverlap,
   validateShiftCapacity,
   validateGenderBalance,
 } from "@/lib/algorithm/validator";
 import { AssignmentState } from "@/lib/algorithm/types";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 import {
-  createErrorResponse,
   createSuccessResponse,
-  createUnauthorizedResponse,
 } from "@/lib/api-errors";
 import { Prisma } from "@prisma/client";
+import { parseStoredAttributeValue } from "@/lib/utils/attribute-value";
+
+const memberRepo = new TeamMemberRepository();
 
 // Type definitions for Prisma includes
 type AssignmentWithRelations = Prisma.AssignmentGetPayload<{
@@ -25,6 +26,7 @@ type ShiftWithRelations = Prisma.ShiftGetPayload<{
   include: {
     assignments: { include: { teamMember: true } };
     requiredRoles: true;
+    template: { select: { name: true } };
   };
 }>;
 
@@ -62,160 +64,133 @@ export interface ResolutionSuggestion {
   confidence: number;
 }
 
-export async function GET() {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
-    }
+// The conflicts of one trade, for its administrator
+export const GET = withAccess("envAdmin", (request: Request) => ({ environmentId: requireEnvironmentIdQuery(request) }), async (request: Request) => {
+  const assignmentRepo = new AssignmentRepository();
+  const shiftRepo = new ShiftRepository();
 
-    // Fetch all assignments with shifts and members
-    const assignments = await prisma.assignment.findMany({
-      include: {
-        shift: true,
-        teamMember: true,
-      },
-    });
+  // The trade's assignments, shifts and members, read for that trade in the database: other trades never reach this listing
+  const environmentId = requireEnvironmentIdQuery(request);
+  const assignments = await assignmentRepo.findAllWithShiftAndMember(environmentId);
+  const shifts = await shiftRepo.findAllWithAssignments(environmentId);
+  const members = await memberRepo.findActiveWithAssignments(environmentId);
 
-    // Fetch all shifts for overlap checking
-    const shifts = await prisma.shift.findMany({
-      include: {
-        assignments: {
-          include: { teamMember: true },
-        },
-        requiredRoles: true,
-      },
-    });
+  // Build assignment state for validator functions
+  const assignmentState: AssignmentState = {
+    assignments: new Map(),
+    memberShifts: new Map(),
+    shiftCoverage: new Map(),
+    reservedSlots: new Map(),
+  };
 
-    // Fetch all members for minimum shifts checking
-    const members = await prisma.teamMember.findMany({
-      where: { isActive: true },
-      include: {
-        assignments: {
-          include: { shift: true },
-        },
-      },
-    });
+  assignments.forEach((assignment) => {
+    const shiftAssignments =
+      assignmentState.assignments.get(assignment.shiftId) || [];
+    shiftAssignments.push(assignment);
+    assignmentState.assignments.set(assignment.shiftId, shiftAssignments);
 
-    // Build assignment state for validator functions
-    const assignmentState: AssignmentState = {
-      assignments: new Map(),
-      memberShifts: new Map(),
-      shiftCoverage: new Map(),
-    };
+    const memberShifts =
+      assignmentState.memberShifts.get(assignment.teamMemberId) || [];
+    memberShifts.push(assignment.shiftId);
+    assignmentState.memberShifts.set(assignment.teamMemberId, memberShifts);
 
-    assignments.forEach((assignment) => {
-      const shiftAssignments =
-        assignmentState.assignments.get(assignment.shiftId) || [];
-      shiftAssignments.push(assignment);
-      assignmentState.assignments.set(assignment.shiftId, shiftAssignments);
+    assignmentState.shiftCoverage.set(
+      assignment.shiftId,
+      (assignmentState.shiftCoverage.get(assignment.shiftId) || 0) + 1,
+    );
+  });
 
-      const memberShifts =
-        assignmentState.memberShifts.get(assignment.teamMemberId) || [];
-      memberShifts.push(assignment.shiftId);
-      assignmentState.memberShifts.set(assignment.teamMemberId, memberShifts);
+  // Build maps for quick lookup
+  const shiftsMap = new Map(shifts.map((s) => [s.id, s]));
+  const membersMap = new Map(members.map((m) => [m.id, m]));
 
-      assignmentState.shiftCoverage.set(
-        assignment.shiftId,
-        (assignmentState.shiftCoverage.get(assignment.shiftId) || 0) + 1,
-      );
-    });
-
-    // Build maps for quick lookup
-    const shiftsMap = new Map(shifts.map((s) => [s.id, s]));
-    const membersMap = new Map(members.map((m) => [m.id, m]));
-
-    // Load member attributes for gender balance checks
-    const memberAttributesMap = new Map<string, Map<string, string>>();
-    for (const member of members) {
-      try {
-        const attrs = await membersService.getAttributes(member.id);
-        const attrMap = new Map<string, string>();
-        for (const attr of attrs) {
-          try {
-            attrMap.set(attr.definition.name, JSON.parse(attr.value));
-          } catch {
-            attrMap.set(attr.definition.name, attr.value);
-          }
+  // Load member attributes for gender balance checks
+  const memberAttributesMap = new Map<string, Map<string, string>>();
+  for (const member of members) {
+    try {
+      const attrs = await memberRepo.getAttributes(member.id);
+      const attrMap = new Map<string, string>();
+      for (const attr of attrs) {
+        try {
+          attrMap.set(attr.definition.name, parseStoredAttributeValue(attr.value) as string);
+        } catch {
+          attrMap.set(attr.definition.name, attr.value);
         }
-        memberAttributesMap.set(member.id, attrMap);
-      } catch {
-        // Member may not have attributes — skip
       }
+      memberAttributesMap.set(member.id, attrMap);
+    } catch {
+      // Member may not have attributes — skip
     }
-
-    // Detect conflicts
-    const conflicts: Conflict[] = [];
-
-    // 1. Detect SHIFT_OVERLAP conflicts
-    const overlapConflicts = detectOverlapConflicts(
-      assignments,
-      shiftsMap,
-      assignmentState,
-    );
-    conflicts.push(...overlapConflicts);
-
-    // 2. Detect SHIFT_CAPACITY conflicts
-    const capacityConflicts = detectCapacityConflicts(shifts, assignmentState);
-    conflicts.push(...capacityConflicts);
-
-    // 3. Detect GENDER_BALANCE conflicts
-    const genderConflicts = detectGenderBalanceConflicts(
-      shifts,
-      membersMap,
-      assignmentState,
-      memberAttributesMap,
-    );
-    conflicts.push(...genderConflicts);
-
-    // 4. Detect MINIMUM_SHIFTS conflicts (deferred - needs event config)
-    // const minimumShiftsConflicts = detectMinimumShiftsConflicts(...);
-    // conflicts.push(...minimumShiftsConflicts);
-
-    // Generate suggestions for each conflict
-    const conflictsWithSuggestions = conflicts.map((conflict, index) => ({
-      ...conflict,
-      id: `conflict-${index}`,
-      suggestions: generateSuggestions(
-        conflict,
-        assignments,
-        shifts,
-        members,
-        assignmentState,
-        shiftsMap,
-        membersMap,
-        memberAttributesMap,
-      ),
-    }));
-
-    // Calculate summary
-    const summary = {
-      total: conflictsWithSuggestions.length,
-      byType: conflictsWithSuggestions.reduce(
-        (acc, c) => {
-          acc[c.type] = (acc[c.type] || 0) + 1;
-          return acc;
-        },
-        {} as Record<ConflictType, number>,
-      ),
-      bySeverity: conflictsWithSuggestions.reduce(
-        (acc, c) => {
-          acc[c.severity] = (acc[c.severity] || 0) + 1;
-          return acc;
-        },
-        {} as Record<"hard" | "soft", number>,
-      ),
-    };
-
-    return createSuccessResponse({
-      conflicts: conflictsWithSuggestions,
-      summary,
-    });
-  } catch (error) {
-    console.error("Get conflicts error:", error);
-    return createErrorResponse(error, "Failed to detect conflicts");
   }
-}
+
+  // Detect conflicts
+  const conflicts: Conflict[] = [];
+
+  // 1. Detect SHIFT_OVERLAP conflicts
+  const overlapConflicts = detectOverlapConflicts(
+    assignments,
+    shiftsMap,
+    assignmentState,
+  );
+  conflicts.push(...overlapConflicts);
+
+  // 2. Detect SHIFT_CAPACITY conflicts
+  const capacityConflicts = detectCapacityConflicts(shifts, assignmentState);
+  conflicts.push(...capacityConflicts);
+
+  // 3. Detect GENDER_BALANCE conflicts
+  const genderConflicts = detectGenderBalanceConflicts(
+    shifts,
+    membersMap,
+    assignmentState,
+    memberAttributesMap,
+  );
+  conflicts.push(...genderConflicts);
+
+  // 4. Detect MINIMUM_SHIFTS conflicts (deferred - needs event config)
+  // const minimumShiftsConflicts = detectMinimumShiftsConflicts(...);
+  // conflicts.push(...minimumShiftsConflicts);
+
+  // Generate suggestions for each conflict
+  const conflictsWithSuggestions = conflicts.map((conflict, index) => ({
+    ...conflict,
+    id: `conflict-${index}`,
+    suggestions: generateSuggestions(
+      conflict,
+      assignments,
+      shifts,
+      members,
+      assignmentState,
+      shiftsMap,
+      membersMap,
+      memberAttributesMap,
+    ),
+  }));
+
+  // Calculate summary
+  const summary = {
+    total: conflictsWithSuggestions.length,
+    byType: conflictsWithSuggestions.reduce(
+      (acc, c) => {
+        acc[c.type] = (acc[c.type] || 0) + 1;
+        return acc;
+      },
+      {} as Record<ConflictType, number>,
+    ),
+    bySeverity: conflictsWithSuggestions.reduce(
+      (acc, c) => {
+        acc[c.severity] = (acc[c.severity] || 0) + 1;
+        return acc;
+      },
+      {} as Record<"hard" | "soft", number>,
+    ),
+  };
+
+  return createSuccessResponse({
+    conflicts: conflictsWithSuggestions,
+    summary,
+  });
+});
 
 // Conflict detection functions
 
@@ -300,7 +275,7 @@ function detectCapacityConflicts(
         severity: violation.severity,
         message:
           violation.message ||
-          `Shift ${shift.type} exceeds capacity (${currentCount}/${shift.capacity})`,
+          `Shift ${getShiftLabel(shift)} exceeds capacity (${currentCount}/${shift.capacity})`,
         affectedEntities: {
           shifts: [shift.id],
           assignments: assignments.map((a) => a.id),
@@ -376,7 +351,7 @@ function generateSuggestions(
           if (assignment) {
             suggestions.push({
               action: "UNASSIGN",
-              description: `Unassign ${assignment.teamMember.alias} from ${assignment.shift.type}`,
+              description: `Unassign ${assignment.teamMember.alias} from ${getShiftLabel(shiftsMap.get(assignment.shiftId) ?? { template: null })}`,
               affectedAssignments: [assignmentId],
               confidence: 0.8,
             });
@@ -447,7 +422,7 @@ function generateSuggestions(
         if (assignment) {
           suggestions.push({
             action: "REASSIGN",
-            description: `Move ${assignment.teamMember.alias} to ${underCapacityShifts[0].type}`,
+            description: `Move ${assignment.teamMember.alias} to ${getShiftLabel(underCapacityShifts[0])}`,
             affectedAssignments: [assignment.id],
             targetShift: underCapacityShifts[0].id,
             confidence: 0.7,

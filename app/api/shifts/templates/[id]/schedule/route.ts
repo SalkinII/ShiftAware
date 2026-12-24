@@ -1,54 +1,42 @@
-import { isAuthenticated } from "@/lib/auth";
+import { withAccess } from "@/lib/api/withAccess";
+import { environmentFromBody } from "@/lib/domain/route-scopes";
 import {
-  createUnauthorizedResponse,
-  createSuccessResponse,
-  createErrorResponse,
   createNotFoundResponse,
+  createSuccessResponse,
 } from "@/lib/api-errors";
 import { scheduleTemplateSchema } from "@/lib/validations/template";
 import { setHours, setMinutes } from "date-fns";
-import { ShiftTemplatesService } from "@/lib/services/shift-templates.service";
-import { RepositoryError } from "@/lib/repositories/base.repository";
+import { ShiftTemplateRepository } from "@/lib/repositories/shift-template.repository";
+import { EnvironmentRepository } from "@/lib/repositories/environment.repository";
 
-const service = new ShiftTemplatesService();
+const templateRepo = new ShiftTemplateRepository();
+const environmentRepo = new EnvironmentRepository();
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
-    }
+export const POST = withAccess("envAdmin", environmentFromBody, async (request: Request,
+  { params }: { params: Promise<{ id: string }> },) => {
+  const { id: templateId } = await params;
+  const body = await request.json();
+  const validated = scheduleTemplateSchema.parse({ ...body, templateId });
 
-    const { id: templateId } = await params;
-    const body = await request.json();
-    const validated = scheduleTemplateSchema.parse({ ...body, templateId });
-
-    // Get template for validation
-    const template = await service.getTemplate(templateId);
-
-    // Parse date and template startTime
-    const date = new Date(validated.date);
-    const [hours, minutes] = template.startTime.split(":").map(Number);
-    const startTime = setMinutes(setHours(date, hours), minutes);
-
-    // Create scheduled shift
-    const scheduledShift = await service.scheduleTemplate(
-      templateId,
-      validated.eventId,
-      startTime,
-    );
-
-    return createSuccessResponse(scheduledShift, 201);
-  } catch (error) {
-    console.error("Schedule template error:", error);
-
-    if (error instanceof RepositoryError && error.code === "NOT_FOUND") {
-      return createNotFoundResponse("Template");
-    }
-
-    return createErrorResponse(error, "Failed to schedule template");
+  // The template must belong to the environment's festival (or be a global template)
+  const environment = await environmentRepo.findById(validated.environmentId);
+  const template = await templateRepo.findById(templateId).catch(() => null);
+  if (!template) return createNotFoundResponse("Template");
+  if (template.festivalId !== null && template.festivalId !== environment.festivalId) {
+    return createNotFoundResponse("Template");
   }
-}
+
+  // Parse date and template startTime
+  const date = new Date(validated.date);
+  const [hours, minutes] = template.startTime.split(":").map(Number);
+  const startTime = setMinutes(setHours(date, hours), minutes);
+
+  // Create scheduled shift
+  const scheduledShift = await templateRepo.createScheduledShift(
+    templateId,
+    validated.environmentId,
+    startTime,
+  );
+
+  return createSuccessResponse(scheduledShift, 201);
+});

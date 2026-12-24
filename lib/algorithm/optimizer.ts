@@ -1,4 +1,4 @@
-import { Shift, Assignment, Role } from "@prisma/client";
+import { Assignment, Role } from "@prisma/client";
 import {
   AssignmentState,
   AlgorithmResult,
@@ -7,43 +7,52 @@ import {
   ShiftWithRelations,
   AssignmentScore,
   AllocationRule,
+  Violation,
 } from "./types";
 import { scoreAssignment } from "./scorer";
 import {
   validateMinimumShifts,
-  validateShiftCapacity,
-  validateNoOverlaps,
   validateRestPeriod,
 } from "./validator";
 import {
-  evaluateRule,
-  filterByRules,
   getRuleFilterExclusionReason,
   validateComplementaryRules,
-  getFilterRules,
   getBalanceRules,
   enforceBalanceReservation,
 } from "./rule-validator";
+import { canAssign } from "./can-assign";
+import { seedCrossEventConflicts, type CrossEventAssignment } from "./cross-event-conflicts";
+import { resolveAlgorithmWeights } from "./weights";
 
-const DEFAULT_WEIGHTS: AlgorithmWeights = {
-  preferenceMatch: 0.7,
-  workloadFairness: 0.3,
-};
+/**
+ * Fisher-Yates shuffle. Randomizes iteration/tie-break order so the same
+ * member doesn't always win a contested shift on every run. With a seeded
+ * `random` and the same input order, the result is reproducible.
+ */
+function shuffle<T>(items: T[], random: () => number): T[] {
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
 
 /**
  * Runs the assignment algorithm to assign team members to shifts.
  *
  * The algorithm operates in three phases:
- * 1. **Preference Matching**: Assigns members to their preferred shifts (sorted by priority)
- * 2. **Score-Based Filling**: Fills remaining shifts using a scoring system that considers:
- *    - Preference match (64% weight)
- *    - Workload fairness (27% weight)
- *    - Core shift coverage (9% weight)
- * 3. **Validation**: Checks constraints (minimum shifts, gender balance, capacity)
+ * 1. **Preferred shifts**: Each member, in shuffled order, is booked on up to ten of their WANT shifts
+ *    where they can be assigned.
+ * 2. **Score-based filling**: Each shift still below capacity is filled with the best-scoring eligible
+ *    member. The score weighs preference match and workload fairness with the weights from the event
+ *    config, by default preferenceMatch 0.7 and workloadFairness 0.3.
+ * 3. **Validation**: Reports members below the minimum shifts, rest-period conflicts and unmet balance
+ *    rules as violations. Capacity is not a phase-3 check: phases 1 and 2 never book a shift past it.
  *
  * @param members - Array of team members with their preferences and existing assignments
  * @param shifts - Array of shifts with their requirements and capacity
- * @param eventConfig - Event configuration including minimum shifts per person, core shifts, and optional algorithm weights
+ * @param eventConfig - Event configuration including minimum shifts per person, and optional algorithm weights
  * @returns Promise resolving to algorithm result with assignments, scores, violations, and explanations
  *
  * @example
@@ -53,7 +62,6 @@ const DEFAULT_WEIGHTS: AlgorithmWeights = {
  *   shifts,
  *   {
  *     minShiftsPerPerson: 2,
- *     coreShifts: coreShiftsArray,
  *     weights: { preferenceMatch: 0.70, workloadFairness: 0.30 }
  *   }
  * );
@@ -66,25 +74,37 @@ export async function runAssignmentAlgorithm(
     minShiftsPerPerson: number;
     maxShiftsPerPerson?: number;
     minRestMs?: number;
-    coreShifts: Shift[];
     allocationRules?: AllocationRule[];
     memberAttributes?: Map<string, Map<string, string>>;
     weights?: AlgorithmWeights;
+    crossEventAssignments?: CrossEventAssignment[];
+    timeConstraintAttrNames?: string[];
+    /** Drives both shuffles. Defaults to Math.random; pass a seeded generator for a reproducible run. */
+    random?: () => number;
+    /**
+     * Bookings in this trade that the run keeps, held by members it does not allocate. They fill
+     * coverage, roles and balance rules like any assignment and are not returned in the result.
+     * Bookings outside the scope count toward the workload average and each holder's max.
+     */
+    fixedAssignments?: { teamMemberId: string; shiftId: string; role: string }[];
   },
 ): Promise<AlgorithmResult> {
-  const weights = eventConfig.weights || DEFAULT_WEIGHTS;
+  const random = eventConfig.random ?? Math.random;
+  const weights = resolveAlgorithmWeights(eventConfig.weights);
   const minRestMs = eventConfig.minRestMs ?? 15 * 60 * 1000;
   const maxShiftsPerPerson = eventConfig.maxShiftsPerPerson ?? Infinity;
   const allocationRules = eventConfig.allocationRules ?? [];
   const state: AssignmentState = {
     assignments: new Map(),
     memberShifts: new Map(),
+    crossEventShifts: new Map(),
     shiftCoverage: new Map(),
+    reservedSlots: new Map(),
   };
 
   const allShiftsMap = new Map(shifts.map((s) => [s.id, s]));
   const membersMap = new Map(members.map((m) => [m.id, m]));
-  const violations: string[] = [];
+  const violations: Violation[] = [];
   const ruleMatchSummaries: string[] = [];
   const explanations = new Map<string, string>();
   const scores = new Map<string, AssignmentScore>();
@@ -97,9 +117,45 @@ export async function runAssignmentAlgorithm(
   members.forEach((member) => {
     state.memberShifts.set(member.id, []);
   });
+  const fixed = new Set<Assignment>();
+  for (const held of eventConfig.fixedAssignments ?? []) {
+    if (!allShiftsMap.has(held.shiftId)) continue;
+    const booking = {
+      shiftId: held.shiftId,
+      teamMemberId: held.teamMemberId,
+      role: held.role as Role,
+      isLead: held.role === "SHIFT_LEAD",
+    } as Assignment;
+    fixed.add(booking);
+    state.assignments.get(held.shiftId)!.push(booking);
+    state.shiftCoverage.set(held.shiftId, (state.shiftCoverage.get(held.shiftId) ?? 0) + 1);
+    state.memberShifts.set(held.teamMemberId, [
+      ...(state.memberShifts.get(held.teamMemberId) ?? []),
+      held.shiftId,
+    ]);
+  }
+
+  seedCrossEventConflicts(state.crossEventShifts!, allShiftsMap, eventConfig.crossEventAssignments ?? []);
+
+  const balanceRulesAll = getBalanceRules(allocationRules);
+  shifts.forEach((shift) => {
+    const applicable =
+      shift.templateId == null
+        ? []
+        : balanceRulesAll.filter((r) => r.shiftType === shift.templateId);
+    const reserved = applicable.reduce((sum, rule) => {
+      if (rule.balanceMode === "REQUIRE_ONE") return sum + 1;
+      if (rule.balanceMode === "REQUIRE_RATIO")
+        return sum + Math.ceil((rule.minRatio ?? 0) * shift.capacity);
+      return sum;
+    }, 0);
+    state.reservedSlots.set(shift.id, Math.min(reserved, shift.capacity));
+  });
 
   // Phase 1: Assign preferred shifts
-  for (const member of members) {
+  // Iteration order is shuffled so contested shifts don't always go to
+  // whichever member happens to be first in the input array.
+  for (const member of shuffle(members, random)) {
     const preferences = member.preferences
       .filter((p) => p.wantLevel === "WANT")
       .slice(0, 10); // Limit to top 10 preferences
@@ -108,37 +164,19 @@ export async function runAssignmentAlgorithm(
       const shift = allShiftsMap.get(pref.shiftId);
       if (!shift) continue;
 
-      // Check constraints
-      const overlapViolation = validateNoOverlaps(
+      const memberAttrs =
+        eventConfig.memberAttributes?.get(member.id) ?? new Map<string, string>();
+      const { eligible } = canAssign(
         member.id,
         shift,
         state,
+        { maxShiftsPerPerson, minRestMs },
+        allocationRules,
         allShiftsMap,
-        minRestMs,
+        memberAttrs,
+        eventConfig.timeConstraintAttrNames ?? [],
       );
-      if (overlapViolation) continue;
-
-      const capacityViolation = validateShiftCapacity(
-        shift.id,
-        state,
-        shift.capacity,
-      );
-      if (capacityViolation) continue;
-
-      // Check hard FILTER allocation rules (BALANCE rules are handled separately)
-      const filterRules = getFilterRules(allocationRules);
-      if (filterRules.length > 0) {
-        const memberAttrs =
-          eventConfig.memberAttributes?.get(member.id) ||
-          new Map<string, string>();
-        const applicableRules = filterRules.filter(
-          (r) => r.shiftType === shift.templateId,
-        );
-        const passesRules = applicableRules.every((rule) =>
-          evaluateRule(rule, memberAttrs),
-        );
-        if (!passesRules) continue;
-      }
+      if (!eligible) continue;
 
       // Determine role based on shift requirements
       // Find first available role requirement
@@ -199,21 +237,24 @@ export async function runAssignmentAlgorithm(
 
   for (const shift of unfilledShifts) {
     while ((state.shiftCoverage.get(shift.id) || 0) < shift.capacity) {
-      const candidates = members
+      // Shuffle before scoring so members tied on score.overall don't
+      // always resolve in the same order via the stable sort below.
+      const candidates = shuffle(members, random)
         .map((member) => {
-          // Skip member if already at max shifts
-          const memberShiftCount = (state.memberShifts.get(member.id) || [])
-            .length;
-          if (memberShiftCount >= maxShiftsPerPerson) return null;
-
-          const overlapViolation = validateNoOverlaps(
+          const memberAttrs =
+            eventConfig.memberAttributes?.get(member.id) ??
+            new Map<string, string>();
+          const { eligible } = canAssign(
             member.id,
             shift,
             state,
+            { maxShiftsPerPerson, minRestMs },
+            allocationRules,
             allShiftsMap,
-            minRestMs,
+            memberAttrs,
+            eventConfig.timeConstraintAttrNames ?? [],
           );
-          if (overlapViolation) return null;
+          if (!eligible) return null;
 
           const score = scoreAssignment(
             member,
@@ -237,23 +278,12 @@ export async function runAssignmentAlgorithm(
         )
         .sort((a, b) => b.score.overall - a.score.overall);
 
-      // Filter by hard FILTER rules
-      const filteredByFilter =
-        allocationRules.length > 0
-          ? filterByRules(
-              candidates,
-              shift.templateId ?? shift.type,
-              allocationRules,
-              eventConfig.memberAttributes || new Map(),
-            )
-          : candidates;
-
-      if (filteredByFilter.length === 0) {
-        if (candidates.length > 0 && allocationRules.length > 0) {
+      if (candidates.length === 0) {
+        if (allocationRules.length > 0) {
           const reason = getRuleFilterExclusionReason(
-            candidates.map((c) => ({ member: c.member })),
+            members.map((m) => ({ member: m })),
             shift.id,
-            shift.templateId ?? shift.type,
+            shift.templateId,
             allocationRules,
             eventConfig.memberAttributes || new Map(),
           );
@@ -267,8 +297,8 @@ export async function runAssignmentAlgorithm(
         shift.capacity - (state.shiftCoverage.get(shift.id) || 0);
       const currentShiftAssignments = state.assignments.get(shift.id) || [];
       const filteredCandidates = enforceBalanceReservation(
-        filteredByFilter,
-        shift.templateId ?? shift.type,
+        candidates,
+        shift.templateId,
         getBalanceRules(allocationRules),
         currentShiftAssignments,
         eventConfig.memberAttributes || new Map(),
@@ -320,11 +350,14 @@ export async function runAssignmentAlgorithm(
     const minShiftViolation = validateMinimumShifts(
       member.id,
       state,
-      eventConfig.coreShifts,
       eventConfig.minShiftsPerPerson,
     );
     if (minShiftViolation) {
-      violations.push(`${member.alias}: ${minShiftViolation.message}`);
+      violations.push({
+        kind: "min_shifts",
+        memberId: member.id,
+        detail: `${member.alias}: ${minShiftViolation.message}`,
+      });
     }
   }
 
@@ -337,7 +370,11 @@ export async function runAssignmentAlgorithm(
       minRestMs,
     );
     for (const v of restViolations) {
-      violations.push(`${member.alias}: ${v.message}`);
+      violations.push({
+        kind: "time_conflict",
+        memberId: member.id,
+        detail: `${member.alias}: ${v.message}`,
+      });
     }
   }
 
@@ -351,14 +388,19 @@ export async function runAssignmentAlgorithm(
       eventConfig.memberAttributes || new Map(),
     );
     for (const v of compViolations) {
-      violations.push(v.message);
+      const shiftIdMatch = v.message.match(/^Shift ([^:]+):/);
+      violations.push({
+        kind: "balance_rule",
+        shiftId: shiftIdMatch?.[1],
+        detail: v.message,
+      });
     }
   }
 
-  // Flatten assignments
+  // Flatten assignments; the fixed bookings are inputs, not results
   const allAssignments: Assignment[] = [];
   for (const assignments of state.assignments.values()) {
-    allAssignments.push(...assignments);
+    allAssignments.push(...assignments.filter((a) => !fixed.has(a)));
   }
 
   return {

@@ -11,7 +11,6 @@ describe("buildShiftNodes", () => {
       label: "Mobile Team",
       color: "#0ea5e9",
       order: 1,
-      type: "MOBILE_TEAM",
     },
     {
       id: "unassigned",
@@ -19,21 +18,19 @@ describe("buildShiftNodes", () => {
       label: "Unassigned",
       color: "#6b7280",
       order: 999,
-      type: "MOBILE_TEAM",
     },
   ];
 
   const shifts = [
     {
       id: "shift-1",
-      type: "MOBILE_TEAM",
       startTime: "2026-06-26T08:00:00Z",
       endTime: "2026-06-26T12:00:00Z",
       durationMinutes: 240,
       capacity: 4,
       assignments: [{ id: "a1" }, { id: "a2" }],
       _count: { assignments: 2, preferences: 3 },
-      event: { id: "e1", name: "Fest" },
+      environment: { id: "e1", name: "Fest" },
       requiredRoles: [],
       templateId: "tpl-1",
     },
@@ -72,6 +69,23 @@ describe("buildShiftNodes", () => {
     expect(nodes).toHaveLength(1);
     expect(nodes[0].position.y).toBe(480); // lane 1 (Unassigned)
   });
+
+  it("sets userPreference to WANT when preferences map has a WANT entry for the shift", () => {
+    const preferences = new Map([["shift-1", "WANT" as const]]);
+    const nodes = buildShiftNodes(shifts as any, lanes, eventStart, { preferences });
+    expect((nodes[0].data as any).userPreference).toBe("WANT");
+  });
+
+  it("sets userPreference to DONT_WANT when preferences map has a DONT_WANT entry", () => {
+    const preferences = new Map([["shift-1", "DONT_WANT" as const]]);
+    const nodes = buildShiftNodes(shifts as any, lanes, eventStart, { preferences });
+    expect((nodes[0].data as any).userPreference).toBe("DONT_WANT");
+  });
+
+  it("sets userPreference to null when shift not in preferences map", () => {
+    const nodes = buildShiftNodes(shifts as any, lanes, eventStart, { preferences: new Map() });
+    expect((nodes[0].data as any).userPreference).toBeNull();
+  });
 });
 
 describe("buildShiftNodes with reordered lanes", () => {
@@ -83,7 +97,6 @@ describe("buildShiftNodes with reordered lanes", () => {
     label: "Lane A",
     color: "#0ea5e9",
     order: 0,
-    type: "MOBILE_TEAM",
   };
   const laneB: LaneConfig = {
     id: "tpl-b",
@@ -91,7 +104,6 @@ describe("buildShiftNodes with reordered lanes", () => {
     label: "Lane B",
     color: "#22c55e",
     order: 1,
-    type: "STATIONARY",
   };
   const unassigned: LaneConfig = {
     id: "unassigned",
@@ -99,12 +111,10 @@ describe("buildShiftNodes with reordered lanes", () => {
     label: "Unassigned",
     color: "#6b7280",
     order: 999,
-    type: "MOBILE_TEAM",
   };
 
   const shift = {
     id: "shift-1",
-    type: "MOBILE_TEAM",
     startTime: "2026-06-26T08:00:00Z",
     endTime: "2026-06-26T12:00:00Z",
     durationMinutes: 240,

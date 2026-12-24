@@ -1,85 +1,69 @@
+import { withAccess } from "@/lib/api/withAccess";
+import { BadRequestError, NotFoundError } from "@/lib/auth/access";
+import { requireMemberInReach } from "@/lib/domain/member-scope";
 // app/api/members/[id]/attributes/route.ts
-import { isAuthenticated } from "@/lib/auth";
 import {
-  createErrorResponse,
   createSuccessResponse,
-  createUnauthorizedResponse,
   createNotFoundResponse,
 } from "@/lib/api-errors";
 import { createAttributeSchema } from "@/lib/validations/member-attribute";
-import { MembersService } from "@/lib/services/members.service";
-import { RepositoryError } from "@/lib/repositories/base.repository";
+import { normalizeTimeConstraintInput } from "@/lib/utils/attribute-value";
+import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
 
-const service = new MembersService();
+const memberRepo = new TeamMemberRepository();
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) return createUnauthorizedResponse();
+export const GET = withAccess("any", () => "session", async (request: Request,
+  routeCtx: { params: Promise<{ id: string }> }, access) => {
 
-    const { id: memberId } = await params;
-    const { searchParams } = new URL(request.url);
-    const eventId = searchParams.get("eventId") || undefined;
+  const { id: memberId } = await routeCtx.params;
+  await requireMemberInReach(memberId, access, "member");
+  // A member's answers are listed for one trade: the questions that trade requires
+  const { searchParams } = new URL(request.url);
+  const environmentId = searchParams.get("environmentId");
+  if (!environmentId) throw new BadRequestError("environmentId is required");
+  if (access.roleIn({ environmentId }) === null) throw new NotFoundError();
 
-    const attributes = await service.getAttributes(memberId, eventId);
+  const attributes = await memberRepo.getAttributes(memberId, environmentId);
 
-    return createSuccessResponse(attributes);
-  } catch (error) {
-    console.error("Get member attributes error:", error);
+  return createSuccessResponse(attributes);
+});
 
-    if (error instanceof RepositoryError) {
-      return createErrorResponse(error, error.message);
-    }
+export const POST = withAccess("any", () => "session", async (request: Request,
+  routeCtx: { params: Promise<{ id: string }> }, access) => {
 
-    return createErrorResponse(error, "Failed to fetch attributes");
-  }
-}
+  const { id: memberId } = await routeCtx.params;
+  await requireMemberInReach(memberId, access, "member");
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) return createUnauthorizedResponse();
+  await memberRepo.findById(memberId);
 
-    const { id: memberId } = await params;
+  const body = await request.json();
+  const validated = createAttributeSchema.parse(body);
 
-    await service.getMember(memberId);
+  // Answers are only taken for questions of a trade the session can reach
+  if (access.roleIn({ environmentId: validated.environmentId }) === null) throw new NotFoundError();
 
-    const body = await request.json();
-    const validated = createAttributeSchema.parse(body);
+  // Find attribute definition
+  const definition = await memberRepo.findAttributeDefinition(
+    validated.environmentId,
+    validated.key,
+  );
 
-    // Find attribute definition
-    const definition = await service.findAttributeDefinition(
-      validated.eventId,
-      validated.key,
+  if (!definition) {
+    return createNotFoundResponse(
+      `Attribute definition '${validated.key}' not found for this trade`,
     );
-
-    if (!definition) {
-      return createNotFoundResponse(
-        `Attribute definition '${validated.key}' not found for this event`,
-      );
-    }
-
-    // Upsert attribute value
-    const attribute = await service.upsertAttribute(
-      memberId,
-      definition.id,
-      JSON.stringify(validated.value),
-    );
-
-    return createSuccessResponse(attribute, 201);
-  } catch (error) {
-    console.error("Create member attribute error:", error);
-
-    if (error instanceof RepositoryError && error.code === "NOT_FOUND") {
-      return createNotFoundResponse("Member");
-    }
-
-    return createErrorResponse(error, "Failed to save attribute");
   }
-}
+
+  // Upsert attribute value; TIME_CONSTRAINT arrives as an object or JSON string
+  const storedValue =
+    definition.type === "TIME_CONSTRAINT"
+      ? normalizeTimeConstraintInput(validated.value)
+      : validated.value;
+  const attribute = await memberRepo.upsertAttribute(
+    memberId,
+    definition.id,
+    JSON.stringify(storedValue),
+  );
+
+  return createSuccessResponse(attribute, 201);
+});

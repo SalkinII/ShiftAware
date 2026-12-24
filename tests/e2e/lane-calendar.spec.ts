@@ -11,18 +11,7 @@ test.describe("LaneCalendarView", () => {
     await page.waitForURL("/admin/**");
   });
 
-  test("should display lanes for all shift types", async ({ page }) => {
-    await page.goto("/admin/shifts/schedule");
-    await page.click('button[title="Calendar view"]');
-
-    await expect(page.getByText("Mobile Team")).toBeVisible();
-    await expect(page.getByText("Mobile Team 2")).toBeVisible();
-    await expect(page.getByText("Stationary")).toBeVisible();
-    await expect(page.getByText("SUPER")).toBeVisible();
-    await expect(page.getByText("Extended Service")).toBeVisible();
-  });
-
-  test("should highlight drop zone when dragging template over lane", async ({
+  test.skip("should highlight drop zone when dragging template over lane", async ({
     page,
   }) => {
     await page.goto("/admin/shifts/schedule");

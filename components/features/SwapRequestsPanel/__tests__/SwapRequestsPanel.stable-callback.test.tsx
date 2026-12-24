@@ -16,7 +16,7 @@ vi.mock("@/components/ui/Button", () => ({
     <button onClick={onClick}>{children}</button>
   ),
 }));
-vi.mock("@/lib/services/event-status-permissions", () => ({
+vi.mock("@/lib/domain/event-status", () => ({
   canShowSwapPanel: () => true,
 }));
 vi.mock("@/lib/api-errors", () => ({
@@ -34,14 +34,12 @@ const mockRequest = {
     role: "TEAM_MEMBER",
     shift: {
       template: { name: "Mobile" },
-      type: "MOBILE_TEAM",
       startTime: "2026-06-01T08:00:00Z",
       endTime: "2026-06-01T14:00:00Z",
     },
   },
   toShift: {
     template: { name: "Stationary" },
-    type: "STATIONARY",
     startTime: "2026-06-02T08:00:00Z",
     endTime: "2026-06-02T14:00:00Z",
     capacity: 2,
@@ -64,7 +62,7 @@ describe("SwapRequestsPanel – stable callback", () => {
   it("does not re-fetch when onHasRequests prop reference changes between renders", async () => {
     const { rerender } = render(
       <SwapRequestsPanel
-        eventId="evt-1"
+        environmentId="evt-1"
         eventStatus={"OPEN_FOR_PREFERENCES" as any}
         onHasRequests={() => {}}
       />,
@@ -78,7 +76,7 @@ describe("SwapRequestsPanel – stable callback", () => {
     // Re-render with a brand new onHasRequests arrow function (simulates unstable parent)
     rerender(
       <SwapRequestsPanel
-        eventId="evt-1"
+        environmentId="evt-1"
         eventStatus={"OPEN_FOR_PREFERENCES" as any}
         onHasRequests={() => {}}
       />,

@@ -11,7 +11,7 @@ import type { AssignmentState } from "../../../lib/algorithm/types";
 
 const rule: AllocationRule = {
   id: "r1",
-  shiftType: "STATIONARY",
+  shiftType: "tpl-1",
   attribute: "firstAid",
   operator: "EQUALS",
   value: "true",
@@ -49,7 +49,7 @@ describe("evaluateRule", () => {
   it("ONE_OF: returns true when attribute matches one of comma-separated values", () => {
     const r: AllocationRule = {
       id: "r3",
-      shiftType: "STATIONARY",
+      shiftType: "tpl-1",
       attribute: "gender",
       operator: "ONE_OF",
       value: "FINTA, M",
@@ -62,7 +62,7 @@ describe("evaluateRule", () => {
   it("ONE_OF: empty values list — no match", () => {
     const r: AllocationRule = {
       id: "r4",
-      shiftType: "STATIONARY",
+      shiftType: "tpl-1",
       attribute: "gender",
       operator: "ONE_OF",
       value: "",
@@ -73,7 +73,7 @@ describe("evaluateRule", () => {
   it("ONE_OF: trims whitespace in options", () => {
     const r: AllocationRule = {
       id: "r4",
-      shiftType: "STATIONARY",
+      shiftType: "tpl-1",
       attribute: "gender",
       operator: "ONE_OF",
       value: " FINTA , M ",
@@ -101,7 +101,7 @@ describe("filterByRules", () => {
 
     const filtered = filterByRules(
       candidates,
-      "STATIONARY",
+      "tpl-1",
       [rule],
       memberAttrs,
     );
@@ -155,7 +155,7 @@ describe("filterByRules", () => {
     ]);
     const filtered = filterByRules(
       candidates,
-      "STATIONARY",
+      "tpl-1",
       rules,
       memberAttrs,
     );
@@ -174,7 +174,7 @@ describe("filterByRules", () => {
     ]);
     const filtered = filterByRules(
       candidates,
-      "STATIONARY",
+      "tpl-1",
       [rule],
       memberAttrs,
     );
@@ -185,7 +185,7 @@ describe("filterByRules", () => {
     const filterRule: AllocationRule = {
       id: "r1",
       ruleKind: "FILTER",
-      shiftType: "STATIONARY",
+      shiftType: "tpl-1",
       attribute: "firstAid",
       operator: "EQUALS",
       value: "true",
@@ -193,7 +193,7 @@ describe("filterByRules", () => {
     const balanceRule: AllocationRule = {
       id: "r2",
       ruleKind: "BALANCE",
-      shiftType: "STATIONARY",
+      shiftType: "tpl-1",
       attribute: "gender",
       operator: "EQUALS",
       value: "FINTA",
@@ -225,7 +225,7 @@ describe("filterByRules", () => {
     // Both pass firstAid filter. Both are male, but BALANCE rule should NOT filter them out.
     const filtered = filterByRules(
       candidates,
-      "STATIONARY",
+      "tpl-1",
       [filterRule, balanceRule],
       memberAttrs,
     );
@@ -236,7 +236,7 @@ describe("filterByRules", () => {
     // Existing rule shape — no ruleKind field. Should still filter.
     const legacyRule: AllocationRule = {
       id: "r1",
-      shiftType: "STATIONARY",
+      shiftType: "tpl-1",
       attribute: "firstAid",
       operator: "EQUALS",
       value: "true",
@@ -252,7 +252,7 @@ describe("filterByRules", () => {
 
     const filtered = filterByRules(
       candidates,
-      "STATIONARY",
+      "tpl-1",
       [legacyRule],
       memberAttrs,
     );
@@ -267,7 +267,7 @@ describe("getRuleFilterExclusionReason", () => {
     const reason = getRuleFilterExclusionReason(
       candidates,
       "s1",
-      "STATIONARY",
+      "tpl-1",
       [rule],
       memberAttrs,
     );
@@ -280,7 +280,7 @@ describe("getRuleFilterExclusionReason", () => {
     const reason = getRuleFilterExclusionReason(
       candidates,
       "s1",
-      "STATIONARY",
+      "tpl-1",
       [rule],
       memberAttrs,
     );
@@ -298,9 +298,10 @@ describe("validateComplementaryRules", () => {
       ]),
       memberShifts: new Map(),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
 
-    const shifts = [{ id: "s1", type: "STATIONARY" } as any];
+    const shifts = [{ id: "s1", templateId: "tpl-1" } as any];
 
     const memberAttrs = new Map<string, Map<string, string>>([
       ["m1", new Map([["firstAid", "false"]])],
@@ -324,9 +325,10 @@ describe("validateComplementaryRules", () => {
       ]),
       memberShifts: new Map(),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
 
-    const shifts = [{ id: "s1", type: "STATIONARY" } as any];
+    const shifts = [{ id: "s1", templateId: "tpl-1" } as any];
 
     const memberAttrs = new Map<string, Map<string, string>>([
       ["m1", new Map([["firstAid", "true"]])],
@@ -347,7 +349,7 @@ describe("validateComplementaryRules with REQUIRE_RATIO", () => {
   it("passes when ratio is within bounds", () => {
     const ratioRule: AllocationRule = {
       id: "r3",
-      shiftType: "STATIONARY",
+      shiftType: "tpl-1",
       attribute: "gender",
       operator: "EQUALS",
       value: "FINTA",
@@ -362,9 +364,10 @@ describe("validateComplementaryRules with REQUIRE_RATIO", () => {
       ]),
       memberShifts: new Map(),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
 
-    const shifts = [{ id: "s1", type: "STATIONARY" } as any];
+    const shifts = [{ id: "s1", templateId: "tpl-1" } as any];
     const memberAttrs = new Map<string, Map<string, string>>([
       ["m1", new Map([["gender", "FINTA"]])],
       ["m2", new Map([["gender", "M"]])],
@@ -382,7 +385,7 @@ describe("validateComplementaryRules with REQUIRE_RATIO", () => {
   it("fails when ratio is outside bounds", () => {
     const ratioRule: AllocationRule = {
       id: "r3",
-      shiftType: "STATIONARY",
+      shiftType: "tpl-1",
       attribute: "gender",
       operator: "EQUALS",
       value: "FINTA",
@@ -404,9 +407,10 @@ describe("validateComplementaryRules with REQUIRE_RATIO", () => {
       ]),
       memberShifts: new Map(),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
 
-    const shifts = [{ id: "s1", type: "STATIONARY" } as any];
+    const shifts = [{ id: "s1", templateId: "tpl-1" } as any];
     const memberAttrs = new Map<string, Map<string, string>>([
       ["m1", new Map([["gender", "FINTA"]])],
       ["m2", new Map([["gender", "M"]])],
@@ -425,7 +429,7 @@ describe("validateComplementaryRules with REQUIRE_RATIO", () => {
   it("ratio boundary: 0/0 (empty) passes", () => {
     const ratioRule: AllocationRule = {
       id: "r3",
-      shiftType: "STATIONARY",
+      shiftType: "tpl-1",
       attribute: "gender",
       operator: "EQUALS",
       value: "FINTA",
@@ -437,8 +441,9 @@ describe("validateComplementaryRules with REQUIRE_RATIO", () => {
       assignments: new Map([["s1", []]]),
       memberShifts: new Map(),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
-    const shifts = [{ id: "s1", type: "STATIONARY" } as any];
+    const shifts = [{ id: "s1", templateId: "tpl-1" } as any];
     const memberAttrs = new Map<string, Map<string, string>>();
     const violations = validateComplementaryRules(
       state,
@@ -452,7 +457,7 @@ describe("validateComplementaryRules with REQUIRE_RATIO", () => {
   it("ratio boundary: 1/2 = 0.5 at exact minRatio", () => {
     const ratioRule: AllocationRule = {
       id: "r3",
-      shiftType: "STATIONARY",
+      shiftType: "tpl-1",
       attribute: "gender",
       operator: "EQUALS",
       value: "FINTA",
@@ -475,8 +480,9 @@ describe("validateComplementaryRules with REQUIRE_RATIO", () => {
       ]),
       memberShifts: new Map(),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
-    const shifts = [{ id: "s1", type: "STATIONARY" } as any];
+    const shifts = [{ id: "s1", templateId: "tpl-1" } as any];
     const memberAttrs = new Map<string, Map<string, string>>([
       ["m1", new Map([["gender", "FINTA"]])],
       ["m2", new Map([["gender", "FINTA"]])],
@@ -496,7 +502,7 @@ describe("validateComplementaryRules with REQUIRE_RATIO", () => {
   it("ratio boundary: 3/5 = 0.6 at exact maxRatio", () => {
     const ratioRule: AllocationRule = {
       id: "r3",
-      shiftType: "STATIONARY",
+      shiftType: "tpl-1",
       attribute: "gender",
       operator: "EQUALS",
       value: "FINTA",
@@ -519,8 +525,9 @@ describe("validateComplementaryRules with REQUIRE_RATIO", () => {
       ]),
       memberShifts: new Map(),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
-    const shifts = [{ id: "s1", type: "STATIONARY" } as any];
+    const shifts = [{ id: "s1", templateId: "tpl-1" } as any];
     const memberAttrs = new Map<string, Map<string, string>>([
       ["m1", new Map([["gender", "FINTA"]])],
       ["m2", new Map([["gender", "FINTA"]])],

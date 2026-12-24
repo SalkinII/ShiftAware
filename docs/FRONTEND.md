@@ -3,7 +3,7 @@
 > Reference for coordinate system rules, component registry, reusability rules, and prop conventions.
 > Read this before adding a new component or modifying canvas rendering.
 >
-> Last updated: 2026-03-05
+> Last updated: 2026-09-01
 
 ---
 
@@ -83,7 +83,7 @@ Before building a new visual element, check this table. If something fits, use i
 | `ColorStripe`       | Vertical lane color bar          | Any element showing lane or template color identity |
 | `AvatarStack`       | Overlapping gradient avatars     | Displaying multiple assigned members                |
 | `DesirabilityBadge` | Score pill with star icon        | Showing shift desirability score                    |
-| `StatusBadge`       | Event lifecycle status indicator | Header or status display; pulses on active statuses |
+| `StatusBadge`       | Environment lifecycle status indicator | Header or status display; pulses on active statuses |
 | `GlassPanel`        | Frosted glass container          | Sidebars, overlays, property panels                 |
 | `SectionLabel`      | Uppercase section header         | Grouping content within a panel                     |
 | `ProgressBar`       | Horizontal fill bar              | Staffing coverage, preference satisfaction          |
@@ -97,12 +97,11 @@ For new panels, use the `GlassPanel` structure from DESIGN.md §8.
 | `LaneCalendar/LaneCalendarCanvas`           | React Flow schedule canvas        | ✓ (editable) | ✓ (readOnly) |
 | `TemplatePalette`                           | Drag source for creating shifts   | ✓            | —            |
 | `LaneCalendar/sidebar/ShiftPropertiesPanel` | Edit shift, manage assignments    | ✓            | —            |
-| `AlgorithmResultsModal`                     | Display algorithm preview results | ✓            | —            |
-| `SwapInterface`                             | Swap request workflow             | —            | ✓            |
-| `AvailabilityHeatmap`                       | Member availability matrix        | ✓            | —            |
 | `ConflictWizard`                            | Conflict detection and resolution | ✓            | —            |
-| `Identity/ProfileDetailCard`                | Read-only member profile card     | ✓            | ✓            |
-| `ShiftPropertiesPanel/ShiftPreferencePanel` | Preference voting on a shift      | —            | ✓            |
+| `Identity/ProfileDetailCard`                | Member profile card (editable for admins via `editable` prop — alias, avatar, event attributes incl. Availability Window) | ✓ | ✓ |
+| `ShiftPropertiesPanel/ShiftPreferencePanel` | Three-state preference toggle (Want/Neutral/Don't want); Neutral deletes the preference | — | ✓ |
+
+Distribution heatmap + analysis (`DistributionControlCenter`, `DistributionHeatmap`, `AnalysisTable`) lives under `app/admin/team/components/distribution/` — mounted in the Team Management "Availability Heatmap" tab, which also draws the allocation preview (`PreviewSummaryBar`). Superseded the old `components/features/AvailabilityHeatmap` (role-only eligibility, no click-to-assign) — that component and `GET /api/members/availability` were deleted.
 
 ---
 
@@ -114,7 +113,7 @@ These rules address recurring patterns where ad-hoc solutions have caused duplic
 
 - **Never** resolve lane or shift color inside a component.
 - **Always** accept `color: string` as a prop — a resolved hex value from `deriveLanesFromTemplates()`.
-- **Never** import `getLaneColor()` or `getPaletteColor()` in a component. These are internal to `lib/types/lane.ts` and `lib/utils/palette.ts`.
+- **Never** import `getPaletteColor()` in a component. It is internal to `lib/utils/palette.ts`.
 
 ### Shift display
 
@@ -146,8 +145,8 @@ These prop patterns must be consistent across all shared and feature components.
 | `color`       | `string`      | Always a resolved hex string. Never a CSS class, Tailwind token, or enum value.                                 |
 | `readOnly`    | `boolean?`    | Standard gate for disabling interactions in shared components (e.g. `LaneCalendarCanvas`, `ShiftBlockNode`).    |
 | `onClose`     | `() => void`  | Panels always receive this. Never manage close state internally inside a panel.                                 |
-| `eventStatus` | `EventStatus` | Passed down from page level. Components never fetch event status themselves.                                    |
-| `eventId`     | `string`      | Always explicit. Only use `useEventContext` when a component is deeply nested and prop-drilling is impractical. |
+| `eventStatus` | `EnvironmentStatus` | Passed down from page level. Components never fetch event status themselves.                                    |
+| `environmentId`     | `string`      | Always explicit. Only use `useEnvironmentContext` (from `@/lib/contexts/EnvironmentContext`) when a component is deeply nested and prop-drilling is impractical. |
 
 ---
 

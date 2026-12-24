@@ -3,13 +3,12 @@
 import { useState, useEffect } from "react";
 import { Plus, Trash2, Info } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { ScopeBadge } from "@/components/ui/ScopeBadge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
-import { useEventContext } from "@/lib/hooks/useEventContext";
-import { canRunAlgorithm } from "@/lib/services/event-status-permissions";
-import type { EventStatus } from "@prisma/client";
-import { unwrapApiResponse } from "@/lib/api-errors";
-import { AlgorithmResultsModal } from "@/components/features/AlgorithmResultsModal";
+import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
+import { resolveShiftLimits } from "@/lib/domain/shift-limits";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import {
   getValidOperators,
   isBalanceModeAvailable,
@@ -30,26 +29,27 @@ interface AttributeRule {
 interface DistributionConfig {
   fairnessWeight: number; // 0-100
   preferenceWeight: number; // 0-100
-  maxShiftsPerPerson: number;
+  minShiftsPerPerson: number;
+  /** null means unlimited */
+  maxShiftsPerPerson: number | null;
   minRestHours: number;
   attributeRules: AttributeRule[];
 }
 
 export function DistributionSettings() {
   const toast = useToast();
-  const { selectedEventId, selectedEvent } = useEventContext(true);
+  const { selectedEnvironmentId, selectedEnvironment } = useEnvironmentContext();
   const [config, setConfig] = useState<DistributionConfig>({
     fairnessWeight: 50,
     preferenceWeight: 50,
-    maxShiftsPerPerson: 2,
-    minRestHours: 6,
+    minShiftsPerPerson: 2,
+    maxShiftsPerPerson: null,
+    minRestHours: 8,
     attributeRules: [],
   });
 
+  const [minShiftsError, setMinShiftsError] = useState<string | null>(null);
   const [, setShowAddRule] = useState(false);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [running, setRunning] = useState(false);
-  const [previewResult, setPreviewResult] = useState<any>(null);
   const [attributeDefinitions, setAttributeDefinitions] = useState<
     Array<{
       id: string;
@@ -60,29 +60,26 @@ export function DistributionSettings() {
     }>
   >([]);
   const [templates, setTemplates] = useState<
-    Array<{ id: string; name: string; type: string }>
+    Array<{ id: string; name: string }>
   >([]);
 
   // Load config when event changes
   useEffect(() => {
-    if (!selectedEventId) return;
+    if (!selectedEnvironmentId) return;
     const ac = new AbortController();
     const signal = ac.signal;
 
     (async () => {
       try {
-        const [attrRes, tplRes] = await Promise.all([
-          fetch(`/api/events/${selectedEventId}/attributes`, { signal }),
-          fetch(`/api/events/${selectedEventId}/templates`, { signal }),
+        const [attrData, tplData] = await Promise.all([
+          apiGet<any[]>(`/api/environments/${selectedEnvironmentId}/attributes`, { signal }).catch(() => null),
+          apiGet<{ assigned?: any[]; eventSpecific?: any[] }>(`/api/environments/${selectedEnvironmentId}/templates`, { signal }).catch(() => null),
         ]);
         if (signal.aborted) return;
-        if (attrRes.ok) {
-          const data = await attrRes.json();
-          setAttributeDefinitions(data.data || []);
+        if (attrData) {
+          setAttributeDefinitions(attrData || []);
         }
-        if (tplRes.ok) {
-          const data = await tplRes.json();
-          const tplData = data.data || {};
+        if (tplData) {
           const all = [
             ...(tplData.assigned || []),
             ...(tplData.eventSpecific || []),
@@ -90,15 +87,11 @@ export function DistributionSettings() {
           setTemplates(all);
         }
 
-        const cfgRes = await fetch(`/api/events/${selectedEventId}/config`, {
+        const cfg = await apiGet<any>(`/api/environments/${selectedEnvironmentId}/config`, {
           signal,
-        });
+        }).catch(() => null);
         if (signal.aborted) return;
-        if (cfgRes.ok) {
-          const data = await cfgRes.json();
-          const cfg = unwrapApiResponse<any>(data);
-          if (signal.aborted) return;
-          if (cfg) {
+        if (cfg) {
             const weights = cfg.algorithmWeights || {};
             let fairness = weights._uiFairness ?? 50;
             let preferences = weights._uiPreferences ?? 30;
@@ -112,12 +105,13 @@ export function DistributionSettings() {
               fairness = total > 0 ? Math.round((wb / total) * 100) : 50;
               preferences = total > 0 ? Math.round((pm / total) * 100) : 30;
             }
+            const limits = resolveShiftLimits(cfg);
             setConfig({
               fairnessWeight: fairness,
               preferenceWeight: preferences,
-              maxShiftsPerPerson:
-                cfg.balanceThresholds?.maxShiftsPerPerson || 12,
-              minRestHours: cfg.balanceThresholds?.minRestHours || 8,
+              minShiftsPerPerson: limits.minShifts,
+              maxShiftsPerPerson: limits.maxShifts,
+              minRestHours: limits.minRestHours,
               attributeRules: (cfg.allocationRules || []).map(
                 (r: AttributeRule) => ({
                   ...r,
@@ -125,7 +119,6 @@ export function DistributionSettings() {
                 }),
               ),
             });
-          }
         }
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") return;
@@ -136,17 +129,14 @@ export function DistributionSettings() {
     return () => {
       ac.abort();
     };
-  }, [selectedEventId]);
+  }, [selectedEnvironmentId]);
 
   async function loadConfig() {
-    if (!selectedEventId) return;
+    if (!selectedEnvironmentId) return;
 
     try {
-      const res = await fetch(`/api/events/${selectedEventId}/config`);
-      if (res.ok) {
-        const data = await res.json();
-        const cfg = unwrapApiResponse<any>(data);
-        if (cfg) {
+      const cfg = await apiGet<any>(`/api/environments/${selectedEnvironmentId}/config`);
+      if (cfg) {
           // Reverse-map: check for preserved UI values first, fallback to derivation
           const weights = cfg.algorithmWeights || {};
           let fairness = weights._uiFairness ?? 50;
@@ -164,11 +154,13 @@ export function DistributionSettings() {
             preferences = total > 0 ? Math.round((pm / total) * 100) : 30;
           }
 
+          const limits = resolveShiftLimits(cfg);
           setConfig({
             fairnessWeight: fairness,
             preferenceWeight: preferences,
-            maxShiftsPerPerson: cfg.balanceThresholds?.maxShiftsPerPerson || 12,
-            minRestHours: cfg.balanceThresholds?.minRestHours || 8,
+            minShiftsPerPerson: limits.minShifts,
+            maxShiftsPerPerson: limits.maxShifts,
+            minRestHours: limits.minRestHours,
             attributeRules: (cfg.allocationRules || []).map(
               (r: AttributeRule) => ({
                 ...r,
@@ -176,7 +168,6 @@ export function DistributionSettings() {
               }),
             ),
           });
-        }
       }
     } catch (error) {
       console.error("Failed to load config:", error);
@@ -187,7 +178,6 @@ export function DistributionSettings() {
     key: "fairnessWeight" | "preferenceWeight",
     value: number,
   ) => {
-    setPreviewResult(null);
     setConfig({ ...config, [key]: value });
   };
 
@@ -234,78 +224,9 @@ export function DistributionSettings() {
     });
   };
 
-  const handlePreview = async () => {
-    if (!selectedEventId) {
-      toast.error("Please select an event first");
-      return;
-    }
-
-    setPreviewLoading(true);
-    try {
-      const res = await fetch("/api/assignments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          eventId: selectedEventId,
-          preview: true,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const result = unwrapApiResponse<any>(data);
-        setPreviewResult(result);
-        // Do NOT call loadConfig() after preview — preserves user's slider values (#14)
-      } else {
-        const error = await res.json();
-        toast.error(error.message || "Failed to preview");
-      }
-    } catch {
-      toast.error("Failed to preview algorithm results");
-    } finally {
-      setPreviewLoading(false);
-    }
-  };
-
-  const handleRunAlgorithm = async () => {
-    if (!selectedEventId) return;
-    if (!confirm("This will replace all current assignments. Continue?"))
-      return;
-
-    setRunning(true);
-    try {
-      const res = await fetch("/api/assignments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ eventId: selectedEventId }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const result = unwrapApiResponse<any>(data);
-        const count = result.assignments?.length || 0;
-        toast.success(`${count} assignments created`);
-        window.dispatchEvent(
-          new CustomEvent("shiftaware:cache-invalidate", {
-            detail: { keys: ["assignments", "shifts"] },
-          }),
-        );
-        // Reload config to reflect any changes
-        await loadConfig();
-      } else {
-        const error = await res.json();
-        toast.error(error.message || "Algorithm failed");
-      }
-    } catch {
-      toast.error("Algorithm failed");
-    } finally {
-      setRunning(false);
-    }
-  };
-
   const handleSave = async () => {
-    if (!selectedEventId) {
-      toast.error("Please select an event first");
+    if (!selectedEnvironmentId) {
+      toast.error("Please select a trade first");
       return;
     }
 
@@ -315,10 +236,10 @@ export function DistributionSettings() {
       const fairnessNorm = config.fairnessWeight / total;
       const prefNorm = config.preferenceWeight / total;
 
-      const res = await fetch(`/api/events/${selectedEventId}/config`, {
+      await apiFetch(`/api/environments/${selectedEnvironmentId}/config`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
+          minShiftsPerPerson: config.minShiftsPerPerson,
           algorithmWeights: {
             preferenceMatch: Math.round(prefNorm * 100) / 100,
             workloadFairness: Math.round(fairnessNorm * 100) / 100,
@@ -326,28 +247,37 @@ export function DistributionSettings() {
             _uiPreferences: config.preferenceWeight,
           },
           balanceThresholds: {
-            maxShiftsPerPerson: config.maxShiftsPerPerson,
+            // Empty max = unlimited = key omitted (stored thresholds are numbers only)
+            ...(config.maxShiftsPerPerson !== null
+              ? { maxShiftsPerPerson: config.maxShiftsPerPerson }
+              : {}),
             minRestHours: config.minRestHours,
           },
           allocationRules: config.attributeRules,
-        }),
+        },
       });
-
-      if (res.ok) {
-        toast.success("Distribution settings saved");
-      } else {
-        const error = await res.json();
+      setMinShiftsError(null);
+      toast.success("Distribution settings saved");
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
+        const minIssue = Array.isArray(error.details)
+          ? error.details.find(
+              (d: { path?: string; message?: string }) =>
+                d.path === "minShiftsPerPerson",
+            )
+          : undefined;
+        setMinShiftsError(minIssue?.message ?? null);
         toast.error(error.message || "Failed to save settings");
+      } else {
+        toast.error("Failed to save settings");
       }
-    } catch {
-      toast.error("Failed to save settings");
     }
   };
 
-  if (!selectedEventId) {
+  if (!selectedEnvironmentId) {
     return (
       <div className="text-center py-8 text-gray-500">
-        Please select an event from the header dropdown to configure allocation
+        Please select a trade from the header dropdown to configure allocation
         settings.
       </div>
     );
@@ -356,11 +286,19 @@ export function DistributionSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-bold text-gray-900 mb-2">
-          Distribution Logic
-        </h3>
+        <div className="flex flex-wrap items-center gap-2 mb-2">
+          <h3 className="text-lg font-bold text-gray-900">
+            Distribution Logic
+          </h3>
+          <ScopeBadge level="trade" />
+          {selectedEnvironment && (
+            <span className="text-sm font-bold text-gray-700 bg-gray-50 px-3 py-1 rounded-lg">
+              {selectedEnvironment.name}
+            </span>
+          )}
+        </div>
         <p className="text-sm text-gray-500">
-          Configure how the algorithm assigns team members to shifts
+          Configure how the algorithm assigns team members to shifts in this trade
         </p>
       </div>
 
@@ -429,18 +367,51 @@ export function DistributionSettings() {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Max Shifts per Person
+            <label
+              htmlFor="min-shifts-per-person"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
+              Min shifts per person
             </label>
             <input
+              id="min-shifts-per-person"
               type="number"
-              min="1"
+              min="0"
               max="50"
-              value={config.maxShiftsPerPerson}
+              value={config.minShiftsPerPerson}
+              onChange={(e) => {
+                setMinShiftsError(null);
+                setConfig({
+                  ...config,
+                  minShiftsPerPerson: Number(e.target.value),
+                });
+              }}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+            />
+            {minShiftsError && (
+              <p className="text-xs text-red-600 mt-1">{minShiftsError}</p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="max-shifts-per-person"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
+              Max shifts per person
+            </label>
+            <input
+              id="max-shifts-per-person"
+              type="number"
+              min="0"
+              max="50"
+              placeholder="Unlimited"
+              value={config.maxShiftsPerPerson ?? ""}
               onChange={(e) =>
                 setConfig({
                   ...config,
-                  maxShiftsPerPerson: Number(e.target.value),
+                  maxShiftsPerPerson:
+                    e.target.value === "" ? null : Number(e.target.value),
                 })
               }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -779,48 +750,11 @@ export function DistributionSettings() {
       </Card>
 
       {/* Actions */}
-      <div className="space-y-4">
-        <div className="flex gap-3 flex-wrap">
-          <Button onClick={handleSave} variant="primary">
-            Save Configuration
-          </Button>
-          {selectedEvent &&
-            canRunAlgorithm(selectedEvent.status as EventStatus) && (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={handlePreview}
-                  disabled={previewLoading}
-                >
-                  {previewLoading ? "Previewing..." : "Preview Assignment"}
-                </Button>
-                <Button
-                  onClick={handleRunAlgorithm}
-                  disabled={running}
-                  className="shadow-lg"
-                >
-                  {running ? "Running..." : "Run Assignment"}
-                </Button>
-              </>
-            )}
-        </div>
-        {selectedEvent &&
-          !canRunAlgorithm(selectedEvent.status as EventStatus) && (
-            <p className="text-sm text-gray-400 pt-4 border-t">
-              Algorithm can only run when event status is &quot;Assigning&quot;.
-              Current status:{" "}
-              {selectedEvent.status.replace(/_/g, " ").toLowerCase()}
-            </p>
-          )}
+      <div className="flex gap-3 flex-wrap">
+        <Button onClick={handleSave} variant="primary">
+          Save Configuration
+        </Button>
       </div>
-
-      {previewResult && (
-        <AlgorithmResultsModal
-          result={previewResult}
-          onClose={() => setPreviewResult(null)}
-          eventId={selectedEventId ?? undefined}
-        />
-      )}
     </div>
   );
 }

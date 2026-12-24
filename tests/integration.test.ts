@@ -70,7 +70,6 @@ describe("Integration Tests - Critical Flows", () => {
           body: JSON.stringify({
             alias: "TestMember",
             avatarId: "🐺",
-            experienceLevel: "INTERMEDIATE",
             capabilities: ["TEAM_MEMBER"],
           }),
         },
@@ -123,11 +122,9 @@ describe("Integration Tests - Critical Flows", () => {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            type: "CORE",
             startTime: startTime.toISOString(),
             endTime: endTime.toISOString(),
             capacity: 4,
-            priority: "core",
           }),
         },
       );
@@ -244,28 +241,6 @@ describe("Integration Tests - Critical Flows", () => {
     });
   });
 
-  describe("Availability Heatmap Flow", () => {
-    it("should calculate and return availability matrix", async () => {
-      const availabilityResponse = await authenticatedFetch(
-        `${BASE_URL}/api/members/availability`,
-      );
-      expect(availabilityResponse.ok).toBe(true);
-
-      const data = await availabilityResponse.json();
-      expect(data).toHaveProperty("members");
-      expect(data).toHaveProperty("shifts");
-      expect(data).toHaveProperty("availability");
-      expect(data).toHaveProperty("summary");
-      expect(Array.isArray(data.members)).toBe(true);
-      expect(Array.isArray(data.shifts)).toBe(true);
-      expect(Array.isArray(data.availability)).toBe(true);
-      expect(data.availability.length).toBe(data.members.length);
-      if (data.shifts.length > 0 && data.members.length > 0) {
-        expect(data.availability[0].length).toBe(data.shifts.length);
-      }
-    });
-  });
-
   describe("Audit Log and Rollback Flow", () => {
     it("should create audit log entry and allow rollback", async () => {
       // Create a member to generate audit log
@@ -277,7 +252,6 @@ describe("Integration Tests - Critical Flows", () => {
           body: JSON.stringify({
             alias: "RollbackTest",
             avatarId: "🦊",
-            experienceLevel: "JUNIOR",
             capabilities: ["TEAM_MEMBER"],
           }),
         },
@@ -315,6 +289,186 @@ describe("Integration Tests - Critical Flows", () => {
         // Rollback should succeed (idempotent - member may already be deleted)
         expect([200, 201]).toContain(rollbackResponse.status);
       }
+    });
+  });
+
+  describe("Member permanent deletion flow", () => {
+    let memberId: string;
+
+    it("creates and deactivates a test member", async () => {
+      // Create member
+      const createRes = await authenticatedFetch(`${BASE_URL}/api/members`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          alias: `test-perm-delete-${Date.now()}`,
+          avatarId: "🧪",
+          capabilities: ["TEAM_MEMBER"],
+        }),
+      });
+      expect(createRes.status).toBe(201);
+      const createData = await createRes.json();
+      memberId = createData.data.id;
+
+      // Deactivate member (soft delete)
+      const deactivateRes = await authenticatedFetch(
+        `${BASE_URL}/api/members/${memberId}`,
+        {
+          method: "DELETE",
+        },
+      );
+      expect(deactivateRes.status).toBe(200);
+      const deactivateData = await deactivateRes.json();
+      expect(deactivateData.data.isActive).toBe(false);
+    });
+
+    it("returns 409 when trying to permanently delete an active member", async () => {
+      // Create a fresh active member
+      const createRes = await authenticatedFetch(`${BASE_URL}/api/members`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          alias: `test-active-${Date.now()}`,
+          avatarId: "🧪",
+          capabilities: ["TEAM_MEMBER"],
+        }),
+      });
+      expect(createRes.status).toBe(201);
+      const data = await createRes.json();
+      const activeId = data.data.id;
+
+      const res = await authenticatedFetch(
+        `${BASE_URL}/api/members/${activeId}/permanent`,
+        { method: "DELETE" },
+      );
+      expect(res.status).toBe(409);
+
+      // Clean up
+      await authenticatedFetch(`${BASE_URL}/api/members/${activeId}`, {
+        method: "DELETE",
+      });
+      await authenticatedFetch(
+        `${BASE_URL}/api/members/${activeId}/permanent`,
+        { method: "DELETE" },
+      );
+    });
+
+    it("permanently deletes an inactive member", async () => {
+      const res = await authenticatedFetch(
+        `${BASE_URL}/api/members/${memberId}/permanent`,
+        { method: "DELETE" },
+      );
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.data.success).toBe(true);
+    });
+
+    it("returns 404 after permanent deletion", async () => {
+      const res = await authenticatedFetch(
+        `${BASE_URL}/api/members/${memberId}`,
+      );
+      expect(res.status).toBe(404);
+    });
+  });
+
+  describe("Event permanent deletion flow", () => {
+    let environmentId: string;
+
+    it("creates a PLANNING event", async () => {
+      const res = await authenticatedFetch(`${BASE_URL}/api/environments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `Test Delete Event ${Date.now()}`,
+          startDate: "2099-01-01",
+          endDate: "2099-01-03",
+        }),
+      });
+      expect(res.status).toBe(201);
+      const data = await res.json();
+      environmentId = data.data.id;
+      expect(data.data.status).toBe("PLANNING");
+    });
+
+    it("returns 403 when trying to delete an ASSIGNING event", async () => {
+      // Create a separate event and transition it
+      const createRes = await authenticatedFetch(`${BASE_URL}/api/environments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `Test Assigning ${Date.now()}`,
+          startDate: "2099-02-01",
+          endDate: "2099-02-03",
+        }),
+      });
+      const created = await createRes.json();
+      const blockId = created.data.id;
+
+      // Add a shift so it can transition to OPEN_FOR_PREFERENCES
+      const shiftRes = await authenticatedFetch(`${BASE_URL}/api/shifts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          environmentId: blockId,
+          templateId: null,
+          startTime: "2099-02-01T10:00:00.000Z",
+          endTime: "2099-02-01T14:00:00.000Z",
+          durationMinutes: 240,
+          capacity: 2,
+          desirabilityScore: 3,
+          requiredRoles: [],
+        }),
+      });
+
+      if (shiftRes.ok) {
+        // Transition to OPEN_FOR_PREFERENCES
+        await authenticatedFetch(
+          `${BASE_URL}/api/environments/${blockId}/transition`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ targetStatus: "OPEN_FOR_PREFERENCES" }),
+          },
+        );
+
+        // Try to delete — should fail
+        const delRes = await authenticatedFetch(
+          `${BASE_URL}/api/environments/${blockId}`,
+          { method: "DELETE" },
+        );
+        expect(delRes.status).toBe(403);
+
+        // Transition back to PLANNING and clean up
+        await authenticatedFetch(
+          `${BASE_URL}/api/environments/${blockId}/transition`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ targetStatus: "PLANNING" }),
+          },
+        );
+      }
+
+      await authenticatedFetch(`${BASE_URL}/api/environments/${blockId}`, {
+        method: "DELETE",
+      });
+    });
+
+    it("permanently deletes a PLANNING event", async () => {
+      const res = await authenticatedFetch(
+        `${BASE_URL}/api/environments/${environmentId}`,
+        { method: "DELETE" },
+      );
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.data.success).toBe(true);
+    });
+
+    it("returns 404 after event deletion", async () => {
+      const res = await authenticatedFetch(
+        `${BASE_URL}/api/environments/${environmentId}`,
+      );
+      expect(res.status).toBe(404);
     });
   });
 });

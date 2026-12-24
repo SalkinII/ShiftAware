@@ -1,78 +1,59 @@
-import { isAuthenticated } from "@/lib/auth";
+import { withAccess } from "@/lib/api/withAccess";
+import { BadRequestError, NotFoundError, roleAtLeast } from "@/lib/auth/access";
 import {
-  createUnauthorizedResponse,
   createSuccessResponse,
-  createErrorResponse,
 } from "@/lib/api-errors";
-import { shiftTemplateSchema } from "@/lib/validations/template";
-import { createAuditLog } from "@/lib/services/audit";
+import { shiftTemplateCreateSchema } from "@/lib/validations/template";
+import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
-import { ShiftTemplatesService } from "@/lib/services/shift-templates.service";
-import { RepositoryError } from "@/lib/repositories/base.repository";
+import { ShiftTemplateRepository } from "@/lib/repositories/shift-template.repository";
 
-const service = new ShiftTemplatesService();
+const templateRepo = new ShiftTemplateRepository();
 
-export async function GET(request: Request) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
-    }
+// A trade's templates need a role in that trade, a festival's library a role in that festival.
+export const GET = withAccess("any", () => "session", async (request: Request, _ctx, access) => {
+  const { searchParams } = new URL(request.url);
+  const environmentId = searchParams.get("environmentId") || undefined;
+  const includeGlobal = searchParams.get("includeGlobal") !== "false";
+  const festivalId = searchParams.get("festivalId");
 
-    const { searchParams } = new URL(request.url);
-    const eventId = searchParams.get("eventId") || undefined;
-    const includeGlobal = searchParams.get("includeGlobal") !== "false";
+  if (!environmentId && !festivalId) throw new BadRequestError("environmentId or festivalId is required");
+  if (environmentId && access.roleIn({ environmentId }) === null) throw new NotFoundError();
+  if (festivalId && access.roleIn({ festivalId }) === null) throw new NotFoundError();
 
-    const templates = await service.listTemplates(eventId, includeGlobal);
+  const templates = environmentId
+    ? await templateRepo.findForEvent(environmentId, includeGlobal !== false)
+    : await templateRepo.findGlobal(festivalId);
 
-    return createSuccessResponse(templates);
-  } catch (error) {
-    console.error("Get templates error:", error);
+  return createSuccessResponse(templates);
+});
 
-    if (error instanceof RepositoryError) {
-      return createErrorResponse(error, error.message);
-    }
+// A festival library template needs the festival admin of that festival; a global one needs the global admin
+export const POST = withAccess("any", () => "session", async (request: Request, _ctx, access) => {
+  const body = await request.json();
+  const validated = shiftTemplateCreateSchema.parse(body);
 
-    return createErrorResponse(error, "Failed to fetch templates");
-  }
-}
+  const { requiredRoles, festivalId, ...templateData } = validated;
 
-export async function POST(request: Request) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
-    }
+  const role = festivalId ? access.roleIn({ festivalId }) : access.roleIn("global");
+  const required = festivalId ? "festivalAdmin" : "global";
+  if (!role || !roleAtLeast(role, required)) throw new NotFoundError();
 
-    const body = await request.json();
-    const validated = shiftTemplateSchema.parse(body);
+  const template = await templateRepo.create({
+    ...templateData,
+    ...(festivalId ? { festival: { connect: { id: festivalId } } } : {}),
+    requiredRoles: {
+      create: requiredRoles,
+    },
+  });
 
-    const { requiredRoles, eventId, ...templateData } = validated;
+  await createAuditLog({
+    action: AuditAction.CREATE,
+    entityType: EntityType.CONFIG,
+    entityId: template.id,
+    after: template,
+    ipAddress: request.headers.get("x-forwarded-for") || undefined,
+  });
 
-    const template = await service.createTemplate({
-      ...templateData,
-      ...(eventId ? { event: { connect: { id: eventId } } } : {}),
-      requiredRoles: {
-        create: requiredRoles,
-      },
-    });
-
-    await createAuditLog({
-      action: AuditAction.CREATE,
-      entityType: EntityType.CONFIG,
-      entityId: template.id,
-      after: template,
-      ipAddress: request.headers.get("x-forwarded-for") || undefined,
-    });
-
-    return createSuccessResponse(template, 201);
-  } catch (error) {
-    console.error("Create template error:", error);
-
-    if (error instanceof RepositoryError) {
-      return createErrorResponse(error, error.message);
-    }
-
-    return createErrorResponse(error, "Failed to create template");
-  }
-}
+  return createSuccessResponse(template, 201);
+});

@@ -18,15 +18,15 @@ test.describe("Critical User Flows", () => {
     // Additional wait for network to settle (optional, with fallback)
     await page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {
       // If networkidle times out, that's okay - page might still be loading resources
-      // Just ensure we're on dashboard
-      return page.waitForURL(/\/dashboard/, { timeout: 5000 });
+      // Just ensure we're on the admin landing page
+      return page.waitForURL(/\/admin\/setup/, { timeout: 5000 });
     });
   });
 
   test("complete assignment flow", async ({ page }) => {
     // 1. Navigate to Team Manage page (formerly Members)
-    await page.goto("/admin/team/manage");
-    await expect(page).toHaveURL(/\/admin\/team\/manage/);
+    await page.goto("/admin/team");
+    await expect(page).toHaveURL(/\/admin\/team(?:$|[?#])/);
 
     // 2. Create a member (if form is visible)
     const createButton = page.locator(
@@ -159,7 +159,7 @@ test.describe("Critical User Flows", () => {
       "/app/calendar",
       "/app/vote",
       "/app/export",
-      "/admin/team/manage",
+      "/admin/team",
       "/admin/shifts/schedule",
       "/admin/allocation",
       "/admin/audit",

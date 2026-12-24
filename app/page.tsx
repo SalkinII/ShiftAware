@@ -1,12 +1,8 @@
 import { redirect } from "next/navigation";
-import { isAuthenticated } from "@/lib/auth";
+import { readSession } from "@/lib/auth/session";
+import { landingPath } from "@/lib/auth/landing";
 
 export default async function RootPage() {
-  const authenticated = await isAuthenticated();
-
-  if (authenticated) {
-    redirect("/app/identity");
-  } else {
-    redirect("/login");
-  }
+  const session = await readSession();
+  redirect(session ? landingPath(session.grants) : "/login");
 }

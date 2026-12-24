@@ -1,122 +1,88 @@
-import { isAuthenticated } from "@/lib/auth";
+import { withAccess } from "@/lib/api/withAccess";
+import { ForbiddenError, NotFoundError, roleAtLeast, type AccessContext } from "@/lib/auth/access";
 import {
-  createUnauthorizedResponse,
   createSuccessResponse,
-  createErrorResponse,
-  createNotFoundResponse,
 } from "@/lib/api-errors";
 import { shiftTemplateSchema } from "@/lib/validations/template";
-import { createAuditLog } from "@/lib/services/audit";
+import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
-import { ShiftTemplatesService } from "@/lib/services/shift-templates.service";
-import { RepositoryError } from "@/lib/repositories/base.repository";
+import { ShiftTemplateRepository } from "@/lib/repositories/shift-template.repository";
 
-const service = new ShiftTemplatesService();
+const templateRepo = new ShiftTemplateRepository();
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
-    }
-
-    const { id } = await params;
-    const template = await service.getTemplate(id);
-
-    return createSuccessResponse(template);
-  } catch (error) {
-    console.error("Get template error:", error);
-
-    if (error instanceof RepositoryError && error.code === "NOT_FOUND") {
-      return createNotFoundResponse("Template");
-    }
-
-    return createErrorResponse(error, "Failed to fetch template");
+// A festival template is judged by its festival (members of its trades read it; the festival admin changes it);
+// a global template is read by any session and changed by the global admin.
+function requireTemplateRole(
+  access: AccessContext,
+  template: { festivalId: string | null },
+  write: boolean,
+): void {
+  if (template.festivalId) {
+    const role = access.roleIn({ festivalId: template.festivalId });
+    if (!role) throw new NotFoundError();
+    if (write && !roleAtLeast(role, "festivalAdmin")) throw new ForbiddenError();
+    return;
   }
+  if (write && access.roleIn("global") !== "global") throw new ForbiddenError();
 }
 
-export async function PUT(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
-    }
+export const GET = withAccess("any", () => "session", async (request: Request,
+  { params }: { params: Promise<{ id: string }> }, access) => {
+  const { id } = await params;
+  const template = await templateRepo.findById(id);
+  requireTemplateRole(access, template, false);
 
-    const { id } = await params;
-    const body = await request.json();
-    const validated = shiftTemplateSchema.parse(body);
+  return createSuccessResponse(template);
+});
 
-    const { requiredRoles, ...templateData } = validated;
+export const PUT = withAccess("any", () => "session", async (request: Request,
+  { params }: { params: Promise<{ id: string }> }, access) => {
+  const { id } = await params;
 
-    // Get existing template for audit
-    const existing = await service.getTemplate(id);
+  // Get existing template for audit, and check the role before the body is read
+  const existing = await templateRepo.findById(id);
+  requireTemplateRole(access, existing, true);
 
-    // Update template and roles
-    const template = await service.updateTemplate(
-      id,
-      templateData,
-      requiredRoles,
-    );
+  const body = await request.json();
+  const validated = shiftTemplateSchema.parse(body);
 
-    await createAuditLog({
-      action: AuditAction.UPDATE,
-      entityType: EntityType.CONFIG,
-      entityId: template.id,
-      before: existing,
-      after: template,
-      ipAddress: request.headers.get("x-forwarded-for") || undefined,
-    });
+  const { requiredRoles, ...templateData } = validated;
 
-    return createSuccessResponse(template);
-  } catch (error) {
-    console.error("Update template error:", error);
+  // Update template and roles
+  const template = await templateRepo.updateWithRoles(
+    id,
+    templateData,
+    requiredRoles,
+  );
 
-    if (error instanceof RepositoryError && error.code === "NOT_FOUND") {
-      return createNotFoundResponse("Template");
-    }
+  await createAuditLog({
+    action: AuditAction.UPDATE,
+    entityType: EntityType.CONFIG,
+    entityId: template.id,
+    before: existing,
+    after: template,
+    ipAddress: request.headers.get("x-forwarded-for") || undefined,
+  });
 
-    return createErrorResponse(error, "Failed to update template");
-  }
-}
+  return createSuccessResponse(template);
+});
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
-    }
+export const DELETE = withAccess("any", () => "session", async (request: Request,
+  { params }: { params: Promise<{ id: string }> }, access) => {
+  const { id } = await params;
 
-    const { id } = await params;
+  const existing = await templateRepo.findById(id);
+  requireTemplateRole(access, existing, true);
 
-    const existing = await service.getTemplate(id);
+  await templateRepo.delete(id);
 
-    await service.deleteTemplate(id);
+  await createAuditLog({
+    action: AuditAction.DELETE,
+    entityType: EntityType.CONFIG,
+    entityId: id,
+    before: existing,
+    ipAddress: request.headers.get("x-forwarded-for") || undefined,
+  });
 
-    await createAuditLog({
-      action: AuditAction.DELETE,
-      entityType: EntityType.CONFIG,
-      entityId: id,
-      before: existing,
-      ipAddress: request.headers.get("x-forwarded-for") || undefined,
-    });
-
-    return createSuccessResponse({ id }, 200);
-  } catch (error) {
-    console.error("Delete template error:", error);
-
-    if (error instanceof RepositoryError && error.code === "NOT_FOUND") {
-      return createNotFoundResponse("Template");
-    }
-
-    return createErrorResponse(error, "Failed to delete template");
-  }
-}
+  return createSuccessResponse({ id }, 200);
+});

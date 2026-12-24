@@ -1,1 +1,0 @@
-(all items resolved — see 2026-04-08-mobile-and-png-fixes.md, 2026-04-13-loop-and-cleanup-fixes.md, and 2026-04-13-mobile-fixes-and-user-export.md)

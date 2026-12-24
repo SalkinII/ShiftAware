@@ -9,7 +9,6 @@ describe("buildLaneNodes", () => {
       label: "Mobile Team",
       color: "#0ea5e9",
       order: 1,
-      type: "MOBILE_TEAM",
     },
     {
       id: "tpl-2",
@@ -17,7 +16,6 @@ describe("buildLaneNodes", () => {
       label: "Stationary",
       color: "#22c55e",
       order: 3,
-      type: "STATIONARY",
     },
   ];
 

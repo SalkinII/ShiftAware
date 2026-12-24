@@ -19,14 +19,22 @@ const LaneCalendarCanvas = dynamic(
 import { MyShiftsList } from "./components/MyShiftsList";
 import { deriveLanesFromTemplates } from "@/lib/types/lane";
 import { format } from "date-fns";
+import {
+  formatLongDay,
+  formatShortDateTime,
+  formatTime,
+  formatWeekdayDateTime,
+} from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils";
 import { useCache } from "@/lib/cache/useCache";
 import { invalidateEventCache } from "@/lib/cache/invalidateEventCache";
 import { ShiftPreferencePanel } from "@/components/features/ShiftPropertiesPanel/ShiftPreferencePanel";
-import { useEventContext } from "@/lib/hooks/useEventContext";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import type { LaneCalendarCanvasHandle } from "@/components/features/LaneCalendar/LaneCalendarCanvas";
+import type { MarkerLike } from "@/components/features/LaneCalendar/hooks/useMarkerNodes";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 
 type CoverageState = "full" | "partial" | "empty";
 
@@ -41,17 +49,15 @@ interface Assignment {
 
 interface Shift {
   id: string;
-  type: string;
   templateId?: string | null;
   template?: { id: string; name: string } | null;
   startTime: string;
   endTime: string;
-  priority: string;
   capacity: number;
   desirabilityScore?: number;
   assignments: Assignment[];
   requiredRoles?: { role: string; count: number }[];
-  event: { name: string; id: string };
+  environment: { name: string; id: string };
 }
 
 const coverageLabels: Record<CoverageState, string> = {
@@ -64,7 +70,7 @@ const coverageLabels: Record<CoverageState, string> = {
 export default function UserCalendarPage() {
   const toast = useToast();
   const canvasRef = useRef<LaneCalendarCanvasHandle>(null);
-  const { selectedEventId, selectedEvent } = useEventContext(false);
+  const { selectedEnvironmentId, selectedEnvironment } = useEnvironmentContext();
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [loading, setLoading] = useState(true);
   const [calendarView, setCalendarView] = useState<
@@ -94,31 +100,32 @@ export default function UserCalendarPage() {
   >([]);
 
   const eventStartDate = useMemo(
-    () => (selectedEvent ? new Date(selectedEvent.startDate) : null),
-    [selectedEvent?.startDate],
+    () => (selectedEnvironment ? new Date(selectedEnvironment.startDate) : null),
+    [selectedEnvironment?.startDate],
   );
   const eventEndDate = useMemo(
-    () => (selectedEvent ? new Date(selectedEvent.endDate) : null),
-    [selectedEvent?.endDate],
+    () => (selectedEnvironment ? new Date(selectedEnvironment.endDate) : null),
+    [selectedEnvironment?.endDate],
   );
 
   // Fetch templates for lane derivation
   const { data: eventTemplates } = useCache<any[]>({
-    key: selectedEventId
-      ? `event-templates-${selectedEventId}`
+    key: selectedEnvironmentId
+      ? `event-templates-${selectedEnvironmentId}`
       : "event-templates-none",
     fetchFn: async () => {
-      if (!selectedEventId) return [];
-      const res = await fetch(`/api/events/${selectedEventId}/templates`);
-      if (!res.ok) return [];
-      const json = await res.json();
-      const result = unwrapApiResponse<{
-        assigned?: any[];
-        eventSpecific?: any[];
-      }>(json);
-      return [...(result?.assigned ?? []), ...(result?.eventSpecific ?? [])];
+      if (!selectedEnvironmentId) return [];
+      try {
+        const result = await apiGet<{
+          assigned?: any[];
+          eventSpecific?: any[];
+        }>(`/api/environments/${selectedEnvironmentId}/templates`);
+        return [...(result?.assigned ?? []), ...(result?.eventSpecific ?? [])];
+      } catch {
+        return [];
+      }
     },
-    enabled: !!selectedEventId,
+    enabled: !!selectedEnvironmentId,
   });
 
   const derivedLanes = useMemo(() => {
@@ -133,7 +140,6 @@ export default function UserCalendarPage() {
           label: "Unassigned",
           color: "#6b7280",
           order: 0,
-          type: "MOBILE_TEAM",
         },
       ];
     }
@@ -146,27 +152,38 @@ export default function UserCalendarPage() {
     loading: cacheLoading,
     refetch: refetchShifts,
   } = useCache<Shift[]>({
-    key: selectedEventId
-      ? `calendar-shifts-${selectedEventId}`
+    key: selectedEnvironmentId
+      ? `calendar-shifts-${selectedEnvironmentId}`
       : "calendar-shifts-none",
     fetchFn: async () => {
-      if (!selectedEventId) return [];
-      const res = await fetch(`/api/shifts?eventId=${selectedEventId}`);
-      if (!res.ok) throw new Error("Failed to fetch shifts");
-      const data = await res.json();
-      return unwrapApiResponse<Shift[]>(data);
+      if (!selectedEnvironmentId) return [];
+      return await apiGet<Shift[]>(`/api/shifts?environmentId=${selectedEnvironmentId}`);
     },
-    enabled: !!selectedEventId,
+    enabled: !!selectedEnvironmentId,
   });
+
+  const { data: cachedMarkers } = useCache<MarkerLike[]>({
+    key: selectedEnvironmentId ? `markers-${selectedEnvironmentId}` : "markers-none",
+    fetchFn: async () => {
+      if (!selectedEnvironmentId) return [];
+      try {
+        return await apiGet<MarkerLike[]>(`/api/markers?environmentId=${selectedEnvironmentId}`);
+      } catch {
+        return [];
+      }
+    },
+    enabled: !!selectedEnvironmentId,
+  });
+  const markers = Array.isArray(cachedMarkers) ? cachedMarkers : [];
 
   // Auto-refresh shift data every 30 seconds for live preference updates
   useEffect(() => {
-    if (!selectedEventId) return;
+    if (!selectedEnvironmentId) return;
     const interval = setInterval(() => {
       refetchShifts();
     }, 30_000);
     return () => clearInterval(interval);
-  }, [selectedEventId, refetchShifts]);
+  }, [selectedEnvironmentId, refetchShifts]);
 
   // Update shifts when cache data changes
   useEffect(() => {
@@ -184,9 +201,9 @@ export default function UserCalendarPage() {
 
   // Set calendar anchor date based on selected event or fallback to earliest shift
   useEffect(() => {
-    if (selectedEvent?.startDate) {
+    if (selectedEnvironment?.startDate) {
       setCurrentEventDate(
-        format(new Date(selectedEvent.startDate), "yyyy-MM-dd"),
+        format(new Date(selectedEnvironment.startDate), "yyyy-MM-dd"),
       );
     } else if (shifts.length > 0) {
       const earliest = shifts.reduce(
@@ -201,7 +218,7 @@ export default function UserCalendarPage() {
       );
       setCurrentEventDate(earliest);
     }
-  }, [selectedEvent, shifts]);
+  }, [selectedEnvironment, shifts]);
 
   function coverageState(shift: Shift): CoverageState {
     const filled = shift.assignments?.length || 0;
@@ -251,31 +268,29 @@ export default function UserCalendarPage() {
       return;
     }
 
-    fetch("/api/preferences", {
+    apiFetch("/api/preferences", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: {
         teamMemberId: memberId,
         shiftId,
         wantLevel: "WANT",
-      }),
+      },
     })
-      .then(async (res) => {
-        if (res.ok) {
-          toast.success("Preference saved: Want this shift");
-          if (selectedEventId) {
-            invalidateEventCache(selectedEventId, "preferences", "shifts");
-          }
-          refetchShifts();
-          refetchPreferences();
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to save preference");
+      .then(() => {
+        toast.success("Preference saved: Want this shift");
+        if (selectedEnvironmentId) {
+          invalidateEventCache(selectedEnvironmentId, "preferences", "shifts");
         }
+        refetchShifts();
+        refetchPreferences();
       })
       .catch((error) => {
-        console.error("Failed to save preference:", error);
-        toast.error("Failed to save preference");
+        if (error instanceof ApiRequestError) {
+          toast.error(error.message || "Failed to save preference");
+        } else {
+          console.error("Failed to save preference:", error);
+          toast.error("Failed to save preference");
+        }
       });
   }
 
@@ -289,31 +304,59 @@ export default function UserCalendarPage() {
       return;
     }
 
-    fetch("/api/preferences", {
+    apiFetch("/api/preferences", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: {
         teamMemberId: memberId,
         shiftId,
         wantLevel: "DONT_WANT",
-      }),
+      },
     })
-      .then(async (res) => {
-        if (res.ok) {
-          toast.success("Preference saved: Don't want this shift");
-          if (selectedEventId) {
-            invalidateEventCache(selectedEventId, "preferences", "shifts");
-          }
-          refetchShifts();
-          refetchPreferences();
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to save preference");
+      .then(() => {
+        toast.success("Preference saved: Don't want this shift");
+        if (selectedEnvironmentId) {
+          invalidateEventCache(selectedEnvironmentId, "preferences", "shifts");
         }
+        refetchShifts();
+        refetchPreferences();
       })
       .catch((error) => {
-        console.error("Failed to save preference:", error);
-        toast.error("Failed to save preference");
+        if (error instanceof ApiRequestError) {
+          toast.error(error.message || "Failed to save preference");
+        } else {
+          console.error("Failed to save preference:", error);
+          toast.error("Failed to save preference");
+        }
+      });
+  }
+
+  function handleVoteNeutral(shiftId: string) {
+    const memberId =
+      typeof window !== "undefined"
+        ? localStorage.getItem("selectedMemberId")
+        : null;
+    if (!memberId) {
+      toast.error("Please select your identity first");
+      return;
+    }
+
+    apiFetch(
+      `/api/preferences?teamMemberId=${memberId}&shiftId=${shiftId}`,
+      { method: "DELETE" },
+    )
+      .then(() => {
+        toast.success("Preference removed");
+        if (selectedEnvironmentId) {
+          invalidateEventCache(selectedEnvironmentId, "preferences", "shifts");
+        }
+        refetchPreferences();
+      })
+      .catch((error) => {
+        toast.error(
+          error instanceof ApiRequestError
+            ? error.message || "Failed to remove preference"
+            : "Failed to remove preference",
+        );
       });
   }
 
@@ -326,7 +369,7 @@ export default function UserCalendarPage() {
         (s.assignments || []).map((a) => ({
           ...a,
           shiftId: s.id,
-          eventId: s.event.id,
+          environmentId: s.environment.id,
           shift: s,
         })),
       )
@@ -340,29 +383,26 @@ export default function UserCalendarPage() {
     setSwapFromShift(assignment.shift);
 
     // Fetch available shifts for swap (same event, different from current)
-    fetch(`/api/shifts?eventId=${assignment.eventId}`)
-      .then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          const allShifts = unwrapApiResponse<Shift[]>(data) || [];
-          // Filter out shifts user is already assigned to
-          const memberId =
-            typeof window !== "undefined"
-              ? localStorage.getItem("selectedMemberId")
-              : null;
-          const available = allShifts.filter(
-            (s) =>
-              s.id !== assignment.shiftId &&
-              !(s.assignments || []).some((a) => a.teamMember?.id === memberId),
-          );
-          setAvailableShifts(available);
-          setSwapModalOpen(true);
-        } else {
-          toast.error("Failed to load available shifts");
-        }
+    apiGet<Shift[]>(`/api/shifts?environmentId=${assignment.environmentId}`)
+      .then((data) => {
+        const allShifts = data || [];
+        // Filter out shifts user is already assigned to
+        const memberId =
+          typeof window !== "undefined"
+            ? localStorage.getItem("selectedMemberId")
+            : null;
+        const available = allShifts.filter(
+          (s) =>
+            s.id !== assignment.shiftId &&
+            !(s.assignments || []).some((a) => a.teamMember?.id === memberId),
+        );
+        setAvailableShifts(available);
+        setSwapModalOpen(true);
       })
       .catch((error) => {
-        console.error("Failed to fetch shifts:", error);
+        if (!(error instanceof ApiRequestError)) {
+          console.error("Failed to fetch shifts:", error);
+        }
         toast.error("Failed to load available shifts");
       });
   }
@@ -370,29 +410,27 @@ export default function UserCalendarPage() {
   function handleSubmitSwapRequest(toShiftId: string) {
     if (!swapFromAssignmentId) return;
 
-    fetch("/api/swap-requests", {
+    apiFetch("/api/swap-requests", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: {
         fromAssignmentId: swapFromAssignmentId,
         toShiftId,
-      }),
+      },
     })
-      .then(async (res) => {
-        if (res.ok) {
-          toast.success("Swap request submitted");
-          fetchSwapRequests();
-          setSwapModalOpen(false);
-          setSwapFromAssignmentId(null);
-          setSwapFromShift(null);
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to submit swap request");
-        }
+      .then(() => {
+        toast.success("Swap request submitted");
+        fetchSwapRequests();
+        setSwapModalOpen(false);
+        setSwapFromAssignmentId(null);
+        setSwapFromShift(null);
       })
       .catch((error) => {
-        console.error("Failed to submit swap request:", error);
-        toast.error("Failed to submit swap request");
+        if (error instanceof ApiRequestError) {
+          toast.error(error.message || "Failed to submit swap request");
+        } else {
+          console.error("Failed to submit swap request:", error);
+          toast.error("Failed to submit swap request");
+        }
       });
   }
 
@@ -405,28 +443,25 @@ export default function UserCalendarPage() {
   }, []);
 
   function fetchSwapRequests() {
-    if (!userId || !selectedEventId) return;
-    fetch(`/api/swap-requests?memberId=${userId}&eventId=${selectedEventId}`)
-      .then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          const requests = unwrapApiResponse<any[]>(data) || [];
-          setSwapRequests(
-            requests
-              .filter(
-                (r): r is typeof r & { status: "PENDING" | "MATCHED" | "DECLINED" | "APPROVED" } =>
-                  r.status === "PENDING" ||
-                  r.status === "MATCHED" ||
-                  r.status === "DECLINED" ||
-                  r.status === "APPROVED",
-              )
-              .map((r) => ({
-                id: r.id,
-                fromAssignmentId: r.fromAssignmentId,
-                status: r.status,
-              })),
-          );
-        }
+    if (!userId || !selectedEnvironmentId) return;
+    apiGet<any[]>(`/api/swap-requests?memberId=${userId}&environmentId=${selectedEnvironmentId}`)
+      .then((data) => {
+        const requests = data || [];
+        setSwapRequests(
+          requests
+            .filter(
+              (r): r is typeof r & { status: "PENDING" | "MATCHED" | "DECLINED" | "APPROVED" } =>
+                r.status === "PENDING" ||
+                r.status === "MATCHED" ||
+                r.status === "DECLINED" ||
+                r.status === "APPROVED",
+            )
+            .map((r) => ({
+              id: r.id,
+              fromAssignmentId: r.fromAssignmentId,
+              status: r.status,
+            })),
+        );
       })
       .catch(console.error);
   }
@@ -434,20 +469,21 @@ export default function UserCalendarPage() {
   useEffect(() => {
     fetchSwapRequests();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, selectedEventId]);
+  }, [userId, selectedEnvironmentId]);
 
   function handleCancelSwap(swapRequestId: string) {
-    fetch(`/api/swap-requests/${swapRequestId}`, { method: "DELETE" })
-      .then(async (res) => {
-        if (res.ok) {
-          toast.success("Swap request cancelled");
-          fetchSwapRequests();
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to cancel swap request");
-        }
+    apiFetch(`/api/swap-requests/${swapRequestId}`, { method: "DELETE" })
+      .then(() => {
+        toast.success("Swap request cancelled");
+        fetchSwapRequests();
       })
-      .catch(() => toast.error("Failed to cancel swap request"));
+      .catch((error) => {
+        toast.error(
+          error instanceof ApiRequestError
+            ? error.message || "Failed to cancel swap request"
+            : "Failed to cancel swap request",
+        );
+      });
   }
 
   async function handleExportPng() {
@@ -461,27 +497,29 @@ export default function UserCalendarPage() {
       return;
     }
     const link = document.createElement("a");
-    link.download = `schedule-${selectedEvent?.name ?? "export"}.png`;
+    link.download = `schedule-${selectedEnvironment?.name ?? "export"}.png`;
     link.href = dataUrl;
     link.click();
   }
 
   // Fetch preferences for vote panel and My Preferences section
-  const shouldFetchPreferences = !!userId && !!selectedEventId;
+  const shouldFetchPreferences = !!userId && !!selectedEnvironmentId;
   const { data: preferences, refetch: refetchPreferences } = useCache<
     Array<{ shiftId: string; wantLevel?: "WANT" | "DONT_WANT" }>
   >({
     key: shouldFetchPreferences
-      ? `preferences-${userId}-${selectedEventId}`
+      ? `preferences-${userId}-${selectedEnvironmentId}`
       : "preferences-none",
     fetchFn: async () => {
       if (!userId) return [];
-      const res = await fetch(`/api/preferences?teamMemberId=${userId}`);
-      if (!res.ok) return [];
-      const json = await res.json();
-      const result =
-        unwrapApiResponse<Array<{ shiftId: string; wantLevel?: string }>>(json);
-      return result ?? [];
+      try {
+        const result = await apiGet<Array<{ shiftId: string; wantLevel?: string }>>(
+          `/api/preferences?teamMemberId=${userId}`,
+        );
+        return result ?? [];
+      } catch {
+        return [];
+      }
     },
     enabled: shouldFetchPreferences,
   });
@@ -500,7 +538,6 @@ export default function UserCalendarPage() {
           ...p,
           shift: {
             id: shift.id,
-            type: shift.type,
             template: shift.template,
             startTime: shift.startTime,
             endTime: shift.endTime,
@@ -515,6 +552,14 @@ export default function UserCalendarPage() {
     const pref = preferences.find((p) => p.shiftId === selectedShift.id);
     return (pref?.wantLevel as "WANT" | "DONT_WANT") || null;
   }, [selectedShift, preferences]);
+
+  const preferenceMap = useMemo(() => {
+    const map = new Map<string, "WANT" | "DONT_WANT">();
+    (preferences ?? []).forEach((p) => {
+      if (p.wantLevel) map.set(p.shiftId, p.wantLevel as "WANT" | "DONT_WANT");
+    });
+    return map;
+  }, [preferences]);
 
   // Debug: log userId and assignment data for My Shifts
   useEffect(() => {
@@ -540,15 +585,15 @@ export default function UserCalendarPage() {
     }
   }, [shifts, userId]);
 
-  if (!selectedEventId) {
+  if (!selectedEnvironmentId) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
         <Calendar className="w-16 h-16 text-gray-400 mb-4" />
         <h2 className="text-xl font-bold text-gray-900 mb-2">
-          No Event Selected
+          No Trade Selected
         </h2>
         <p className="text-gray-500 mb-6">
-          Go to the identity page to select your event.
+          Go to the identity page to select your trade.
         </p>
         <a
           href="/app/identity"
@@ -579,18 +624,18 @@ export default function UserCalendarPage() {
           <p className="text-gray-500 font-medium">
             View your shift assignments and team coverage
           </p>
-          {selectedEvent && (
+          {selectedEnvironment && (
             <p className="text-xs text-gray-400 mt-1">
-              Event:{" "}
+              Trade:{" "}
               <span className="font-medium text-gray-600">
-                {selectedEvent.name}
+                {selectedEnvironment.name}
               </span>
               {" · "}
               <a
                 href="/app/identity"
                 className="text-primary-500 hover:underline"
                 onClick={() => {
-                  // Ensure EventSelectionStep shows list instead of auto-forwarding
+                  // Ensure EnvironmentSelectionStep shows list instead of auto-forwarding
                   const memberId = localStorage.getItem("selectedMemberId");
                   if (memberId) {
                     sessionStorage.setItem(
@@ -655,9 +700,12 @@ export default function UserCalendarPage() {
         <MyShiftsList
           shifts={shifts}
           userId={userId}
+          teamMemberId={userId ?? ""}
           preferences={preferencesWithShifts}
+          eventStatus={selectedEnvironment?.status ?? "PLANNING"}
           onVoteWant={handleVoteWant}
           onVoteDontWant={handleVoteDontWant}
+          onVoteNeutral={handleVoteNeutral}
           onRequestSwap={handleRequestSwap}
           onCancelSwap={handleCancelSwap}
           swapRequests={swapRequests}
@@ -715,23 +763,43 @@ export default function UserCalendarPage() {
           </Card>
 
           {/* Desirability legend */}
-          <div className="flex items-center gap-3 px-4 py-2 bg-white rounded-lg border border-gray-100 text-xs text-gray-600">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-2 bg-white rounded-lg border border-gray-100 text-xs text-gray-600">
             <span className="font-medium">Shift Desirability:</span>
             <span className="inline-flex items-center gap-1">
               <span className="w-4 h-4 rounded bg-blue-400/30 inline-block" />
               1-2 = easier to get
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-4 h-4 rounded bg-gray-400/30 inline-block" />3
-              = moderate
+              <span className="w-4 h-4 rounded bg-gray-400/30 inline-block" />3 = moderate
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="w-4 h-4 rounded bg-orange-400/30 inline-block" />
               4-5 = popular, harder to get
             </span>
+            {selectedEnvironment?.status !== "PLANNING" && (
+              <>
+                <span className="text-gray-300">|</span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
+                  you want this shift
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />
+                  you don&apos;t want this shift
+                </span>
+                {(selectedEnvironment?.status === "ASSIGNING" ||
+                  selectedEnvironment?.status === "FINALIZED" ||
+                  selectedEnvironment?.status === "COMPLETED") && (
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-4 h-4 rounded-full border-2 border-green-500 inline-block" />
+                    assigned to you
+                  </span>
+                )}
+              </>
+            )}
           </div>
 
-          {selectedEvent?.status === "PLANNING" && (
+          {selectedEnvironment?.status === "PLANNING" && (
             <div className="flex flex-col items-center justify-center py-20 text-gray-400">
               <Calendar className="w-12 h-12 mb-4" />
               <p className="text-lg font-medium">Schedule is being prepared</p>
@@ -739,17 +807,17 @@ export default function UserCalendarPage() {
             </div>
           )}
 
-          {selectedEvent?.status === "ASSIGNING" && (
+          {selectedEnvironment?.status === "ASSIGNING" && (
             <div className="bg-amber-50 border border-amber-200 px-4 py-2 rounded-lg text-sm text-amber-800">
               Assignments are in progress. You&apos;ll be notified when the
               schedule is finalized.
             </div>
           )}
 
-          {selectedEvent?.status !== "PLANNING" && (
+          {selectedEnvironment?.status !== "PLANNING" && (
             <div
               className="flex flex-row rounded-2xl shadow-xl overflow-hidden"
-              data-event-status={selectedEvent?.status}
+              data-event-status={selectedEnvironment?.status}
               style={{
                 backgroundColor: "var(--status-bg)",
                 transition: "background-color 500ms",
@@ -760,10 +828,11 @@ export default function UserCalendarPage() {
                 <LaneCalendarCanvas
                   ref={canvasRef}
                   shifts={filteredShifts}
+                  markers={markers}
                   lanes={derivedLanes}
                   eventStart={eventStartDate}
                   eventEnd={eventEndDate}
-                  eventId={selectedEventId}
+                  environmentId={selectedEnvironmentId}
                   readOnly
                   selectedMemberId={userId || null}
                   onShiftSelected={(id) => {
@@ -771,20 +840,21 @@ export default function UserCalendarPage() {
                     else setSelectedShift(null);
                   }}
                   onVoteWant={
-                    selectedEvent?.status === "OPEN_FOR_PREFERENCES"
+                    selectedEnvironment?.status === "OPEN_FOR_PREFERENCES"
                       ? handleVoteWant
                       : undefined
                   }
                   onVoteDontWant={
-                    selectedEvent?.status === "OPEN_FOR_PREFERENCES"
+                    selectedEnvironment?.status === "OPEN_FOR_PREFERENCES"
                       ? handleVoteDontWant
                       : undefined
                   }
+                  preferences={preferenceMap}
                 />
               </div>
 
               {selectedShift &&
-              selectedEvent?.status === "OPEN_FOR_PREFERENCES" ? (
+              selectedEnvironment?.status === "OPEN_FOR_PREFERENCES" ? (
                 <div className="w-80 flex-shrink-0 overflow-y-auto">
                   <ShiftPreferencePanel
                     shift={{
@@ -792,9 +862,11 @@ export default function UserCalendarPage() {
                       templateName: selectedShift.template?.name,
                       assignmentCount: selectedShift.assignments?.length ?? 0,
                     }}
+                    teamMemberId={userId ?? ""}
                     currentVote={userVoteForShift}
                     onVoteWant={handleVoteWant}
                     onVoteDontWant={handleVoteDontWant}
+                    onVoteNeutral={handleVoteNeutral}
                     onClose={() => setSelectedShift(null)}
                   />
                 </div>
@@ -802,8 +874,7 @@ export default function UserCalendarPage() {
                 <div className="w-80 flex-shrink-0 border-l border-gray-200 overflow-y-auto bg-[var(--glass-bg)] backdrop-blur-[var(--glass-blur)]">
                   <div className="p-4 border-b border-gray-200 flex items-center justify-between">
                     <h3 className="text-sm font-bold text-gray-900">
-                      {selectedShift.template?.name ??
-                        selectedShift.type.replace(/_/g, " ")}
+                      {getShiftLabel(selectedShift)}
                     </h3>
                     <button
                       onClick={() => setSelectedShift(null)}
@@ -814,12 +885,9 @@ export default function UserCalendarPage() {
                   </div>
                   <div className="p-4 space-y-4">
                     <div className="text-xs text-gray-500">
-                      {format(new Date(selectedShift.startTime), "EEEE, MMM d")}
+                      {formatLongDay(selectedShift.startTime)}
                       {" · "}
-                      {format(
-                        new Date(selectedShift.startTime),
-                        "HH:mm",
-                      )} – {format(new Date(selectedShift.endTime), "HH:mm")}
+                      {formatTime(selectedShift.startTime)} – {formatTime(selectedShift.endTime)}
                     </div>
                     <div>
                       <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
@@ -877,13 +945,12 @@ export default function UserCalendarPage() {
                 <p className="text-primary-200 text-xs font-semibold uppercase tracking-wider mt-1">
                   From:{" "}
                   <span className="text-white font-bold">
-                    {swapFromShift.template?.name ??
-                      swapFromShift.type.replace(/_/g, " ")}
+                    {getShiftLabel(swapFromShift)}
                   </span>
                   {" · "}
-                  {format(new Date(swapFromShift.startTime), "EEE dd.MM HH:mm")}
+                  {formatShortDateTime(swapFromShift.startTime)}
                   {" – "}
-                  {format(new Date(swapFromShift.endTime), "HH:mm")}
+                  {formatTime(swapFromShift.endTime)}
                 </p>
               )}
               <p className="text-primary-100 text-sm mt-2">
@@ -903,14 +970,11 @@ export default function UserCalendarPage() {
                     className="w-full p-4 rounded-xl border border-gray-200 hover:border-primary-300 hover:bg-primary-50 transition-all text-left"
                   >
                     <div className="font-bold text-gray-900">
-                      {shift.template?.name ?? shift.type.replace(/_/g, " ")}
+                      {getShiftLabel(shift)}
                     </div>
                     <div className="text-sm text-gray-600 mt-1">
-                      {format(
-                        new Date(shift.startTime),
-                        "EEE, dd.MM.yyyy HH:mm",
-                      )}{" "}
-                      -{format(new Date(shift.endTime), "HH:mm")}
+                      {formatWeekdayDateTime(shift.startTime)}{" "}
+                      -{formatTime(shift.endTime)}
                     </div>
                   </button>
                 ))

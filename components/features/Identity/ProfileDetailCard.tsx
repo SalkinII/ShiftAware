@@ -7,20 +7,52 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { EmojiPicker } from "@/components/ui/EmojiPicker";
 import { useToast } from "@/components/ui/Toast";
+import { apiFetch, ApiRequestError } from "@/lib/api/client";
+import { AttributeValueField } from "./AttributeValueField";
+import { parseStoredAttributeValue } from "@/lib/utils/attribute-value";
+interface RawAttribute {
+  name?: string;
+  value?: unknown;
+  definition?: {
+    name?: string;
+    label?: string;
+    type?: string;
+    options?: string[];
+  } | null;
+}
+
 interface ProfileMember {
   id?: string;
   alias: string;
   avatarId?: string;
-  experienceLevel?: string;
   capabilities?: string[];
-  attributes?: { name: string; value: string }[];
+  attributes?: RawAttribute[];
+}
+
+function attributeName(attr: RawAttribute): string {
+  return attr.name || attr.definition?.name || attr.definition?.label || "";
+}
+
+function formatAttributeValue(value: unknown): string {
+  let parsed = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return value;
+    }
+  }
+  if (parsed === null || parsed === undefined) return "";
+  if (Array.isArray(parsed)) return parsed.map(String).join(", ");
+  if (typeof parsed === "object") return JSON.stringify(parsed);
+  return String(parsed);
 }
 
 interface AttributeDefinition {
   id: string;
   name: string;
   label: string;
-  type: "BOOLEAN" | "SELECT" | "MULTISELECT" | "TEXT";
+  type: "BOOLEAN" | "SELECT" | "MULTISELECT" | "TEXT" | "TIME_CONSTRAINT";
   required: boolean;
   options?: string[];
 }
@@ -30,29 +62,62 @@ interface ProfileDetailCardProps {
   onClose: () => void;
   editable?: boolean;
   onUpdate?: (updates: Partial<ProfileMember>) => Promise<void>;
-  eventId?: string;
+  environmentId?: string;
   attributeDefinitions?: AttributeDefinition[];
   variant?: "modal" | "inline";
+  tradeWindow?: { start: string; end: string };
 }
 
 function AttributeList({
   attributes,
+  definitions = [],
 }: {
-  attributes: { name: string; value: string }[];
+  attributes: RawAttribute[];
+  definitions?: AttributeDefinition[];
 }) {
   return (
     <div className="space-y-1">
-      {attributes.map((attr) => (
-        <div
-          key={attr.name}
-          className="flex justify-between items-center px-3 py-1.5 bg-gray-50 rounded-lg"
-        >
-          <span className="text-xs font-medium text-gray-600">
-            {humanize(attr.name)}
-          </span>
-          <span className="text-xs font-bold text-gray-900">{attr.value}</span>
-        </div>
-      ))}
+      {attributes.map((attr, index) => {
+        const name = attributeName(attr);
+        const definition = attr.definition;
+        const def =
+          definitions.find((d) => d.name === name) ??
+          (definition?.type === "TIME_CONSTRAINT"
+            ? {
+                id: name,
+                name,
+                label: definition.label || humanize(name || "attribute"),
+                type: "TIME_CONSTRAINT" as const,
+                required: false,
+              }
+            : undefined);
+        const label = def?.label || humanize(name || "attribute");
+        if (def?.type === "TIME_CONSTRAINT") {
+          const rawValue =
+            typeof attr.value === "string"
+              ? attr.value
+              : JSON.stringify(attr.value ?? "");
+          return (
+            <div key={`${name || "attribute"}-${index}`} className="px-3 py-1.5 bg-gray-50 rounded-lg">
+              <span className="text-xs font-medium text-gray-600 block mb-1">
+                {label}
+              </span>
+              <AttributeValueField attr={def} value={rawValue} readOnly />
+            </div>
+          );
+        }
+        return (
+          <div
+            key={`${name || "attribute"}-${index}`}
+            className="flex justify-between items-center px-3 py-1.5 bg-gray-50 rounded-lg"
+          >
+            <span className="text-xs font-medium text-gray-600">
+              {label}
+            </span>
+            <span className="text-xs font-bold text-gray-900">{formatAttributeValue(attr.value)}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -62,9 +127,10 @@ export function ProfileDetailCard({
   onClose,
   editable = false,
   onUpdate,
-  eventId,
+  environmentId,
   attributeDefinitions = [],
   variant = "modal",
+  tradeWindow,
 }: ProfileDetailCardProps) {
   const isInline = variant === "inline";
   const toast = useToast();
@@ -80,12 +146,9 @@ export function ProfileDetailCard({
     setDraft(member);
     const attrs: Record<string, unknown> = {};
     for (const a of member.attributes || []) {
-      try {
-        const v = typeof a.value === "string" ? JSON.parse(a.value) : a.value;
-        attrs[a.name] = v;
-      } catch {
-        attrs[a.name] = a.value;
-      }
+      const name = attributeName(a);
+      if (!name) continue;
+      attrs[name] = parseStoredAttributeValue(a.value);
     }
     setAttributeValues(attrs);
   }, [member]);
@@ -108,33 +171,33 @@ export function ProfileDetailCard({
     if (!draft?.id || !onUpdate) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/members/${draft.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: draft.id,
-          alias: draft.alias,
-          avatarId: draft.avatarId || "👤",
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        toast.error(data.message || data.error || "Failed to update member");
-        return;
+      const updateBody: { id: string; alias: string; avatarId?: string } = {
+        id: draft.id,
+        alias: draft.alias,
+      };
+      // Send the avatar only when changed: an existing seeded avatar may be reserved.
+      if (draft.avatarId && draft.avatarId !== member?.avatarId) {
+        updateBody.avatarId = draft.avatarId;
       }
-      if (eventId && attributeDefinitions.length > 0) {
+      await apiFetch(`/api/members/${draft.id}`, {
+        method: "PUT",
+        body: updateBody,
+      });
+      if (environmentId && attributeDefinitions.length > 0) {
         for (const attr of attributeDefinitions) {
           const val = attributeValues[attr.name];
           if (val === undefined) continue;
-          const attrRes = await fetch(`/api/members/${draft.id}/attributes`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ eventId, key: attr.name, value: val }),
-          });
-          if (!attrRes.ok) {
-            const err = await attrRes.json().catch(() => ({}));
-            toast.error(err.message || "Failed to save attributes");
-            return;
+          try {
+            await apiFetch(`/api/members/${draft.id}/attributes`, {
+              method: "POST",
+              body: { environmentId, key: attr.name, value: val },
+            });
+          } catch (err) {
+            if (err instanceof ApiRequestError) {
+              toast.error(err.message || "Failed to save attributes");
+              return;
+            }
+            throw err;
           }
         }
       }
@@ -202,54 +265,14 @@ export function ProfileDetailCard({
                     <span className="text-red-500 ml-1">*</span>
                   )}
                 </label>
-                {attr.type === "BOOLEAN" && (
-                  <input
-                    type="checkbox"
-                    checked={(attributeValues[attr.name] as boolean) || false}
-                    onChange={(e) =>
-                      setAttributeValues((prev) => ({
-                        ...prev,
-                        [attr.name]: e.target.checked,
-                      }))
-                    }
-                    className="w-4 h-4 rounded border-gray-300"
-                  />
-                )}
-                {attr.type === "TEXT" && (
-                  <Input
-                    value={(attributeValues[attr.name] as string) || ""}
-                    onChange={(e) =>
-                      setAttributeValues((prev) => ({
-                        ...prev,
-                        [attr.name]: e.target.value,
-                      }))
-                    }
-                    className="text-sm"
-                  />
-                )}
-                {(attr.type === "SELECT" || attr.type === "MULTISELECT") && (
-                  <select
-                    value={
-                      Array.isArray(attributeValues[attr.name])
-                        ? (attributeValues[attr.name] as string[])[0]
-                        : (attributeValues[attr.name] as string) || ""
-                    }
-                    onChange={(e) =>
-                      setAttributeValues((prev) => ({
-                        ...prev,
-                        [attr.name]: e.target.value,
-                      }))
-                    }
-                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg"
-                  >
-                    <option value="">Select...</option>
-                    {(attr.options || []).map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                )}
+                <AttributeValueField
+                  attr={attr}
+                  value={attributeValues[attr.name]}
+                  onChange={(v) =>
+                    setAttributeValues((prev) => ({ ...prev, [attr.name]: v }))
+                  }
+                  tradeWindow={tradeWindow}
+                />
               </div>
             ))}
           </div>
@@ -261,7 +284,7 @@ export function ProfileDetailCard({
             <p className="text-xs font-black uppercase tracking-widest text-gray-400 text-center">
               Attributes
             </p>
-            <AttributeList attributes={displayMember.attributes} />
+            <AttributeList attributes={displayMember.attributes} definitions={attributeDefinitions} />
           </div>
         )
       )}

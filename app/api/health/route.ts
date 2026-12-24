@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { withPublic } from "@/lib/api/withAccess";
 import { prisma } from "@/lib/db";
 
-export async function GET() {
+export const GET = withPublic(async () => {
   const missing: string[] = [];
   const checks: Record<string, boolean> = {};
 
@@ -45,4 +46,4 @@ export async function GET() {
     checks,
     missingEnv: missing,
   });
-}
+});

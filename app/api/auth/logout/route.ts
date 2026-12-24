@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { withPublic } from "@/lib/api/withAccess";
 import { destroySession } from "@/lib/auth";
 
-export async function POST() {
+export const POST = withPublic(async () => {
   try {
     await destroySession();
     return NextResponse.json({ success: true });
@@ -12,4 +13,4 @@ export async function POST() {
       { status: 500 },
     );
   }
-}
+});

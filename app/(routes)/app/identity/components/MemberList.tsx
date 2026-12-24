@@ -4,35 +4,38 @@ import { useState, useEffect } from "react";
 import { CheckCircle } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
+import { apiGet } from "@/lib/api/client";
 
 interface TeamMember {
   id: string;
   alias: string;
   avatarId: string;
-  experienceLevel: string;
   capabilities: string[];
   isActive: boolean;
 }
 
 interface MemberListProps {
+  // The trade whose profiles are listed; null until the session's trade is known
+  environmentId: string | null;
   onSelectMember: (memberId: string) => void;
 }
 
-export function MemberList({ onSelectMember }: MemberListProps) {
+export function MemberList({ environmentId, onSelectMember }: MemberListProps) {
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchMembers();
-  }, []);
+  }, [environmentId]);
 
   async function fetchMembers() {
+    if (!environmentId) {
+      setLoading(false);
+      return;
+    }
     try {
-      const res = await fetch("/api/members");
-      if (res.ok) {
-        const data = await res.json();
-        setMembers(data.data || []);
-      }
+      const data = await apiGet<TeamMember[]>(`/api/members?environmentId=${environmentId}`);
+      setMembers(data || []);
     } catch (error) {
       console.error("Failed to fetch members:", error);
     } finally {

@@ -23,7 +23,6 @@ export function makeMember(
   return {
     id: nextId(),
     alias: overrides.alias || `Member-${idCounter}`,
-    experienceLevel: "INTERMEDIATE",
     avatarId: "1",
     capabilities: ["TEAM_MEMBER"],
     isActive: true,
@@ -46,21 +45,19 @@ export function makeShift(
   const id = overrides.id || nextId();
   return {
     id,
-    type: "STATIONARY",
     startTime: overrides.startTime || new Date("2026-07-01T08:00:00Z"),
     endTime: overrides.endTime || new Date("2026-07-01T12:00:00Z"),
     durationMinutes: 240,
-    priority: "CORE",
     desirabilityScore: 3,
     capacity: overrides.capacity ?? 2,
-    eventId: "event-1",
+    environmentId: "event-1",
     templateId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     requiredRoles: [],
     preferences: [],
     assignments: [],
-    event: { id: "event-1", startDate: new Date(), endDate: new Date() },
+    environment: { id: "event-1", startDate: new Date(), endDate: new Date() },
     ...overrides,
   } as ShiftWithRelations;
 }
@@ -70,5 +67,6 @@ export function emptyState(): AssignmentState {
     assignments: new Map(),
     memberShifts: new Map(),
     shiftCoverage: new Map(),
+    reservedSlots: new Map(),
   };
 }

@@ -5,12 +5,19 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { TemporalInput } from "@/components/ui/TemporalInput";
 import { useToast } from "@/components/ui/Toast";
-import { format } from "date-fns";
+import {
+  formatDate,
+  formatNumericDate,
+  formatTimeSeconds,
+  formatTimestampSeconds,
+} from "@/lib/utils/date-format";
 import { Download, Search, RefreshCw, RotateCcw } from "lucide-react";
-import { AuditAction, EntityType } from "@prisma/client";
+import { AuditAction, EntityType } from "@/lib/constants/audit";
 import { cn } from "@/lib/utils";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch } from "@/lib/api/client";
+import { invalidateCache } from "@/lib/cache/invalidateCache";
 
 interface AuditLog {
   id: string;
@@ -76,28 +83,24 @@ export default function AuditLogPage() {
       params.append("limit", limit.toString());
       params.append("offset", reset ? "0" : offset.toString());
 
-      const res = await fetch(`/api/audit?${params}`);
-      if (res.ok) {
-        const json = await res.json();
-        const data = unwrapApiResponse<{
-          logs: AuditLog[];
-          total: number;
-          hasMore: boolean;
-        }>(json);
-        // Defensive: ensure logs is always an array
-        const safeLogs = Array.isArray(data.logs) ? data.logs : [];
-        if (reset) {
-          setLogs(safeLogs);
-          setOffset(0);
-        } else {
-          setLogs((prev) => {
-            const safePrev = Array.isArray(prev) ? prev : [];
-            return [...safePrev, ...safeLogs];
-          });
-        }
-        setTotal(data.total ?? 0);
-        setHasMore(data.hasMore ?? false);
+      const data = await apiFetch<{
+        logs: AuditLog[];
+        total: number;
+        hasMore: boolean;
+      }>(`/api/audit?${params}`);
+      // Defensive: ensure logs is always an array
+      const safeLogs = Array.isArray(data.logs) ? data.logs : [];
+      if (reset) {
+        setLogs(safeLogs);
+        setOffset(0);
+      } else {
+        setLogs((prev) => {
+          const safePrev = Array.isArray(prev) ? prev : [];
+          return [...safePrev, ...safeLogs];
+        });
       }
+      setTotal(data.total ?? 0);
+      setHasMore(data.hasMore ?? false);
     } catch (error) {
       console.error("Failed to load audit logs:", error);
     } finally {
@@ -133,7 +136,7 @@ export default function AuditLogPage() {
       "IP Address",
     ];
     const rows = safeFilteredLogs.map((log) => [
-      format(new Date(log.createdAt), "yyyy-MM-dd HH:mm:ss"),
+      formatTimestampSeconds(log.createdAt),
       log.action,
       log.entityType,
       log.entityId,
@@ -149,7 +152,7 @@ export default function AuditLogPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `audit_log_${format(new Date(), "yyyyMMdd")}.csv`;
+    a.download = `audit_log_${formatNumericDate(new Date())}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -204,30 +207,12 @@ export default function AuditLogPage() {
     setRollbackDialog((prev) => ({ ...prev, isLoading: true }));
 
     try {
-      const res = await fetch("/api/audit/rollback", {
+      const data = await apiFetch<{ message?: string }>("/api/audit/rollback", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ auditLogId: rollbackDialog.auditLogId }),
+        body: { auditLogId: rollbackDialog.auditLogId },
       });
 
-      let data;
-      try {
-        data = await res.json();
-      } catch {
-        // Response is not valid JSON
-        throw new Error(
-          `Failed to rollback action: ${res.status} ${res.statusText}`,
-        );
-      }
-
-      if (!res.ok) {
-        // API error responses use either 'error' or 'message' field
-        const errorMessage =
-          data.message || data.error || "Failed to rollback action";
-        throw new Error(errorMessage);
-      }
-
-      toast.success(data.message || "Action rolled back successfully");
+      toast.success(data?.message || "Action rolled back successfully");
 
       // Invalidate cache for the affected entity type
       const cacheKeys: string[] = [];
@@ -246,11 +231,7 @@ export default function AuditLogPage() {
           break;
       }
       if (cacheKeys.length > 0) {
-        window.dispatchEvent(
-          new CustomEvent("shiftaware:cache-invalidate", {
-            detail: { keys: cacheKeys },
-          }),
-        );
+        invalidateCache(...cacheKeys);
       }
 
       // Reload audit logs to show the rollback entry
@@ -388,17 +369,21 @@ export default function AuditLogPage() {
               Date Range
             </label>
             <div className="grid grid-cols-2 gap-2">
-              <input
+              <TemporalInput
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 bg-white focus:border-primary-400 focus:outline-none"
+                aria-label="Start date"
+                className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 bg-white focus:border-primary-400 focus:outline-none"
+                overlayClassName="left-3 font-semibold text-gray-700"
               />
-              <input
+              <TemporalInput
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 bg-white focus:border-primary-400 focus:outline-none"
+                aria-label="End date"
+                className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 bg-white focus:border-primary-400 focus:outline-none"
+                overlayClassName="left-3 font-semibold text-gray-700"
               />
             </div>
           </div>
@@ -485,9 +470,9 @@ export default function AuditLogPage() {
                 <div className="flex flex-col items-start sm:items-end gap-2 flex-shrink-0">
                   <div className="text-right text-xs text-gray-500">
                     <p className="font-semibold">
-                      {format(new Date(log.createdAt), "MMM d, yyyy")}
+                      {formatDate(log.createdAt)}
                     </p>
-                    <p>{format(new Date(log.createdAt), "HH:mm:ss")}</p>
+                    <p>{formatTimeSeconds(log.createdAt)}</p>
                     {log.ipAddress && (
                       <p className="mt-1 text-[10px]">IP: {log.ipAddress}</p>
                     )}

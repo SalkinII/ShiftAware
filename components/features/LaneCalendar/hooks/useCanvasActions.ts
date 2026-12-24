@@ -12,10 +12,13 @@ import {
 } from "../utils/coordinates";
 import {
   SNAP_INTERVAL_MINUTES,
+  DEFAULT_MARKER_DURATION_MINUTES,
   LANE_HEIGHT,
   SNAP_PIXELS,
 } from "../utils/constants";
 import { useToast } from "@/components/ui/Toast";
+import { invalidateCache } from "@/lib/cache/invalidateCache";
+import { apiFetch, ApiRequestError } from "@/lib/api/client";
 
 /** Type-safe shape for shift node data attached by useShiftNodes */
 interface ShiftNodeData {
@@ -38,7 +41,7 @@ function isShiftNodeData(data: unknown): data is ShiftNodeData {
 interface UseCanvasActionsOptions {
   lanes: LaneConfig[];
   eventStart: Date | null;
-  eventId: string | null;
+  environmentId: string | null;
   onShiftCreated?: () => void;
   onShiftUpdated?: () => void;
 }
@@ -46,7 +49,7 @@ interface UseCanvasActionsOptions {
 export function useCanvasActions({
   lanes,
   eventStart,
-  eventId,
+  environmentId,
   onShiftCreated,
   onShiftUpdated,
 }: UseCanvasActionsOptions) {
@@ -59,7 +62,36 @@ export function useCanvasActions({
   const handleDrop = useCallback(
     async (event: React.DragEvent) => {
       event.preventDefault();
-      if (!eventStart || !eventId) return;
+      if (!eventStart || !environmentId) return;
+
+      const markerData = event.dataTransfer.getData("application/shiftaware-marker");
+      if (markerData) {
+        try {
+          const marker = JSON.parse(markerData);
+          const flowPos = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+          const snappedX = Math.max(0, snapX(flowPos.x));
+          const startTime = xToTime(snappedX, eventStart);
+          const endTime = new Date(startTime.getTime() + (marker.durationMinutes ?? DEFAULT_MARKER_DURATION_MINUTES) * 60000);
+
+          await apiFetch("/api/markers", {
+            method: "POST",
+            body: {
+              environmentId,
+              text: "",
+              startTime: startTime.toISOString(),
+              endTime: endTime.toISOString(),
+            },
+          });
+          onShiftCreated?.();
+        } catch (err) {
+          if (err instanceof ApiRequestError) {
+            toast.error("Failed to create note");
+          } else {
+            toast.error(err instanceof Error ? err.message : "Failed to create note");
+          }
+        }
+        return;
+      }
 
       const templateData = event.dataTransfer.getData(
         "application/shiftaware-template",
@@ -85,47 +117,39 @@ export function useCanvasActions({
           startTime.getTime() + template.durationMinutes * 60000,
         );
 
-        const res = await fetch("/api/shifts", {
+        await apiFetch("/api/shifts", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            eventId,
-            type: template.type,
+          body: {
+            environmentId,
             templateId: template.id,
             startTime: startTime.toISOString(),
             endTime: endTime.toISOString(),
             durationMinutes: template.durationMinutes,
-            priority: template.priority || "CORE",
             desirabilityScore: template.desirabilityScore || 3,
             capacity: template.capacity ?? 0,
             requiredRoles: template.requiredRoles || [
               { role: "TEAM_MEMBER", count: template.capacity ?? 0 },
             ],
-          }),
+          },
         });
 
-        if (res.ok) {
-          window.dispatchEvent(
-            new CustomEvent("shiftaware:cache-invalidate", {
-              detail: { keys: ["shifts", "shifts:*"] },
-            }),
-          );
-          onShiftCreated?.();
-        } else {
-          const data = await res.json().catch(() => ({}));
-          if (res.status === 403) {
-            toast.error("Shifts can't be edited in the current event state");
-          } else {
-            toast.error(data.error || "Failed to create shift");
-          }
-        }
+        invalidateCache("shifts", "shifts:*");
+        onShiftCreated?.();
       } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : "Failed to create shift",
-        );
+        if (err instanceof ApiRequestError) {
+          if (err.status === 403) {
+            toast.error("Shifts can't be edited in the current trade state");
+          } else {
+            toast.error(err.message || "Failed to create shift");
+          }
+        } else {
+          toast.error(
+            err instanceof Error ? err.message : "Failed to create shift",
+          );
+        }
       }
     },
-    [eventStart, eventId, lanes, screenToFlowPosition, onShiftCreated, toast],
+    [eventStart, environmentId, lanes, screenToFlowPosition, onShiftCreated, toast],
   );
 
   const handleDragOver = useCallback((event: React.DragEvent) => {
@@ -138,6 +162,7 @@ export function useCanvasActions({
    */
   const handleNodeDragStop = useCallback(
     async (_event: React.MouseEvent, node: Node) => {
+      if (node.id.startsWith("marker-")) return;
       if (!node.id.startsWith("shift-") || !eventStart) return;
 
       if (!isShiftNodeData(node.data)) {
@@ -160,32 +185,29 @@ export function useCanvasActions({
           new Date(origEnd).getTime() - new Date(origStart).getTime();
         const newEndTime = new Date(newStartTime.getTime() + durationMs);
 
-        const res = await fetch(`/api/shifts/${shiftId}`, {
+        await apiFetch(`/api/shifts/${shiftId}`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             id: shiftId,
-            type: lane.type,
             templateId: lane.templateId ?? undefined,
             startTime: newStartTime.toISOString(),
             endTime: newEndTime.toISOString(),
-          }),
+          },
         });
 
-        if (res.ok) {
-          onShiftUpdated?.();
-        } else {
-          const data = await res.json().catch(() => ({}));
-          if (res.status === 403) {
-            toast.error("Shifts can't be edited in the current event state");
-          } else {
-            toast.error(data.error || "Failed to update shift");
-          }
-        }
+        onShiftUpdated?.();
       } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : "Failed to update shift",
-        );
+        if (err instanceof ApiRequestError) {
+          if (err.status === 403) {
+            toast.error("Shifts can't be edited in the current trade state");
+          } else {
+            toast.error(err.message || "Failed to update shift");
+          }
+        } else {
+          toast.error(
+            err instanceof Error ? err.message : "Failed to update shift",
+          );
+        }
       }
     },
     [eventStart, lanes, onShiftUpdated, toast],
@@ -198,7 +220,42 @@ export function useCanvasActions({
    */
   const handleResizeEnd = useCallback(
     async (nodeId: string, params: { width: number; x?: number }) => {
-      if (!eventStart || !eventId || !nodeId.startsWith("shift-")) return;
+      if (nodeId.startsWith("marker-")) {
+        if (!eventStart) return;
+        const markerId = nodeId.replace("marker-", "");
+        const node = getNode(nodeId);
+        if (!node?.data) return;
+
+        let newStartTime: Date;
+        if (params.x != null) {
+          newStartTime = xToTime(Math.max(0, snapX(params.x)), eventStart);
+        } else {
+          // marker nodes don't carry startTime in data (buildMarkerNodes
+          // doesn't set it) — recompute from the node's current x position instead
+          newStartTime = xToTime(Math.max(0, snapX(node.position.x)), eventStart);
+        }
+        const durationMinutes =
+          Math.round(widthToDuration(params.width) / SNAP_INTERVAL_MINUTES) * SNAP_INTERVAL_MINUTES;
+        const newEndTime = new Date(
+          newStartTime.getTime() + Math.max(SNAP_INTERVAL_MINUTES, durationMinutes) * 60 * 1000,
+        );
+
+        try {
+          await apiFetch(`/api/markers/${markerId}`, {
+            method: "PATCH",
+            body: { startTime: newStartTime.toISOString(), endTime: newEndTime.toISOString() },
+          });
+          onShiftUpdated?.();
+        } catch (err) {
+          if (err instanceof ApiRequestError) {
+            toast.error("Failed to resize note");
+          } else {
+            toast.error(err instanceof Error ? err.message : "Failed to resize note");
+          }
+        }
+        return;
+      }
+      if (!eventStart || !environmentId || !nodeId.startsWith("shift-")) return;
 
       const shiftId = nodeId.replace("shift-", "");
       const node = getNode(nodeId);
@@ -233,34 +290,32 @@ export function useCanvasActions({
           newStartTime.getTime() + snappedDuration * 60 * 1000,
         );
 
-        const res = await fetch(`/api/shifts/${shiftId}`, {
+        await apiFetch(`/api/shifts/${shiftId}`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             id: shiftId,
             startTime: newStartTime.toISOString(),
             endTime: newEndTime.toISOString(),
             durationMinutes: snappedDuration,
-          }),
+          },
         });
 
-        if (res.ok) {
-          onShiftUpdated?.();
-        } else {
-          const data = await res.json().catch(() => ({}));
-          if (res.status === 403) {
-            toast.error("Shifts can't be edited in the current event state");
-          } else if (data.details && Array.isArray(data.details)) {
-            const detailMsg = data.details
+        onShiftUpdated?.();
+      } catch (err) {
+        if (err instanceof ApiRequestError) {
+          if (err.status === 403) {
+            toast.error("Shifts can't be edited in the current trade state");
+          } else if (err.details && Array.isArray(err.details)) {
+            const detailMsg = err.details
               .map((d: { message?: string }) => d.message)
               .filter(Boolean)
               .join("; ");
-            toast.error(detailMsg || data.message || "Validation failed");
+            toast.error(detailMsg || err.message || "Validation failed");
           } else {
-            toast.error(data.message || data.error || "Failed to update shift");
+            toast.error(err.message || "Failed to update shift");
           }
+          return;
         }
-      } catch (err) {
         const message =
           err instanceof Error
             ? err.message
@@ -273,7 +328,7 @@ export function useCanvasActions({
         toast.error(message || "Failed to update shift");
       }
     },
-    [eventStart, eventId, onShiftUpdated, toast, getNode],
+    [eventStart, environmentId, onShiftUpdated, toast, getNode],
   );
 
   const [alignmentGuides, setAlignmentGuides] = useState<number[]>([]);

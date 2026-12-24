@@ -6,7 +6,6 @@ import { Z_SHIFT_BLOCK, SHIFT_NODE_HEIGHT } from "../utils/constants";
 
 export interface ShiftLike {
   id: string;
-  type: string;
   startTime: string;
   endTime: string;
   durationMinutes?: number;
@@ -18,7 +17,7 @@ export interface ShiftLike {
     teamMember?: { id?: string; alias?: string; avatarId?: string };
   }[];
   _count?: { assignments?: number; preferences?: number };
-  event?: { id: string; name: string };
+  environment?: { id: string; name: string };
   templateId?: string | null;
 }
 
@@ -33,6 +32,7 @@ export interface UseShiftNodesOptions {
   onVoteWant?: (shiftId: string) => void;
   onVoteDontWant?: (shiftId: string) => void;
   selectedMemberId?: string | null;
+  preferences?: Map<string, "WANT" | "DONT_WANT">;
 }
 
 export function buildShiftNodes(
@@ -47,6 +47,7 @@ export function buildShiftNodes(
     onVoteWant,
     onVoteDontWant,
     selectedMemberId,
+    preferences,
   } = options ?? {};
   const laneIndexMap = new Map(
     lanes.map((lane, i) => [lane.templateId ?? "unassigned", i]),
@@ -82,7 +83,6 @@ export function buildShiftNodes(
         data: {
           shiftId: shift.id,
           templateName: lane.label,
-          type: shift.type,
           color: lane.color,
           startTime: shift.startTime,
           endTime: shift.endTime,
@@ -114,6 +114,7 @@ export function buildShiftNodes(
           readOnly,
           onVoteWant: readOnly ? onVoteWant : undefined,
           onVoteDontWant: readOnly ? onVoteDontWant : undefined,
+          userPreference: preferences?.get(shift.id) ?? null,
         },
         style: { width, height: SHIFT_NODE_HEIGHT },
         draggable: !readOnly,
@@ -135,6 +136,7 @@ export function useShiftNodes(
     onVoteWant,
     onVoteDontWant,
     selectedMemberId,
+    preferences,
   } = options ?? {};
   return useMemo(() => {
     if (!shifts || !eventStart || lanes.length === 0) return [];
@@ -144,6 +146,7 @@ export function useShiftNodes(
       onVoteWant,
       onVoteDontWant,
       selectedMemberId,
+      preferences,
     });
   }, [
     shifts,
@@ -154,5 +157,6 @@ export function useShiftNodes(
     onVoteWant,
     onVoteDontWant,
     selectedMemberId,
+    preferences,
   ]);
 }

@@ -6,12 +6,10 @@ describe("API Error Response Integration", () => {
   describe("Shift Validation Schema", () => {
     it("should validate correct shift data", () => {
       const validShift = {
-        eventId: "clx1234567890123456789012",
-        type: "MOBILE_TEAM",
+        environmentId: "clx1234567890123456789012",
         startTime: "2026-06-26T10:00:00.000Z",
         endTime: "2026-06-26T16:00:00.000Z",
         durationMinutes: 360,
-        priority: "CORE",
         desirabilityScore: 3,
         capacity: 2,
         requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -21,14 +19,12 @@ describe("API Error Response Integration", () => {
       expect(result.success).toBe(true);
     });
 
-    it("should reject invalid eventId format", () => {
+    it("should reject invalid environmentId format", () => {
       const invalidShift = {
-        eventId: "short", // Too short (< 10 chars)
-        type: "MOBILE_TEAM",
+        environmentId: "short", // Too short (< 10 chars)
         startTime: "2026-06-26T10:00:00.000Z",
         endTime: "2026-06-26T16:00:00.000Z",
         durationMinutes: 360,
-        priority: "CORE",
         desirabilityScore: 3,
         capacity: 2,
         requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -38,18 +34,16 @@ describe("API Error Response Integration", () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error).toBeInstanceOf(ZodError);
-        expect(result.error.errors[0].path).toContain("eventId");
+        expect(result.error.errors[0].path).toContain("environmentId");
       }
     });
 
     it("should reject when endTime is before startTime", () => {
       const invalidShift = {
-        eventId: "clx1234567890123456789012",
-        type: "MOBILE_TEAM",
+        environmentId: "clx1234567890123456789012",
         startTime: "2026-06-26T16:00:00.000Z",
         endTime: "2026-06-26T10:00:00.000Z", // Before start
         durationMinutes: 360,
-        priority: "CORE",
         desirabilityScore: 3,
         capacity: 2,
         requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -68,12 +62,10 @@ describe("API Error Response Integration", () => {
 
     it("should reject when duration doesn't match time difference", () => {
       const invalidShift = {
-        eventId: "clx1234567890123456789012",
-        type: "MOBILE_TEAM",
+        environmentId: "clx1234567890123456789012",
         startTime: "2026-06-26T10:00:00.000Z",
         endTime: "2026-06-26T16:00:00.000Z", // 6 hours = 360 minutes
         durationMinutes: 180, // Wrong duration
-        priority: "CORE",
         desirabilityScore: 3,
         capacity: 2,
         requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -92,12 +84,10 @@ describe("API Error Response Integration", () => {
 
     it("should reject invalid desirabilityScore", () => {
       const invalidShift = {
-        eventId: "clx1234567890123456789012",
-        type: "MOBILE_TEAM",
+        environmentId: "clx1234567890123456789012",
         startTime: "2026-06-26T10:00:00.000Z",
         endTime: "2026-06-26T16:00:00.000Z",
         durationMinutes: 360,
-        priority: "CORE",
         desirabilityScore: 10, // Invalid: should be 1-5
         capacity: 2,
         requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
@@ -114,12 +104,10 @@ describe("API Error Response Integration", () => {
 
     it("should allow empty requiredRoles array (marker shifts)", () => {
       const markerShift = {
-        eventId: "clx1234567890123456789012",
-        type: "MOBILE_TEAM",
+        environmentId: "clx1234567890123456789012",
         startTime: "2026-06-26T10:00:00.000Z",
         endTime: "2026-06-26T16:00:00.000Z",
         durationMinutes: 360,
-        priority: "CORE",
         desirabilityScore: 3,
         capacity: 0,
         requiredRoles: [], // Empty array allowed for marker shifts

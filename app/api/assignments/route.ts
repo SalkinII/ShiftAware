@@ -1,162 +1,143 @@
-import { isAuthenticated } from "@/lib/auth";
-import { createAuditLog } from "@/lib/services/audit";
+import { z } from "zod";
+import { withAccess, requireEnvironmentIdQuery } from "@/lib/api/withAccess";
+import { BadRequestError } from "@/lib/auth/access";
+import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
   createErrorResponse,
   createSuccessResponse,
-  createUnauthorizedResponse,
-  createNotFoundResponse,
 } from "@/lib/api-errors";
-import { AssignmentsService } from "@/lib/services/assignments.service";
-import { StatusGuardError } from "@/lib/services/event-status-guard";
-import { RepositoryError } from "@/lib/repositories/base.repository";
+import { AssignmentRepository } from "@/lib/repositories/assignment.repository";
+import {
+  createManualAssignment,
+  deleteAssignment,
+  runAllocation,
+} from "@/lib/domain/allocation";
+import { environmentOfManualBooking, environmentOfAssignment } from "@/lib/domain/route-scopes";
 
-const service = new AssignmentsService();
+const assignmentRepo = new AssignmentRepository();
 
-export async function GET(request: Request) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
-    }
+const allocationRunSchema = z.object({
+  environmentId: z.string().min(1),
+  dryRun: z.boolean(),
+  scope: z.object({ memberIds: z.array(z.string().min(1)).min(1) }).optional(),
+  seed: z.number().int().min(0).max(0xffffffff).optional(),
+  inputHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+});
 
-    const { searchParams } = new URL(request.url);
-    const eventId = searchParams.get("eventId");
-    const teamMemberId = searchParams.get("teamMemberId");
+export const GET = withAccess("member", (request: Request) => ({ environmentId: requireEnvironmentIdQuery(request) }), async (request: Request) => {
+  const { searchParams } = new URL(request.url);
+  const environmentId = requireEnvironmentIdQuery(request);
+  const teamMemberId = searchParams.get("teamMemberId");
 
-    const where: any = {};
-    if (eventId) {
-      where.shift = { eventId };
-    }
-    if (teamMemberId) {
-      where.teamMemberId = teamMemberId;
-    }
-
-    const assignments = await service.listAssignments(where);
-
-    return createSuccessResponse(assignments);
-  } catch (error) {
-    console.error("Get assignments error:", error);
-
-    if (error instanceof RepositoryError) {
-      return createErrorResponse(error, error.message);
-    }
-
-    return createErrorResponse(error, "Failed to fetch assignments");
+  const where: any = {};
+  where.shift = { environmentId };
+  if (teamMemberId) {
+    where.teamMemberId = teamMemberId;
   }
-}
 
-export async function POST(request: Request) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
-    }
+  const assignments = await assignmentRepo.findAll(where);
 
-    const body = await request.json();
-    const { eventId, preview, assignments } = body;
+  return createSuccessResponse(assignments);
+});
 
-    // Manual assignment creation
-    if (assignments && Array.isArray(assignments) && assignments.length > 0) {
-      if (!eventId) {
-        return createErrorResponse(
-          new Error("eventId is required"),
-          "eventId is required",
-          400,
-        );
+export const POST = withAccess("envAdmin", environmentOfManualBooking, async (request: Request) => {
+  const body = await request.json();
+  const { assignments } = body;
+
+  // Manual assignment creation
+  if (assignments && Array.isArray(assignments) && assignments.length > 0) {
+    const created: any[] = [];
+    for (const a of assignments) {
+      const result = await createManualAssignment({
+        shiftId: a.shiftId,
+        teamMemberId: a.teamMemberId,
+        role: a.role || "TEAM_MEMBER",
+        assignmentType: a.assignmentType || "MANUAL",
+      });
+      const { assignment, registered, registrationId } = result;
+      created.push({ ...assignment, registered });
+      if (registered) {
+        try {
+          await createAuditLog({
+            action: AuditAction.CREATE,
+            entityType: EntityType.TEAM_MEMBER,
+            entityId: registrationId ?? assignment.teamMemberId,
+            after: {
+              environmentId: assignment.shift.environmentId,
+              memberId: assignment.teamMemberId,
+              status: "REGISTERED",
+            },
+            ipAddress: request.headers.get("x-forwarded-for") || undefined,
+          });
+        } catch (auditError) {
+          console.error("Audit log failed:", auditError);
+        }
       }
-      const created: any[] = [];
-      for (const a of assignments) {
-        const result = await service.createManualAssignment({
-          shiftId: a.shiftId,
-          teamMemberId: a.teamMemberId,
-          role: a.role || "TEAM_MEMBER",
-          assignmentType: a.assignmentType || "MANUAL",
-        });
-        created.push(result);
-        await createAuditLog({
-          action: AuditAction.CREATE,
-          entityType: EntityType.ASSIGNMENT,
-          entityId: result.id,
-          after: result,
-          ipAddress: request.headers.get("x-forwarded-for") || undefined,
-        });
-      }
-      return createSuccessResponse({ assignments: created }, 201);
-    }
-
-    // Algorithm run
-    if (!eventId) {
-      return createErrorResponse(
-        new Error("eventId is required"),
-        "eventId is required",
-        400,
-      );
-    }
-
-    const result = await service.runAllocation(eventId, preview);
-
-    // Only create audit log if not preview
-    if (!preview) {
       await createAuditLog({
-        action: AuditAction.ASSIGNMENT_RUN,
-        entityType: EntityType.CONFIG,
-        entityId: eventId,
-        after: {
-          assignmentsCount: result.assignments.length,
-          violations: result.violations,
-        },
+        action: AuditAction.CREATE,
+        entityType: EntityType.ASSIGNMENT,
+        entityId: assignment.id,
+        after: assignment,
         ipAddress: request.headers.get("x-forwarded-for") || undefined,
       });
     }
-
-    return createSuccessResponse(result);
-  } catch (error) {
-    if (error instanceof StatusGuardError) {
-      return createErrorResponse(error, error.message, 403);
-    }
-    if (error instanceof RepositoryError && error.code === "NOT_FOUND") {
-      return createNotFoundResponse("Event");
-    }
-    console.error("Run assignment algorithm error:", error);
-    return createErrorResponse(error, "Failed to run assignment algorithm");
+    return createSuccessResponse({ assignments: created }, 201);
   }
-}
 
-export async function DELETE(request: Request) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
-    }
+  // Algorithm run: a preview, or the commit of one
+  const run = allocationRunSchema.parse(body);
+  const result = await runAllocation(run.environmentId, {
+    dryRun: run.dryRun,
+    scope: run.scope,
+    seed: run.seed,
+    inputHash: run.inputHash,
+  });
 
-    const { searchParams } = new URL(request.url);
-    const id = searchParams.get("id");
-    if (!id) {
-      return createErrorResponse(
-        new Error("id is required"),
-        "Assignment id is required",
-        400,
-      );
-    }
-
-    await service.deleteAssignment(id);
-
+  if (!result.dryRun) {
     await createAuditLog({
-      action: AuditAction.DELETE,
-      entityType: EntityType.ASSIGNMENT,
-      entityId: id,
+      action: AuditAction.ASSIGNMENT_RUN,
+      entityType: EntityType.CONFIG,
+      entityId: run.environmentId,
+      after: {
+        assignmentsCount: result.assignments.length,
+        violations: result.violations,
+        scope: result.scope,
+        seed: result.seed,
+      },
       ipAddress: request.headers.get("x-forwarded-for") || undefined,
     });
-
-    return createSuccessResponse({ deleted: true });
-  } catch (error) {
-    if (error instanceof StatusGuardError) {
-      return createErrorResponse(error, error.message, 403);
-    }
-    if (error instanceof RepositoryError && error.code === "NOT_FOUND") {
-      return createNotFoundResponse("Assignment");
-    }
-    return createErrorResponse(error, "Failed to delete assignment");
   }
+
+  return createSuccessResponse(result);
+});
+
+// The trade of the assignment named in the query
+async function assignmentTrade(request: Request) {
+  const id = new URL(request.url).searchParams.get("id");
+  if (!id) throw new BadRequestError("Assignment id is required");
+  return { environmentId: await environmentOfAssignment(id) };
 }
+
+export const DELETE = withAccess("envAdmin", assignmentTrade, async (request: Request) => {
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  if (!id) {
+    return createErrorResponse(
+      new Error("id is required"),
+      "Assignment id is required",
+      400,
+    );
+  }
+
+  await deleteAssignment(id);
+
+  await createAuditLog({
+    action: AuditAction.DELETE,
+    entityType: EntityType.ASSIGNMENT,
+    entityId: id,
+    ipAddress: request.headers.get("x-forwarded-for") || undefined,
+  });
+
+  return createSuccessResponse({ deleted: true });
+});

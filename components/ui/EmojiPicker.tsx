@@ -104,9 +104,9 @@ export function EmojiPicker({
 
       {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
 
-      {/* Dropdown */}
+      {/* Inline panel (in normal flow so scrollable parents grow instead of clipping) */}
       {isOpen && (
-        <div className="absolute z-50 mt-1 w-full min-w-[320px] bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden">
+        <div className="mt-2 w-full bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden">
           {/* Search */}
           <div className="p-2 border-b border-gray-100">
             <div className="relative">

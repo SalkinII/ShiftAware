@@ -3,18 +3,31 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { User, Plus } from "lucide-react";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { useEventContext } from "@/lib/hooks/useEventContext";
+import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
+import { useAuthSummary } from "@/lib/auth-client";
 import { MemberList } from "./components/MemberList";
 import { CreateProfileForm } from "./components/CreateProfileForm";
-import { EventSelectionStep } from "./components/EventSelectionStep";
+import { EnvironmentSelectionStep } from "./components/EnvironmentSelectionStep";
 import { AttributePromptModal } from "@/components/features/Identity/AttributePromptModal";
-import { getMissingAttributes } from "@/lib/utils/attribute-check";
+import { parseStoredAttributeValue } from "@/lib/utils/attribute-value";
 
 export default function IdentityPage() {
   const router = useRouter();
-  const { setSelectedEventId: setContextEventId } = useEventContext();
+  const { selectedEnvironmentId, setSelectedEnvironmentId: setContextEventId, environments } = useEnvironmentContext();
+  const tradeWindowOf = (environmentId: string | null) => {
+    const environment = environments.find((e) => e.id === environmentId);
+    return environment ? { start: environment.startDate, end: environment.endDate } : undefined;
+  };
+  const { accessibleEnvironmentIds } = useAuthSummary();
+  // Profiles are listed and created in one trade: the one the session chose, else the first one it reaches
+  const reachable = accessibleEnvironmentIds === "all" ? null : accessibleEnvironmentIds;
+  const identityEnvironmentId =
+    selectedEnvironmentId && (reachable === null || reachable.includes(selectedEnvironmentId))
+      ? selectedEnvironmentId
+      : (reachable?.[0] ?? null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [showEventSelection, setShowEventSelection] = useState(false);
@@ -30,65 +43,59 @@ export default function IdentityPage() {
     setShowEventSelection(true);
   };
 
-  const proceedToCalendar = (eventId: string) => {
+  const proceedToCalendar = (environmentId: string) => {
     if (selectedMemberId) {
       localStorage.setItem("selectedMemberId", selectedMemberId);
-      setContextEventId(eventId);
+      setContextEventId(environmentId);
       router.push("/app/calendar");
     }
   };
 
-  const handleEventSelected = async (eventId: string) => {
+  const handleEnvironmentSelected = async (environmentId: string) => {
     if (!selectedMemberId) return;
 
     try {
-      const [defRes, valuesRes] = await Promise.all([
-        fetch(`/api/events/${eventId}/attributes`),
-        fetch(`/api/members/${selectedMemberId}/attributes?eventId=${eventId}`),
-      ]);
-
-      const defData = defRes.ok ? await defRes.json() : { data: [] };
-      const valuesData = valuesRes.ok ? await valuesRes.json() : { data: [] };
-      const definitions = defData.data || [];
-      const values = valuesData.data || [];
-
-      const missing = getMissingAttributes(definitions, values);
+      const { missing, answers } = await apiGet<{
+        missing: any[];
+        answers: any[];
+      }>(`/api/environments/${environmentId}/members/${selectedMemberId}/missing-attributes`);
 
       if (missing.length > 0) {
         const initial: Record<string, unknown> = {};
-        for (const v of values) {
-          try {
-            initial[v.definition.name] = JSON.parse(v.value);
-          } catch {
-            initial[v.definition.name] = v.value;
-          }
+        for (const v of answers) {
+          initial[v.definition.name] = parseStoredAttributeValue(v.value);
         }
         setMissingDefinitions(missing);
         setInitialAttributeValues(initial);
-        setPendingEventId(eventId);
+        setPendingEventId(environmentId);
         setShowAttributeModal(true);
       } else {
-        proceedToCalendar(eventId);
+        proceedToCalendar(environmentId);
       }
     } catch {
-      proceedToCalendar(eventId);
+      proceedToCalendar(environmentId);
     }
+  };
+
+  const submitAttributeAnswers = async (
+    memberId: string,
+    environmentId: string,
+    values: Record<string, unknown>,
+  ) => {
+    await Promise.all(
+      Object.entries(values).map(([key, value]) =>
+        apiFetch(`/api/members/${memberId}/attributes`, {
+          method: "POST",
+          body: { environmentId, key, value },
+        }),
+      ),
+    );
   };
 
   const handleAttributeSubmit = async (attributes: Record<string, unknown>) => {
     if (!selectedMemberId || !pendingEventId) return;
 
-    for (const [key, value] of Object.entries(attributes)) {
-      await fetch(`/api/members/${selectedMemberId}/attributes`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          eventId: pendingEventId,
-          key,
-          value,
-        }),
-      });
-    }
+    await submitAttributeAnswers(selectedMemberId, pendingEventId, attributes);
 
     setShowAttributeModal(false);
     setPendingEventId(null);
@@ -102,62 +109,48 @@ export default function IdentityPage() {
   };
 
   const handleCreateProfile = async (profileData: any) => {
+    let newMemberId: string;
     try {
-      const res = await fetch("/api/members", {
+      const data = await apiFetch<{ id: string }>("/api/members", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(profileData),
+        body: profileData,
       });
-
-      if (res.ok) {
-        const data = await res.json();
-        const newMemberId = data.data.id;
-
-        // If eventId provided, create registration
-        if (profileData.eventId) {
-          const regRes = await fetch(
-            `/api/events/${profileData.eventId}/registrations`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ memberId: newMemberId }),
-            },
-          );
-
-          if (!regRes.ok) {
-            console.error("Failed to register for event");
-          }
-
-          // Save event-specific attributes
-          if (
-            profileData.attributes &&
-            Object.keys(profileData.attributes).length > 0
-          ) {
-            for (const [key, value] of Object.entries(profileData.attributes)) {
-              await fetch(`/api/members/${newMemberId}/attributes`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  eventId: profileData.eventId,
-                  key,
-                  value,
-                }),
-              });
-            }
-          }
-        }
-
-        setSelectedMemberId(newMemberId);
-        setShowCreateForm(false);
-        setShowEventSelection(true);
-      } else {
-        const error = await res.json();
+      newMemberId = data.id;
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
         console.error("Failed to create profile:", error);
         alert(error.message || "Failed to create profile");
+      } else {
+        console.error("Failed to create profile:", error);
+        alert("Failed to create profile");
       }
-    } catch (error) {
-      console.error("Failed to create profile:", error);
-      alert("Failed to create profile");
+      return;
+    }
+
+    // POST /api/members already registers the profile in its trade; only the answers remain.
+    // A failed answer must not make the flow look like profile creation failed, because
+    // retrying would hit the alias conflict.
+    let attributeError: string | null = null;
+    if (profileData.attributes && Object.keys(profileData.attributes).length > 0) {
+      try {
+        await submitAttributeAnswers(
+          newMemberId,
+          profileData.environmentId,
+          profileData.attributes,
+        );
+      } catch (error) {
+        attributeError =
+          error instanceof Error ? error.message : "Could not save all attributes";
+      }
+    }
+
+    setSelectedMemberId(newMemberId);
+    setShowCreateForm(false);
+    setShowEventSelection(true);
+    if (attributeError) {
+      alert(
+        `Profile created, but some attributes could not be saved: ${attributeError}. You can complete them after selecting a trade.`,
+      );
     }
   };
 
@@ -182,7 +175,7 @@ export default function IdentityPage() {
 
             {!showCreateForm ? (
               <div className="space-y-4">
-                <MemberList onSelectMember={handleSelectMember} />
+                <MemberList environmentId={identityEnvironmentId} onSelectMember={handleSelectMember} />
 
                 <Card className="p-6 text-center border-2 border-dashed border-gray-300 hover:border-primary-400 transition-colors">
                   <Button
@@ -209,21 +202,32 @@ export default function IdentityPage() {
                     Cancel
                   </Button>
                 </div>
-                <CreateProfileForm onSubmit={handleCreateProfile} />
+                {identityEnvironmentId ? (
+                  <CreateProfileForm
+                    environmentId={identityEnvironmentId}
+                    onSubmit={handleCreateProfile}
+                    tradeWindow={tradeWindowOf(identityEnvironmentId)}
+                  />
+                ) : (
+                  <p className="text-sm text-gray-500">
+                    Join a trade with its password before creating a profile.
+                  </p>
+                )}
               </Card>
             )}
           </>
         ) : (
           <>
-            <EventSelectionStep
+            <EnvironmentSelectionStep
               memberId={selectedMemberId!}
-              onEventSelected={handleEventSelected}
+              onEnvironmentSelected={handleEnvironmentSelected}
               onBack={handleBackToMemberSelection}
             />
             {showAttributeModal && missingDefinitions.length > 0 && (
               <AttributePromptModal
                 definitions={missingDefinitions}
                 initialValues={initialAttributeValues}
+                tradeWindow={tradeWindowOf(pendingEventId)}
                 onSubmit={handleAttributeSubmit}
                 onCancel={() => {
                   setShowAttributeModal(false);

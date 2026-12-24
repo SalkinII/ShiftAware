@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import type { AttributeDefinitionLike } from "@/lib/utils/attribute-check";
+import { AttributeValueField } from "./AttributeValueField";
 
 interface AttributePromptModalProps {
   definitions: AttributeDefinitionLike[];
   initialValues?: Record<string, unknown>;
   onSubmit: (attributes: Record<string, unknown>) => void | Promise<void>;
   onCancel?: () => void;
+  tradeWindow?: { start: string; end: string };
 }
 
 export function AttributePromptModal({
@@ -17,9 +18,11 @@ export function AttributePromptModal({
   initialValues = {},
   onSubmit,
   onCancel,
+  tradeWindow,
 }: AttributePromptModalProps) {
   const [values, setValues] = useState<Record<string, unknown>>(initialValues);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleChange = (key: string, value: unknown) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -28,8 +31,11 @@ export function AttributePromptModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setError(null);
     try {
       await onSubmit(values);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save attributes");
     } finally {
       setSaving(false);
     }
@@ -37,12 +43,12 @@ export function AttributePromptModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-xl shadow-xl max-w-md w-full mx-4 p-6">
+      <div className="bg-white rounded-xl shadow-xl max-w-lg w-full mx-4 p-6 max-h-[90vh] overflow-y-auto">
         <h2 className="text-xl font-bold text-gray-900 mb-2">
-          Complete Your Profile
+          Complete Profile
         </h2>
         <p className="text-sm text-gray-500 mb-6">
-          Please fill in the required attributes for this event.
+          Please fill in the required attributes for this trade.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -52,61 +58,20 @@ export function AttributePromptModal({
                 {attr.label}
                 {attr.required && <span className="text-red-500 ml-1">*</span>}
               </label>
-              {attr.type === "BOOLEAN" && (
-                <input
-                  type="checkbox"
-                  checked={(values[attr.name] as boolean) ?? false}
-                  onChange={(e) => handleChange(attr.name, e.target.checked)}
-                  className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                />
-              )}
-              {attr.type === "TEXT" && (
-                <Input
-                  value={(values[attr.name] as string) ?? ""}
-                  onChange={(e) => handleChange(attr.name, e.target.value)}
-                  required={attr.required}
-                />
-              )}
-              {attr.type === "SELECT" && (
-                <select
-                  value={(values[attr.name] as string) ?? ""}
-                  onChange={(e) => handleChange(attr.name, e.target.value)}
-                  required={attr.required}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                >
-                  <option value="">Select...</option>
-                  {attr.options?.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {attr.type === "MULTISELECT" && (
-                <div className="space-y-2">
-                  {attr.options?.map((opt) => (
-                    <label key={opt} className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={(
-                          (values[attr.name] as string[]) || []
-                        ).includes(opt)}
-                        onChange={(e) => {
-                          const current = (values[attr.name] as string[]) || [];
-                          const updated = e.target.checked
-                            ? [...current, opt]
-                            : current.filter((v) => v !== opt);
-                          handleChange(attr.name, updated);
-                        }}
-                        className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                      />
-                      <span className="text-sm">{opt}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
+              <AttributeValueField
+                attr={attr as any}
+                value={values[attr.name]}
+                onChange={(v) => handleChange(attr.name, v)}
+                tradeWindow={tradeWindow}
+              />
             </div>
           ))}
+
+          {error && (
+            <p role="alert" className="text-sm text-red-600">
+              {error}
+            </p>
+          )}
 
           <div className="flex gap-3 pt-4">
             {onCancel && (

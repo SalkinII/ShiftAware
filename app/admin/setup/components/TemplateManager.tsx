@@ -5,81 +5,67 @@ import { Plus, Edit, Trash2, Save, X, Clock, Users, Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { TimePicker } from "@/components/ui/TimePicker";
 
 import { useToast } from "@/components/ui/Toast";
-import { unwrapApiResponse } from "@/lib/api-errors";
-import { useEventContext } from "@/lib/hooks/useEventContext";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
+import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
+import { useAuthSummary } from "@/lib/auth-client";
+import { ScopeBadge } from "@/components/ui/ScopeBadge";
 import { cn } from "@/lib/utils";
 
 interface ShiftTemplate {
   id: string;
   name: string;
-  type: string;
   durationMinutes: number;
   startTime: string;
-  priority: string;
   capacity: number;
   color?: string;
-  eventId?: string | null;
   isAssigned?: boolean;
 }
 
-export function TemplateManager() {
+export function TemplateManager({ festivalId }: { festivalId?: string | null }) {
   const toast = useToast();
-  const { selectedEventId } = useEventContext(true); // Admin mode
+  const { selectedEnvironmentId, selectedEnvironment } = useEnvironmentContext(); // Admin mode
+  const auth = useAuthSummary();
+  const roles = auth.roles ?? [];
+  const festivalAdminIds = auth.festivalAdminIds ?? [];
+  // Creating, editing and deleting templates belongs to the festival admin of this festival, or the global admin
+  const canManageLibrary =
+    roles.includes("global") || (festivalId != null && festivalAdminIds.includes(festivalId));
   const [globalTemplates, setGlobalTemplates] = useState<ShiftTemplate[]>([]);
-  const [eventTemplates, setEventTemplates] = useState<ShiftTemplate[]>([]);
   const [assignedTemplateIds, setAssignedTemplateIds] = useState<Set<string>>(
     new Set(),
   );
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | "new" | null>(null);
-  const [isEventSpecific, setIsEventSpecific] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
-    type: "MOBILE_TEAM",
     durationMinutes: 360,
     startTime: "08:00",
-    priority: "CORE",
     capacity: 0,
   });
 
   useEffect(() => {
-    if (selectedEventId) {
-      loadTemplates();
-    }
-  }, [selectedEventId]);
+    loadTemplates();
+  }, [selectedEnvironmentId, festivalId]);
 
   async function loadTemplates() {
-    if (!selectedEventId) return;
-
     try {
-      // Load global templates
-      const globalRes = await fetch("/api/shifts/templates");
-      if (globalRes.ok) {
-        const data = await globalRes.json();
-        setGlobalTemplates(unwrapApiResponse<ShiftTemplate[]>(data) || []);
+      // Load the festival's template library; without a festival there is no library to show
+      if (festivalId) {
+        const data = await apiGet<ShiftTemplate[]>(`/api/shifts/templates?festivalId=${festivalId}`);
+        setGlobalTemplates(data || []);
+      } else {
+        setGlobalTemplates([]);
       }
 
-      // Load event-specific templates
-      const eventRes = await fetch(
-        `/api/shifts/templates?eventId=${selectedEventId}&includeGlobal=false`,
-      );
-      if (eventRes.ok) {
-        const data = await eventRes.json();
-        setEventTemplates(unwrapApiResponse<ShiftTemplate[]>(data) || []);
-      }
-
-      // Load assigned templates for this event
-      const assignedRes = await fetch(
-        `/api/events/${selectedEventId}/templates`,
-      );
-      if (assignedRes.ok) {
-        const data = await assignedRes.json();
-        const response = unwrapApiResponse<{
-          assigned: any[];
-          eventSpecific: any[];
-        }>(data);
+      // Load assigned templates for this environment
+      if (selectedEnvironmentId) {
+        const response = await apiGet<{
+          assigned?: any[];
+          eventSpecific?: any[];
+        }>(`/api/environments/${selectedEnvironmentId}/templates`);
         const assignedList = response?.assigned || [];
         setAssignedTemplateIds(
           new Set(assignedList.map((a: any) => a.id || a.templateId)),
@@ -96,37 +82,42 @@ export function TemplateManager() {
     templateId: string,
     isCurrentlyAssigned: boolean,
   ) {
-    if (!selectedEventId) return;
+    if (!selectedEnvironmentId) return;
 
     try {
       if (isCurrentlyAssigned) {
         // Unassign
-        const res = await fetch(
-          `/api/events/${selectedEventId}/templates/${templateId}`,
-          {
-            method: "DELETE",
-          },
-        );
-        if (res.ok) {
-          toast.success("Template unassigned from event");
+        try {
+          await apiFetch(
+            `/api/environments/${selectedEnvironmentId}/templates/${templateId}`,
+            {
+              method: "DELETE",
+            },
+          );
+          toast.success("Template unassigned from trade");
           loadTemplates();
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to unassign template");
+        } catch (error) {
+          if (error instanceof ApiRequestError) {
+            toast.error(error.message || "Failed to unassign template");
+          } else {
+            toast.error("Failed to update template assignment");
+          }
         }
       } else {
         // Assign
-        const res = await fetch(`/api/events/${selectedEventId}/templates`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ templateId }),
-        });
-        if (res.ok) {
-          toast.success("Template assigned to event");
+        try {
+          await apiFetch(`/api/environments/${selectedEnvironmentId}/templates`, {
+            method: "POST",
+            body: { templateId },
+          });
+          toast.success("Template assigned to trade");
           loadTemplates();
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to assign template");
+        } catch (error) {
+          if (error instanceof ApiRequestError) {
+            toast.error(error.message || "Failed to assign template");
+          } else {
+            toast.error("Failed to update template assignment");
+          }
         }
       }
     } catch {
@@ -136,26 +127,20 @@ export function TemplateManager() {
 
   function handleStartNew() {
     setEditingId("new");
-    setIsEventSpecific(false);
     setFormData({
       name: "",
-      type: "MOBILE_TEAM",
       durationMinutes: 360,
       startTime: "08:00",
-      priority: "CORE",
-      capacity: 0,
+        capacity: 0,
     });
   }
 
   function handleStartEdit(template: ShiftTemplate) {
     setEditingId(template.id);
-    setIsEventSpecific(!!template.eventId);
     setFormData({
       name: template.name,
-      type: template.type,
       durationMinutes: template.durationMinutes,
       startTime: template.startTime,
-      priority: template.priority,
       capacity: template.capacity,
     });
   }
@@ -173,7 +158,7 @@ export function TemplateManager() {
     const payload = {
       ...formData,
       requiredRoles: [{ role: "TEAM_MEMBER", count: formData.capacity }],
-      eventId: isEventSpecific ? selectedEventId : null,
+      ...(editingId === "new" ? { festivalId: festivalId ?? null } : {}),
     };
 
     try {
@@ -184,24 +169,21 @@ export function TemplateManager() {
 
       const method = editingId === "new" ? "POST" : "PUT";
 
-      const res = await fetch(url, {
+      await apiFetch(url, {
         method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: payload,
       });
-
-      if (res.ok) {
-        toast.success(
-          editingId === "new" ? "Template created" : "Template updated",
-        );
-        loadTemplates();
-        handleCancel();
-      } else {
-        const error = await res.json();
-        toast.error(error.message || "Failed to save template");
-      }
-    } catch {
-      toast.error("Failed to save template");
+      toast.success(
+        editingId === "new" ? "Template created" : "Template updated",
+      );
+      loadTemplates();
+      handleCancel();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiRequestError
+          ? error.message || "Failed to save template"
+          : "Failed to save template",
+      );
     }
   }
 
@@ -209,25 +191,24 @@ export function TemplateManager() {
     if (!confirm("Delete this template?")) return;
 
     try {
-      const res = await fetch(`/api/shifts/templates/${id}`, {
+      await apiFetch(`/api/shifts/templates/${id}`, {
         method: "DELETE",
       });
-      if (res.ok) {
-        toast.success("Template deleted");
-        loadTemplates();
-      } else {
-        const error = await res.json();
-        toast.error(error.message || "Failed to delete template");
-      }
-    } catch {
-      toast.error("Failed to delete template");
+      toast.success("Template deleted");
+      loadTemplates();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiRequestError
+          ? error.message || "Failed to delete template"
+          : "Failed to delete template",
+      );
     }
   }
 
-  if (!selectedEventId) {
+  if (!selectedEnvironmentId) {
     return (
       <div className="text-center py-8 text-gray-500">
-        Please select an event from the header dropdown to manage templates.
+        Please select a trade from the header dropdown to manage templates.
       </div>
     );
   }
@@ -244,10 +225,10 @@ export function TemplateManager() {
             Shift Templates
           </h3>
           <p className="text-sm text-gray-500">
-            Assign global templates or create event-specific templates
+            Assign templates from the festival library to this trade, or add new ones to the library
           </p>
         </div>
-        {!editingId && (
+        {!editingId && festivalId && canManageLibrary && (
           <Button onClick={handleStartNew}>
             <Plus className="w-4 h-4 mr-2" />
             New Template
@@ -261,21 +242,6 @@ export function TemplateManager() {
             {editingId === "new" ? "Create Template" : "Edit Template"}
           </h4>
           <div className="space-y-4">
-            {editingId === "new" && (
-              <div>
-                <label className="flex items-center gap-3 mb-4">
-                  <input
-                    type="checkbox"
-                    checked={isEventSpecific}
-                    onChange={(e) => setIsEventSpecific(e.target.checked)}
-                    className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                  />
-                  <span className="text-sm font-medium text-gray-700">
-                    Event-Specific (only for this event)
-                  </span>
-                </label>
-              </div>
-            )}
             <Input
               label="Template Name"
               placeholder="e.g., Mobile Team - Morning"
@@ -284,14 +250,12 @@ export function TemplateManager() {
                 setFormData({ ...formData, name: e.target.value })
               }
             />
-            {/* Shift Type and Priority are set by defaults — hidden from UI */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Input
+              <TimePicker
                 label="Start Time"
-                type="time"
                 value={formData.startTime}
-                onChange={(e) =>
-                  setFormData({ ...formData, startTime: e.target.value })
+                onChange={(startTime) =>
+                  setFormData({ ...formData, startTime })
                 }
               />
               <Input
@@ -332,18 +296,32 @@ export function TemplateManager() {
         </Card>
       )}
 
-      {/* Global Templates - Assignable */}
+      {/* Festival library, assigned per trade */}
       <div>
-        <h4 className="text-md font-semibold text-gray-900 mb-3">
-          Global Templates
-        </h4>
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <h4 className="text-md font-semibold text-gray-900">
+            Template library
+          </h4>
+          <ScopeBadge level="festival" />
+          {selectedEnvironment && (
+            <>
+              <span className="text-gray-400">→</span>
+              <ScopeBadge level="trade" />
+              <span className="text-sm font-bold text-gray-700 bg-gray-50 px-3 py-1 rounded-lg">
+                {selectedEnvironment.name}
+              </span>
+            </>
+          )}
+        </div>
         <p className="text-sm text-gray-500 mb-4">
-          Check templates to assign them to this event
+          Checked templates are active in this trade. Editing a template changes it in the festival library.
         </p>
         <div className="space-y-2">
           {globalTemplates.length === 0 ? (
             <Card className="p-4 text-center text-sm text-gray-500">
-              No global templates available
+              {festivalId
+                ? "No templates in this festival's library yet"
+                : "Select a festival to see its template library"}
             </Card>
           ) : (
             globalTemplates.map((template) => {
@@ -388,30 +366,32 @@ export function TemplateManager() {
                       </span>
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleStartEdit(template);
-                      }}
-                      disabled={!!editingId}
-                    >
-                      <Edit className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(template.id);
-                      }}
-                      disabled={!!editingId}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
+                  {canManageLibrary && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleStartEdit(template);
+                        }}
+                        disabled={!!editingId}
+                      >
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(template.id);
+                        }}
+                        disabled={!!editingId}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  )}
                 </Card>
               );
             })
@@ -419,64 +399,6 @@ export function TemplateManager() {
         </div>
       </div>
 
-      {/* Event-Specific Templates */}
-      <div>
-        <h4 className="text-md font-semibold text-gray-900 mb-3">
-          Event-Specific Templates
-        </h4>
-        <p className="text-sm text-gray-500 mb-4">
-          Templates created specifically for this event
-        </p>
-        <div className="space-y-2">
-          {eventTemplates.length === 0 ? (
-            <Card className="p-4 text-center text-sm text-gray-500">
-              No event-specific templates yet
-            </Card>
-          ) : (
-            eventTemplates.map((template) => (
-              <Card
-                key={template.id}
-                className="p-4 flex items-center justify-between bg-blue-50 border-blue-200"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold text-gray-900 break-words">{template.name}</div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 mt-1">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      {template.startTime} ({template.durationMinutes / 60}h)
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Users className="w-3 h-3" />
-                      {template.capacity} people
-                    </span>
-                    <span className="text-xs bg-blue-200 px-2 py-0.5 rounded font-semibold">
-                      EVENT-SPECIFIC
-                    </span>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleStartEdit(template)}
-                    disabled={!!editingId}
-                  >
-                    <Edit className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDelete(template.id)}
-                    disabled={!!editingId}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </div>
-              </Card>
-            ))
-          )}
-        </div>
-      </div>
     </div>
   );
 }

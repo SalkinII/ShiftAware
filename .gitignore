@@ -36,10 +36,12 @@ nul
 .context/
 agents/
 .claude/
+/factory/
 .worktrees/
 docs/mobile-audit
 .playwright-cli/
 superpowers/
+!docs/superpowers/
 .superpowers/
 
 # debug
@@ -59,3 +61,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Database dumps (contain PII; never commit)
+backups/
+*.sql.gz
+*.dump

@@ -12,6 +12,7 @@ describe("validateNoOverlaps with minRestMs", () => {
       assignments: new Map(),
       memberShifts: new Map([["m1", ["s1"]]]),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
     const shift: Shift = {
       id: "s2",
@@ -45,6 +46,7 @@ describe("validateNoOverlaps with minRestMs", () => {
       assignments: new Map(),
       memberShifts: new Map([["m1", ["s1"]]]),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
     const shift: Shift = {
       id: "s2",
@@ -73,6 +75,55 @@ describe("validateNoOverlaps with minRestMs", () => {
     expect(result).not.toBeNull();
     expect(result?.type).toBe("REST_PERIOD");
   });
+
+  it("includes the conflicting shift's id in the returned violation", () => {
+    const state: AssignmentState = {
+      assignments: new Map(),
+      memberShifts: new Map([["member-1", ["existing-shift"]]]),
+      shiftCoverage: new Map(),
+      reservedSlots: new Map(),
+    };
+    const existingShift = {
+      id: "existing-shift",
+      startTime: new Date("2026-08-01T08:00:00Z"),
+      endTime: new Date("2026-08-01T16:00:00Z"),
+    } as Shift;
+    const newShift = {
+      id: "new-shift",
+      startTime: new Date("2026-08-01T15:00:00Z"),
+      endTime: new Date("2026-08-01T20:00:00Z"),
+    } as Shift;
+    const allShifts = new Map([["existing-shift", existingShift]]);
+
+    const violation = validateNoOverlaps("member-1", newShift, state, allShifts);
+
+    expect(violation?.conflictingShiftId).toBe("existing-shift");
+  });
+
+  it("detects an overlap against a shift held only in crossEventShifts", () => {
+    const state: AssignmentState = {
+      assignments: new Map(),
+      memberShifts: new Map([["member-1", []]]),
+      crossEventShifts: new Map([["member-1", ["other-event-shift"]]]),
+      shiftCoverage: new Map(),
+      reservedSlots: new Map(),
+    };
+    const otherEventShift = {
+      id: "other-event-shift",
+      startTime: new Date("2026-08-01T08:00:00Z"),
+      endTime: new Date("2026-08-01T16:00:00Z"),
+    } as Shift;
+    const newShift = {
+      id: "new-shift",
+      startTime: new Date("2026-08-01T15:00:00Z"),
+      endTime: new Date("2026-08-01T20:00:00Z"),
+    } as Shift;
+    const allShifts = new Map([["other-event-shift", otherEventShift]]);
+
+    const violation = validateNoOverlaps("member-1", newShift, state, allShifts);
+
+    expect(violation?.conflictingShiftId).toBe("other-event-shift");
+  });
 });
 
 describe("validateRestPeriod (post-hoc)", () => {
@@ -81,13 +132,13 @@ describe("validateRestPeriod (post-hoc)", () => {
       assignments: new Map(),
       memberShifts: new Map([["m1", ["s1", "s2"]]]),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
     const allShifts = new Map<string, Shift>([
       [
         "s1",
         {
           id: "s1",
-          type: "STATIONARY",
           startTime: new Date("2026-07-01T08:00:00Z"),
           endTime: new Date("2026-07-01T12:00:00Z"),
         } as Shift,
@@ -96,7 +147,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s2",
         {
           id: "s2",
-          type: "MOBILE_TEAM",
           startTime: new Date("2026-07-01T14:00:00Z"),
           endTime: new Date("2026-07-01T18:00:00Z"),
         } as Shift,
@@ -108,18 +158,51 @@ describe("validateRestPeriod (post-hoc)", () => {
     expect(violations[0].type).toBe("REST_PERIOD");
   });
 
+  it("names the template of each shift in the message", () => {
+    const state: AssignmentState = {
+      assignments: new Map(),
+      memberShifts: new Map([["m1", ["s1", "s2"]]]),
+      shiftCoverage: new Map(),
+      reservedSlots: new Map(),
+    };
+    const allShifts = new Map([
+      [
+        "s1",
+        {
+          id: "s1",
+          template: { name: "Mobile Night" },
+          startTime: new Date("2026-07-01T08:00:00Z"),
+          endTime: new Date("2026-07-01T12:00:00Z"),
+        } as Shift & { template: { name: string } },
+      ],
+      [
+        "s2",
+        {
+          id: "s2",
+          template: { name: "Stationary Day" },
+          startTime: new Date("2026-07-01T14:00:00Z"),
+          endTime: new Date("2026-07-01T18:00:00Z"),
+        } as Shift & { template: { name: string } },
+      ],
+    ]);
+    const violations = validateRestPeriod("m1", state, allShifts, 6 * 3600000);
+    expect(violations[0].message).toContain("Mobile Night");
+    expect(violations[0].message).toContain("Stationary Day");
+    expect(violations[0].message).not.toContain("Unassigned");
+  });
+
   it("should return empty for sufficient rest", () => {
     const state: AssignmentState = {
       assignments: new Map(),
       memberShifts: new Map([["m1", ["s1", "s2"]]]),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
     const allShifts = new Map<string, Shift>([
       [
         "s1",
         {
           id: "s1",
-          type: "STATIONARY",
           startTime: new Date("2026-07-01T06:00:00Z"),
           endTime: new Date("2026-07-01T10:00:00Z"),
         } as Shift,
@@ -128,7 +211,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s2",
         {
           id: "s2",
-          type: "MOBILE_TEAM",
           startTime: new Date("2026-07-01T18:00:00Z"),
           endTime: new Date("2026-07-01T22:00:00Z"),
         } as Shift,
@@ -144,13 +226,13 @@ describe("validateRestPeriod (post-hoc)", () => {
       assignments: new Map(),
       memberShifts: new Map([["m1", ["s1", "s2"]]]),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
     const allShifts = new Map<string, Shift>([
       [
         "s1",
         {
           id: "s1",
-          type: "STATIONARY",
           startTime: new Date("2026-07-01T22:00:00Z"),
           endTime: new Date("2026-07-02T02:00:00Z"),
         } as Shift,
@@ -159,7 +241,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s2",
         {
           id: "s2",
-          type: "MOBILE_TEAM",
           startTime: new Date("2026-07-02T06:00:00Z"),
           endTime: new Date("2026-07-02T10:00:00Z"),
         } as Shift,
@@ -174,13 +255,13 @@ describe("validateRestPeriod (post-hoc)", () => {
       assignments: new Map(),
       memberShifts: new Map([["m1", ["s1", "s2"]]]),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
     const allShifts = new Map<string, Shift>([
       [
         "s1",
         {
           id: "s1",
-          type: "STATIONARY",
           startTime: new Date("2026-07-01T08:00:00Z"),
           endTime: new Date("2026-07-01T12:00:00Z"),
         } as Shift,
@@ -189,7 +270,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s2",
         {
           id: "s2",
-          type: "MOBILE_TEAM",
           startTime: new Date("2026-07-01T12:00:00Z"),
           endTime: new Date("2026-07-01T16:00:00Z"),
         } as Shift,
@@ -204,13 +284,13 @@ describe("validateRestPeriod (post-hoc)", () => {
       assignments: new Map(),
       memberShifts: new Map([["m1", ["s1", "s2"]]]),
       shiftCoverage: new Map(),
+      reservedSlots: new Map(),
     };
     const allShifts = new Map<string, Shift>([
       [
         "s1",
         {
           id: "s1",
-          type: "STATIONARY",
           startTime: new Date("2026-07-01T08:00:00Z"),
           endTime: new Date("2026-07-01T12:00:00Z"),
         } as Shift,
@@ -219,7 +299,6 @@ describe("validateRestPeriod (post-hoc)", () => {
         "s2",
         {
           id: "s2",
-          type: "MOBILE_TEAM",
           startTime: new Date("2026-07-01T20:00:00Z"),
           endTime: new Date("2026-07-02T00:00:00Z"),
         } as Shift,

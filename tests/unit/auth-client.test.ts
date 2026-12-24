@@ -1,35 +1,30 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
-describe("isAdminClient", () => {
+describe("fetchAuthSummary", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("returns true for signed admin cookie", async () => {
-    vi.stubGlobal("document", {
-      cookie: "user_role=admin.abc123def456;authenticated=true.xyz",
-    });
-    const { isAdminClient } = await import("@/lib/auth-client");
-    expect(isAdminClient()).toBe(true);
+  it("returns the summary from /api/auth/check", async () => {
+    const summary = {
+      authenticated: true,
+      roles: ["global"],
+      accessibleEnvironmentIds: "all",
+      festivalAdminIds: [],
+      isAdmin: true,
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(summary), { status: 200 })));
+    const { fetchAuthSummary } = await import("@/lib/auth-client");
+
+    expect(await fetchAuthSummary()).toEqual(summary);
   });
 
-  it("returns false for signed user cookie", async () => {
-    vi.stubGlobal("document", {
-      cookie: "user_role=user.abc123def456",
-    });
-    const { isAdminClient } = await import("@/lib/auth-client");
-    expect(isAdminClient()).toBe(false);
-  });
+  it("treats a failed request as signed out", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new Error("offline");
+    }));
+    const { fetchAuthSummary } = await import("@/lib/auth-client");
 
-  it("returns false when no role cookie", async () => {
-    vi.stubGlobal("document", { cookie: "" });
-    const { isAdminClient } = await import("@/lib/auth-client");
-    expect(isAdminClient()).toBe(false);
-  });
-
-  it("returns false when document is undefined (SSR)", async () => {
-    vi.stubGlobal("document", undefined);
-    const { isAdminClient } = await import("@/lib/auth-client");
-    expect(isAdminClient()).toBe(false);
+    expect(await fetchAuthSummary()).toMatchObject({ authenticated: false, isAdmin: false });
   });
 });

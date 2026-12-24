@@ -10,48 +10,38 @@ import { Shift, TeamMember } from "@prisma/client";
 
 describe("Algorithm Validator", () => {
   describe("validateMinimumShifts", () => {
-    it("should pass when member has enough shifts", () => {
-      const state: AssignmentState = {
-        assignments: new Map(),
-        memberShifts: new Map([["member1", ["shift1", "shift2"]]]),
-        shiftCoverage: new Map(),
-      };
+    const stateWith = (ids: string[]): AssignmentState => ({
+      assignments: new Map(),
+      memberShifts: new Map(ids.length ? [["member1", ids]] : []),
+      shiftCoverage: new Map(),
+      reservedSlots: new Map(),
+    });
 
-      const coreShifts: Shift[] = [];
-      const result = validateMinimumShifts("member1", state, coreShifts, 2);
+    it("should pass when member has enough shifts", () => {
+      const result = validateMinimumShifts(
+        "member1",
+        stateWith(["shift1", "shift2"]),
+        2,
+      );
 
       expect(result).toBeNull();
     });
 
     it("should fail when member has fewer than minimum shifts", () => {
-      const state: AssignmentState = {
-        assignments: new Map(),
-        memberShifts: new Map([["member1", ["shift1"]]]),
-        shiftCoverage: new Map(),
-      };
-
-      const coreShifts: Shift[] = [];
-      const result = validateMinimumShifts("member1", state, coreShifts, 2);
+      const result = validateMinimumShifts(
+        "member1",
+        stateWith(["shift1"]),
+        2,
+      );
 
       expect(result).not.toBeNull();
-      expect(result?.message).toContain("minimum");
+      expect(result?.message).toBe("Member has 1 shifts, minimum is 2");
     });
 
-    it("should require at least one core shift when core shifts exist", () => {
-      const state: AssignmentState = {
-        assignments: new Map(),
-        memberShifts: new Map([["member1", ["shift1"]]]),
-        shiftCoverage: new Map(),
-      };
+    it("should pass when minimum is 0 and member has no shifts", () => {
+      const result = validateMinimumShifts("member1", stateWith([]), 0);
 
-      const coreShifts: Shift[] = [
-        { id: "core1" } as Shift,
-        { id: "core2" } as Shift,
-      ];
-      const result = validateMinimumShifts("member1", state, coreShifts, 2);
-
-      expect(result).not.toBeNull();
-      expect(result?.message).toContain("core");
+      expect(result).toBeNull();
     });
   });
 
@@ -61,6 +51,7 @@ describe("Algorithm Validator", () => {
         assignments: new Map([["shift1", []]]),
         memberShifts: new Map(),
         shiftCoverage: new Map([["shift1", 1]]),
+        reservedSlots: new Map(),
       };
 
       const result = validateShiftCapacity("shift1", state, 3);
@@ -73,6 +64,7 @@ describe("Algorithm Validator", () => {
         assignments: new Map([["shift1", [{ id: "a1" } as any]]]),
         memberShifts: new Map(),
         shiftCoverage: new Map([["shift1", 2]]),
+        reservedSlots: new Map(),
       };
 
       const result = validateShiftCapacity("shift1", state, 2);
@@ -173,6 +165,7 @@ describe("Algorithm Validator", () => {
         assignments: new Map(),
         memberShifts: new Map([["member1", ["shift1"]]]),
         shiftCoverage: new Map(),
+        reservedSlots: new Map(),
       };
 
       const shift: Shift = {
@@ -203,6 +196,7 @@ describe("Algorithm Validator", () => {
         assignments: new Map(),
         memberShifts: new Map([["member1", ["shift1"]]]),
         shiftCoverage: new Map(),
+        reservedSlots: new Map(),
       };
 
       const shift: Shift = {

@@ -5,7 +5,6 @@ describe("getShiftDisplayInfo", () => {
   it("returns template name when template exists", () => {
     const info = getShiftDisplayInfo({
       template: { name: "Morning Mobile", color: "#0ea5e9" },
-      type: "MOBILE_TEAM",
       startTime: "2026-06-26T08:00:00Z",
       endTime: "2026-06-26T12:00:00Z",
       capacity: 4,
@@ -15,22 +14,12 @@ describe("getShiftDisplayInfo", () => {
     expect(info.color).toBe("#0ea5e9");
   });
 
-  it("falls back to formatted type when no template", () => {
-    const info = getShiftDisplayInfo({
-      type: "MOBILE_TEAM",
-      startTime: "2026-06-26T08:00:00Z",
-      endTime: "2026-06-26T12:00:00Z",
-    });
-    expect(info.templateName).toBe("MOBILE TEAM");
-    expect(info.color).toBe("#6b7280");
-  });
-
-  it("falls back to 'Shift' when no type and no template", () => {
+  it("falls back to 'Unassigned' when there is no template", () => {
     const info = getShiftDisplayInfo({
       startTime: "2026-06-26T08:00:00Z",
       endTime: "2026-06-26T12:00:00Z",
     });
-    expect(info.templateName).toBe("Shift");
+    expect(info.templateName).toBe("Unassigned");
     expect(info.color).toBe("#6b7280");
   });
 
@@ -49,6 +38,14 @@ describe("getShiftDisplayInfo", () => {
     expect(info.timeRange).toMatch(/\d{2}:\d{2}–\d{2}:\d{2}/);
   });
 
+  it("formats the shift date day-first", () => {
+    const info = getShiftDisplayInfo({
+      startTime: "2026-06-26T08:00:00Z",
+      endTime: "2026-06-26T16:00:00Z",
+    });
+    expect(info.date).toBe("26 Jun 2026");
+  });
+
   it("counts members from assignments", () => {
     const info = getShiftDisplayInfo({
       assignments: [
@@ -62,17 +59,15 @@ describe("getShiftDisplayInfo", () => {
   });
 });
 
-describe("AvailabilityHeatmap shift shape", () => {
+describe("Distribution heatmap shift shape", () => {
   it("ShiftSummary should include templateName when available", () => {
     // This documents the API contract — templateName should be a string
     const shift = {
       id: "s1",
-      type: "MOBILE_TEAM",
       templateName: "Morning Mobile",
       startTime: new Date("2026-06-26T08:00:00Z"),
       endTime: new Date("2026-06-26T12:00:00Z"),
       capacity: 4,
-      priority: "CORE",
     };
     expect(shift.templateName).toBe("Morning Mobile");
   });

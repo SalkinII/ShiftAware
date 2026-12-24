@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { BaseRepository } from "./base.repository";
+import { publicEnvironment } from "./public-environment";
 import { PreferenceLevel, type Prisma } from "@prisma/client";
 
 export class PreferenceRepository extends BaseRepository {
@@ -116,10 +117,20 @@ export class PreferenceRepository extends BaseRepository {
         include: {
           teamMember: true,
           shift: {
-            include: { event: true },
+            include: { environment: { select: publicEnvironment } },
           },
         },
         orderBy: [{ teamMember: { alias: "asc" } }],
+      });
+    } catch (error) {
+      throw this.handlePrismaError(error, "Failed to fetch preferences");
+    }
+  }
+
+  async findByEnvironment(environmentId: string) {
+    try {
+      return await prisma.shiftPreference.findMany({
+        where: { shift: { environmentId } },
       });
     } catch (error) {
       throw this.handlePrismaError(error, "Failed to fetch preferences");

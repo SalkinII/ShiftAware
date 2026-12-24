@@ -1,40 +1,46 @@
-import { isAuthenticated } from "@/lib/auth";
-import { createAuditLog } from "@/lib/services/audit";
+import { withAccess } from "@/lib/api/withAccess";
+import { BadRequestError, NotFoundError } from "@/lib/auth/access";
+import { environmentOfAssignment } from "@/lib/domain/route-scopes";
+import { createAuditLog } from "@/lib/utils/audit";
 import { AuditAction, EntityType } from "@prisma/client";
 import {
   createErrorResponse,
   createSuccessResponse,
-  createUnauthorizedResponse,
 } from "@/lib/api-errors";
-import { AssignmentsService } from "@/lib/services/assignments.service";
+import { AssignmentRepository } from "@/lib/repositories/assignment.repository";
+import { swapAssignments } from "@/lib/domain/allocation";
 import { RepositoryError } from "@/lib/repositories/base.repository";
 
-const service = new AssignmentsService();
+const assignmentRepo = new AssignmentRepository();
 
-export async function POST(request: Request) {
+// Both assignments must sit in one trade; the administrator of that trade runs the swap
+async function swapTrade(request: Request) {
+  const { assignment1Id, assignment2Id } = await request.clone().json().catch(() => ({}));
+  if (!assignment1Id || !assignment2Id) throw new BadRequestError("Two assignments are required for a swap");
+  const environmentId = await environmentOfAssignment(assignment1Id);
+  if ((await environmentOfAssignment(assignment2Id)) !== environmentId) throw new NotFoundError("Assignment not found");
+  return { environmentId };
+}
+
+export const POST = withAccess("envAdmin", swapTrade, async (request: Request) => {
+  const body = await request.json();
+  const { assignment1Id, assignment2Id, reason } = body;
+
+  if (!assignment1Id || !assignment2Id) {
+    return createErrorResponse(
+      new Error("Two assignments are required for a swap"),
+      "Two assignments are required for a swap",
+      400,
+    );
+  }
+
   try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
-    }
-
-    const body = await request.json();
-    const { assignment1Id, assignment2Id, reason } = body;
-
-    if (!assignment1Id || !assignment2Id) {
-      return createErrorResponse(
-        new Error("Two assignments are required for a swap"),
-        "Two assignments are required for a swap",
-        400,
-      );
-    }
-
     // Get original assignments for audit
-    const a1 = await service.getAssignment(assignment1Id);
-    const a2 = await service.getAssignment(assignment2Id);
+    const a1 = await assignmentRepo.findById(assignment1Id);
+    const a2 = await assignmentRepo.findById(assignment2Id);
 
     // Perform swap
-    const [newA1, newA2] = await service.swapAssignments(
+    const [newA1, newA2] = await swapAssignments(
       assignment1Id,
       assignment2Id,
     );
@@ -52,8 +58,7 @@ export async function POST(request: Request) {
 
     return createSuccessResponse({ success: true, a1: newA1, a2: newA2 });
   } catch (error: any) {
-    console.error("Swap assignments error:", error);
-
+    // Domain-specific mappings not covered by withErrorHandling
     if (error instanceof RepositoryError && error.code === "NOT_FOUND") {
       return createErrorResponse(error, error.message, 404);
     }
@@ -67,7 +72,6 @@ export async function POST(request: Request) {
       }
     }
 
-    // Handle Prisma unique constraint errors
     if (error.code === "P2002") {
       return createErrorResponse(
         error,
@@ -76,7 +80,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Handle other Prisma errors
     if (error.code && error.code.startsWith("P")) {
       return createErrorResponse(
         error,
@@ -85,6 +88,6 @@ export async function POST(request: Request) {
       );
     }
 
-    return createErrorResponse(error, "Failed to swap assignments");
+    throw error;
   }
-}
+});

@@ -8,18 +8,19 @@ The allocation algorithm assigns team members to shifts fairly, respecting hard 
 
 | File                              | Role                                                                                                                                            |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lib/algorithm/types.ts`          | Interfaces: AssignmentState, AllocationRule, AlgorithmWeights, AlgorithmResult, ConstraintViolation, AssignmentScore                            |
-| `lib/algorithm/optimizer.ts`      | Main entry point: `runAssignmentAlgorithm()` — 3-phase orchestration                                                                            |
-| `lib/algorithm/scorer.ts`         | Scoring functions: calculatePreferenceScore, calculateExperienceBalance, calculateWorkloadFairness, calculateCoreShiftCoverage, scoreAssignment |
+| `lib/algorithm/types.ts`          | Interfaces: AssignmentState (incl. reservedSlots), AllocationRule, AlgorithmWeights, AlgorithmResult, Violation, ConstraintViolation, AssignmentScore |
+| `lib/algorithm/can-assign.ts`     | Unified pure gate: max shifts, capacity, overlap/rest, FILTER rules (client-safe)                                                               |
+| `lib/algorithm/optimizer.ts`      | Main entry point: `runAssignmentAlgorithm()` — 3-phase orchestration; calls `canAssign` in Phase 1+2                                            |
+| `lib/algorithm/scorer.ts`         | Scoring functions: calculatePreferenceScore, calculateWorkloadFairness, scoreAssignment                                                         |
 | `lib/algorithm/validator.ts`      | Constraint functions: validateMinimumShifts, validateShiftCapacity, validateNoOverlaps, validateRestPeriod                                      |
-| `lib/algorithm/rule-validator.ts` | Attribute rules: evaluateRule, filterByRules, validateComplementaryRules                                                                        |
+| `lib/algorithm/rule-validator.ts` | Attribute rules: evaluateRule, filterByRules, validateComplementaryRules, BALANCE reservedSlots helpers                                         |
 
 ---
 
 ## Entry Point
 
 ```typescript
-// lib/services/assignments.service.ts calls:
+// lib/domain/allocation.ts → runAllocation() calls:
 runAssignmentAlgorithm(
   members: TeamMemberWithRelations[],
   shifts: ShiftWithRelations[],
@@ -27,7 +28,7 @@ runAssignmentAlgorithm(
 ): AlgorithmResult
 ```
 
-Invoked by: `POST /api/assignments` (with or without `preview: true` in body).
+Invoked by: `POST /api/assignments` with `{ environmentId, dryRun, scope?, seed?, inputHash? }`.
 
 ---
 
@@ -35,25 +36,23 @@ Invoked by: `POST /api/assignments` (with or without `preview: true` in body).
 
 ### Phase 1 — Preference-Based Matching
 
-For each member with WANT preferences (top 10), for each preferred shift:
+Members are visited in shuffled order. For each member's WANT preferences (top 10), for each preferred shift:
 
-1. Check `validateShiftCapacity()` — skip if shift is full
-2. Check `validateNoOverlaps()` — skip if member has overlapping shift (including rest period)
-3. Check `evaluateRule()` for each AllocationRule matching this shift type — skip if rule violated
-4. Assign member to shift. Update AssignmentState.
+1. `canAssign()` — skip if the member is at max shifts, the shift is full, the member has an overlapping or too-close shift (in this or another trade, or a blackout window), or a FILTER rule for the shift's template excludes them
+2. Assign member to shift. Update AssignmentState.
 
 **Effect:** Preference voters get priority. Hard constraints are enforced before scoring.
 
 ### Phase 2 — Score-Based Filling
 
-For each unfilled shift slot, collect remaining candidates (not yet assigned, no overlap, rules pass):
+For each unfilled shift slot, collect the candidates that pass `canAssign()` (members in shuffled order):
 
-1. `filterByRules()` — remove candidates violating allocation rules for this shift type
-2. Score each candidate with `scoreAssignment()` — weighted sum of 4 factors
-3. Sort by score descending, assign highest scorer
+1. Score each candidate with `scoreAssignment()` — weighted sum of preference match and workload fairness
+2. Sort by score descending; `enforceBalanceReservation()` keeps slots reserved for BALANCE rules
+3. Assign the highest remaining candidate
 4. Repeat until shift is full or candidates exhausted
 
-**Effect:** Remaining capacity filled optimally. Workload balanced, experience distributed.
+**Effect:** Remaining capacity filled by score. Workload balanced across members.
 
 ### Phase 3 — Post-Hoc Validation
 
@@ -71,23 +70,19 @@ After all assignments are made:
 
 ```typescript
 interface AlgorithmWeights {
-  preferenceMatch: number; // default: 0.35
-  experienceBalance: number; // default: 0.25
-  workloadFairness: number; // default: 0.15
-  coreShiftCoverage: number; // default: 0.05
+  preferenceMatch: number; // default: 0.7
+  workloadFairness: number; // default: 0.3
 }
 ```
 
 **Scoring factors:**
 
-| Factor              | What it measures                                                      | Score range |
-| ------------------- | --------------------------------------------------------------------- | ----------- |
-| `preferenceMatch`   | WANT → +100, DONT_WANT → -50, none → 0                                | -50 to 100  |
-| `experienceBalance` | Prefer members whose level differs from current shift average         | 0–100       |
-| `workloadFairness`  | Prefer members with fewer current assignments                         | 0–100       |
-| `coreShiftCoverage` | Prefer members for their "core" shift type (from template.type match) | 0 or 100    |
+| Factor             | What it measures                              | Score range |
+| ------------------ | --------------------------------------------- | ----------- |
+| `preferenceMatch`  | WANT → +100, DONT_WANT → -50, none → 0        | -50 to 100  |
+| `workloadFairness` | Prefer members with fewer current assignments | 0–100       |
 
-**Overall score:** `Σ(factor * weight)` — normalized to 0–100 range.
+**Overall score:** `preferenceMatch * weights.preferenceMatch + workloadFairness * weights.workloadFairness`. The weights come from `EnvironmentConfig.algorithmWeights`; when the trade has no stored weights, an empty `{}` or a missing factor, the default above applies per factor (`resolveAlgorithmWeights` in `lib/algorithm/weights.ts`).
 
 ---
 
@@ -105,18 +100,19 @@ interface AlgorithmWeights {
 
 ### Soft Constraints (scored against — never block assignment)
 
-- Workload fairness, experience balance, core shift coverage
+- Preference match, workload fairness
 
 ### Allocation Rules
 
-Rules are stored in `EventConfig.allocationRules` (JSON array). Each rule:
+Rules are stored in `EnvironmentConfig.allocationRules` (JSON array). Each rule:
 
 ```typescript
 interface AllocationRule {
   id: string;
-  shiftType: string; // template type to match (e.g. "MOBILE_TEAM")
+  ruleKind?: "FILTER" | "BALANCE"; // defaults to "FILTER"
+  shiftType: string; // the shift template id the rule applies to (legacy field name)
   attribute: string; // attribute name to check (e.g. "firstAid")
-  operator: "EQUALS" | "NOT_EQUALS" | "CONTAINS";
+  operator: "EQUALS" | "NOT_EQUALS" | "CONTAINS" | "ONE_OF";
   value: string; // expected value (e.g. "true")
   balanceMode?: "REQUIRE_ONE" | "REQUIRE_RATIO";
   minRatio?: number; // for REQUIRE_RATIO (e.g. 0.4)
@@ -132,19 +128,15 @@ interface AllocationRule {
 
 ## Configuration Mapping
 
-Config stored in `EventConfig.algorithmWeights` (JSON) and `EventConfig.balanceThresholds` (JSON).
+Config stored in `EnvironmentConfig.algorithmWeights` (JSON) and `EnvironmentConfig.balanceThresholds` (JSON).
 
 **UI sliders → algorithm weights:**
 
 ```
-fairnessWeight slider (0–100)
-  → workloadFairness: (fairnessWeight / 200)
-  → experienceBalance: (fairnessWeight / 200) * 1.67
-
-preferenceWeight slider (0–100)
-  → preferenceMatch: (preferenceWeight / 100) * 0.35
-
-coreShiftCoverage: fixed at 0.05
+total = fairnessWeight + preferenceWeight          (both sliders 0–100)
+  → workloadFairness: fairnessWeight / total       (rounded to 2 decimals)
+  → preferenceMatch:  preferenceWeight / total     (rounded to 2 decimals)
+  → _uiFairness, _uiPreferences: the slider positions, for display only
 ```
 
 **Balance thresholds:**
@@ -156,10 +148,10 @@ coreShiftCoverage: fixed at 0.05
 
 ```
 UI sliders (DistributionSettings.tsx)
-  → handleSave() → PUT /api/events/{id}/config
-  → EventConfig.algorithmWeights (DB, canonical 4-factor format)
+  → handleSave() → PUT /api/environments/{id}/config
+  → EnvironmentConfig.algorithmWeights (DB: preferenceMatch, workloadFairness and the two slider positions)
   → loadConfig() → reverse-maps to slider values for display
-  → AssignmentsService.runAllocation() → extracts weights + thresholds
+  → runAllocation() (lib/domain/allocation.ts) → extracts weights + thresholds
   → runAssignmentAlgorithm() → optimizer
 ```
 
@@ -167,27 +159,29 @@ UI sliders (DistributionSettings.tsx)
 
 ## Preview Mode
 
-`POST /api/assignments` with `{ "eventId": "...", "preview": true }`:
+`POST /api/assignments` with `{ "environmentId": "...", "dryRun": true, "scope"?: { "memberIds": [...] } }`:
 
-- Runs all 3 phases identically
-- Does NOT write to database
-- Returns full `AlgorithmResult` with proposed assignments, violations, scores, explanations
-- UI shows result in `AlgorithmResultsModal`
+- Draws a fresh 32-bit seed; both shuffles use a seeded generator (`lib/algorithm/random.ts`)
+- Runs all 3 phases; does NOT write to the database
+- Returns `seed`, `inputHash` (SHA-256 of the canonical inputs), proposed assignments, violations, rule summaries, member aliases and shift coverage
 
-`POST /api/assignments` (no preview):
+Commit: `{ "environmentId": "...", "dryRun": false, "seed": ..., "inputHash": "..." }` (plus the same scope):
 
-- Runs algorithm
-- Deletes all existing assignments for the event
-- Bulk-creates new assignments
+- Without seed and inputHash: 400
+- In one serializable transaction: rechecks the trade status, reloads the inputs and recomputes the input hash; if it differs: 409 "Data changed since preview, preview again", nothing written
+- Otherwise reruns with the seed, which reproduces the preview, and replaces the assignments in the same transaction (with a scope, only the scoped members' assignments)
+- A serialization failure from a concurrent write (Prisma P2034, Postgres 40001) gets the same 409
+
+Inputs are loaded in a fixed order (members by id, shifts by start time and id, preferences by shift id), so the seed alone decides the shuffles. Only preferences for this trade's assignable shifts (capacity above zero) are loaded, so the top-10 WANT slice is not spent on other trades or on marker shifts. A scoped run passes the bookings of members outside the scope, with their roles and attributes, as fixed: they fill coverage, roles and balance rules, and count toward the workload average.
 
 ---
 
 ## Data Flow Diagram
 
 ```
-EventConfig (DB)
-  └─► AssignmentsService.runAllocation(eventId, preview)
-        ├─ EventRepository.findById(eventId) → config
+EnvironmentConfig (DB)
+  └─► runAllocation(environmentId, { dryRun, scope, seed, inputHash })
+        ├─ EnvironmentRepository.findById(environmentId) → config
         ├─ Load members + shifts (with preferences, attributes)
         ├─ Parse: weights, minRestMs, maxShiftsPerPerson, allocationRules
         └─► runAssignmentAlgorithm(members, shifts, eventConfig)
@@ -198,8 +192,8 @@ EventConfig (DB)
                     ├─ validateRestPeriod()
                     └─ validateComplementaryRules()
               └─► AlgorithmResult { assignments, violations, scores, explanations }
-        ├─ If preview: return result (no writes)
-        └─ If full: deleteByEvent() → bulkCreate()
+        ├─ If dryRun: return result with seed and inputHash (no writes)
+        └─ If commit: hash must match → delete (trade or scope) → create, one transaction
 
 Route → audit log → response
 ```
@@ -212,7 +206,7 @@ Route → audit log → response
 
 | File                     | Tests                                                                                                            |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `scorer.test.ts`         | Each scoring function: preference match, experience balance, workload fairness, core coverage                    |
+| `scorer.test.ts`         | Each scoring function: preference match, workload fairness, weighted overall score                               |
 | `validator.test.ts`      | Each constraint: capacity, overlap, rest period, minimum shifts                                                  |
 | `rule-validator.test.ts` | evaluateRule (EQUALS/NOT_EQUALS/CONTAINS), filterByRules, validateComplementaryRules (REQUIRE_ONE/REQUIRE_RATIO) |
 | `optimizer.test.ts`      | Full 3-phase runs: happy path, capacity full, overlap skip, max shifts, rest period violation, rule filtering    |

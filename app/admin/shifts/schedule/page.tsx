@@ -28,25 +28,32 @@ import { Popover } from "@/components/ui/Popover";
 import { TemplatePalette } from "@/components/features/TemplatePalette/TemplatePalette";
 import { useCache } from "@/lib/cache/useCache";
 import { useKeyboardShortcuts } from "@/lib/hooks/useKeyboardShortcuts";
-import { useEventContext } from "@/lib/hooks/useEventContext";
+import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import {
   canMutateShifts,
   canShowSwapPanel,
-} from "@/lib/services/event-status-permissions";
+} from "@/lib/domain/event-status";
 import {
   getNextStatus,
   getPreviousStatus,
 } from "@/lib/validations/event-transition";
-import { getShiftsCacheKey } from "@/lib/cache/utils";
-import { invalidateEventCache } from "@/lib/cache/invalidateEventCache";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import {
+  getShiftsCacheKey,
+  invalidateEventCache,
+} from "@/lib/cache/invalidateEventCache";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { deriveLanesFromTemplates } from "@/lib/types/lane";
 import { getShiftDisplayInfo } from "@/lib/utils/shift-display";
-import { ShiftType, ShiftPriority, Role } from "@prisma/client";
+import { getShiftLabel } from "@/lib/domain/shift-label";
+import type { Role } from "@prisma/client";
 import { format } from "date-fns";
+import { formatLongDate, formatTime } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
 import type { LaneCalendarCanvasHandle } from "@/components/features/LaneCalendar/LaneCalendarCanvas";
+import type { MarkerLike } from "@/components/features/LaneCalendar/hooks/useMarkerNodes";
+import { AddMarkerPill } from "@/components/features/LaneCalendar/AddMarkerPill";
+import { Pill } from "@/components/ui/Pill";
 
 // ssr:false prevents Next.js from server-rendering React Flow, which uses
 // browser-only APIs (ResizeObserver, window) unavailable in the Node.js runtime.
@@ -62,16 +69,14 @@ import { SwapRequestsPanel } from "@/components/features/SwapRequestsPanel/SwapR
 
 interface Shift {
   id: string;
-  type: ShiftType;
   templateId?: string | null;
   startTime: string;
   endTime: string;
   durationMinutes: number;
-  priority: ShiftPriority;
   desirabilityScore: number;
   capacity: number;
-  eventId: string;
-  event: { id: string; name: string };
+  environmentId: string;
+  environment: { id: string; name: string };
   template?: { id: string; name: string; color?: string } | null;
   requiredRoles: { role: Role; count: number }[];
   assignments?: Array<{ id: string; teamMember?: { alias: string } }>;
@@ -81,22 +86,24 @@ export default function ShiftsPage() {
   const toast = useToast();
   const calendarRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<LaneCalendarCanvasHandle>(null);
-  const { selectedEventId, selectedEvent, refreshEvents } =
-    useEventContext(true);
-  const shiftMutationLocked = selectedEvent
+  const { selectedEnvironmentId, selectedEnvironment, refreshEnvironments } =
+    useEnvironmentContext();
+  const shiftMutationLocked = selectedEnvironment
     ? !canMutateShifts(
-        selectedEvent.status as import("@prisma/client").EventStatus,
+        selectedEnvironment.status as import("@prisma/client").EnvironmentStatus,
       )
     : false;
 
   const eventStartDate = useMemo(
-    () => (selectedEvent ? new Date(selectedEvent.startDate) : null),
-    [selectedEvent?.startDate],
+    () => (selectedEnvironment ? new Date(selectedEnvironment.startDate) : null),
+    [selectedEnvironment?.startDate],
   );
   const eventEndDate = useMemo(
-    () => (selectedEvent ? new Date(selectedEvent.endDate) : null),
-    [selectedEvent?.endDate],
+    () => (selectedEnvironment ? new Date(selectedEnvironment.endDate) : null),
+    [selectedEnvironment?.endDate],
   );
+
+  const [pendingTransitionStatus, setPendingTransitionStatus] = useState<string | null>(null);
 
   const STATUS_ACTION_LABELS: Record<
     string,
@@ -108,30 +115,31 @@ export default function ShiftsPage() {
     COMPLETED: { label: "Mark Complete", icon: Archive },
   };
 
-  const handleTransition = async (targetStatus: string) => {
-    if (!selectedEventId) return;
-    const label = STATUS_ACTION_LABELS[targetStatus]?.label || targetStatus;
-    if (
-      !confirm(
-        `Are you sure you want to ${label.toLowerCase()}? This will change the event workflow state.`,
-      )
-    )
-      return;
+  const handleTransition = (targetStatus: string) => {
+    if (!selectedEnvironmentId) return;
+    setPendingTransitionStatus(targetStatus);
+  };
 
-    const res = await fetch(`/api/events/${selectedEventId}/transition`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetStatus }),
-    });
+  const confirmTransition = async () => {
+    const targetStatus = pendingTransitionStatus;
+    if (!targetStatus || !selectedEnvironmentId) return;
+    setPendingTransitionStatus(null);
 
-    if (res.ok) {
+    try {
+      await apiFetch(`/api/environments/${selectedEnvironmentId}/transition`, {
+        method: "POST",
+        body: { targetStatus },
+      });
       toast.success(
-        `Event status changed to ${targetStatus.replace(/_/g, " ").toLowerCase()}`,
+        `Trade status changed to ${targetStatus.replace(/_/g, " ").toLowerCase()}`,
       );
-      refreshEvents();
-    } else {
-      const json = await res.json().catch(() => ({}));
-      toast.error(json.error || json.message || "Failed to change status");
+      refreshEnvironments();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiRequestError
+          ? err.message || "Failed to change status"
+          : "Failed to change status",
+      );
     }
   };
 
@@ -154,24 +162,22 @@ export default function ShiftsPage() {
     isLoading: false,
   });
   const [formData, setFormData] = useState({
-    eventId: "",
+    environmentId: "",
     templateId: "",
-    type: "MOBILE_TEAM" as ShiftType,
     startTime: "",
     endTime: "",
     durationMinutes: 360,
-    priority: "CORE" as ShiftPriority,
     desirabilityScore: 3,
     capacity: 2,
     requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
   });
 
-  // Sync formData.eventId with header event selection
+  // Sync formData.environmentId with header event selection
   useEffect(() => {
-    if (selectedEventId) {
-      setFormData((prev) => ({ ...prev, eventId: selectedEventId }));
+    if (selectedEnvironmentId) {
+      setFormData((prev) => ({ ...prev, environmentId: selectedEnvironmentId }));
     }
-  }, [selectedEventId]);
+  }, [selectedEnvironmentId]);
 
   // Use cache for shifts
   const {
@@ -180,51 +186,59 @@ export default function ShiftsPage() {
     error: shiftsError,
     refetch: refetchShifts,
   } = useCache<Shift[]>({
-    key: selectedEventId ? getShiftsCacheKey(selectedEventId) : "shifts-none",
+    key: selectedEnvironmentId ? getShiftsCacheKey(selectedEnvironmentId) : "shifts-none",
     fetchFn: async () => {
-      if (!selectedEventId) return [];
-      const res = await fetch(`/api/shifts?eventId=${selectedEventId}`);
-      if (!res.ok) {
-        let errorMessage = "Failed to fetch shifts";
-        try {
-          const errorData = await res.json();
-          errorMessage = errorData.message || errorData.error || errorMessage;
-        } catch {
-          errorMessage = `${errorMessage}: ${res.status} ${res.statusText}`;
-        }
-        throw new Error(errorMessage);
-      }
-      const json = await res.json();
-      return unwrapApiResponse<Shift[]>(json);
+      if (!selectedEnvironmentId) return [];
+      return await apiGet<Shift[]>(`/api/shifts?environmentId=${selectedEnvironmentId}`);
     },
-    enabled: !!selectedEventId,
+    enabled: !!selectedEnvironmentId,
   });
+
+  const {
+    data: cachedMarkers,
+    refetch: refetchMarkers,
+  } = useCache<MarkerLike[]>({
+    key: selectedEnvironmentId ? `markers-${selectedEnvironmentId}` : "markers-none",
+    fetchFn: async () => {
+      if (!selectedEnvironmentId) return [];
+      try {
+        return await apiGet<MarkerLike[]>(`/api/markers?environmentId=${selectedEnvironmentId}`);
+      } catch {
+        return [];
+      }
+    },
+    enabled: !!selectedEnvironmentId,
+  });
+  const markers = Array.isArray(cachedMarkers) ? cachedMarkers : [];
 
   const handleShiftCreated = useCallback(() => {
     refetchShifts();
-  }, [refetchShifts]);
+    refetchMarkers();
+  }, [refetchShifts, refetchMarkers]);
 
   const handleShiftUpdated = useCallback(() => {
     refetchShifts();
-  }, [refetchShifts]);
+    refetchMarkers();
+  }, [refetchShifts, refetchMarkers]);
 
   // Fetch templates for the selected event to derive lanes
   const { data: eventTemplates } = useCache<any[]>({
-    key: selectedEventId
-      ? `event-templates-${selectedEventId}`
+    key: selectedEnvironmentId
+      ? `event-templates-${selectedEnvironmentId}`
       : "event-templates-none",
     fetchFn: async () => {
-      if (!selectedEventId) return [];
-      const res = await fetch(`/api/events/${selectedEventId}/templates`);
-      if (!res.ok) return [];
-      const json = await res.json();
-      const result = unwrapApiResponse<{
-        assigned: any[];
-        eventSpecific?: any[];
-      }>(json);
-      return [...(result?.assigned || []), ...(result?.eventSpecific || [])];
+      if (!selectedEnvironmentId) return [];
+      try {
+        const result = await apiGet<{
+          assigned?: any[];
+          eventSpecific?: any[];
+        }>(`/api/environments/${selectedEnvironmentId}/templates`);
+        return [...(result?.assigned || []), ...(result?.eventSpecific || [])];
+      } catch {
+        return [];
+      }
     },
-    enabled: !!selectedEventId,
+    enabled: !!selectedEnvironmentId,
   });
 
   // Derive lanes from templates
@@ -280,7 +294,6 @@ export default function ShiftsPage() {
     setFormData((prev) => ({
       ...prev,
       templateId: template.id,
-      type: template.type as ShiftType,
       desirabilityScore: template.desirabilityScore ?? prev.desirabilityScore,
       capacity: template.capacity ?? prev.capacity,
       durationMinutes: template.durationMinutes ?? prev.durationMinutes,
@@ -308,8 +321,8 @@ export default function ShiftsPage() {
   function validateForm(): boolean {
     const errors: Record<string, string> = {};
 
-    if (!formData.eventId) {
-      errors.eventId = "Please select an event";
+    if (!formData.environmentId) {
+      errors.environmentId = "Please select a trade";
     }
 
     if (eventTemplates && eventTemplates.length > 0 && !formData.templateId) {
@@ -347,8 +360,8 @@ export default function ShiftsPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!selectedEventId) {
-      toast.error("Please select an event first (use the menu on mobile)");
+    if (!selectedEnvironmentId) {
+      toast.error("Please select a trade first (use the menu on mobile)");
       return;
     }
 
@@ -376,53 +389,47 @@ export default function ShiftsPage() {
     };
 
     try {
-      const res = await fetch("/api/shifts", {
+      await apiFetch("/api/shifts", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: payload,
       });
-
-      if (res.ok) {
-        toast.success("Shift created successfully");
-        setShowForm(false);
-        setFormErrors({});
-        // Notify schedule page to refresh
-        window.dispatchEvent(new CustomEvent("shiftaware:refresh-schedule"));
-        if (selectedEventId) {
-          invalidateEventCache(selectedEventId, "shifts", "assignments");
-        }
-        // Reset form
-        setFormData({
-          eventId: selectedEventId || "",
-          templateId: "",
-          type: "MOBILE_TEAM" as ShiftType,
-          startTime: "",
-          endTime: "",
-          durationMinutes: 360,
-          priority: "CORE" as ShiftPriority,
-          desirabilityScore: 3,
-          capacity: 2,
-          requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
-        });
-      } else {
-        const errorData = await res.json();
-        let errorMessage = errorData.error || "Failed to create shift";
+      toast.success("Shift created successfully");
+      setShowForm(false);
+      setFormErrors({});
+      // Notify schedule page to refresh
+      window.dispatchEvent(new CustomEvent("shiftaware:refresh-schedule"));
+      if (selectedEnvironmentId) {
+        invalidateEventCache(selectedEnvironmentId, "shifts", "assignments");
+      }
+      // Reset form
+      setFormData({
+        environmentId: selectedEnvironmentId || "",
+        templateId: "",
+        startTime: "",
+        endTime: "",
+        durationMinutes: 360,
+        desirabilityScore: 3,
+        capacity: 2,
+        requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
+      });
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
+        let errorMessage = error.message || "Failed to create shift";
 
         // Parse Zod validation errors
-        if (errorData.details && Array.isArray(errorData.details)) {
-          const issues = errorData.details
+        if (error.details && Array.isArray(error.details)) {
+          const issues = error.details
             .map((issue: { path?: string | string[]; message?: string }) => {
               const path = Array.isArray(issue.path)
                 ? issue.path.join(".")
                 : issue.path || "unknown";
               // Map common field names to user-friendly labels
               const fieldMap: Record<string, string> = {
-                eventId: "Event",
+                environmentId: "Trade",
                 startTime: "Start Time",
                 endTime: "End Time",
                 durationMinutes: "Duration",
-                type: "Shift Type",
-                priority: "Priority",
+                templateId: "Template",
                 capacity: "Capacity",
                 requiredRoles: "Required Roles",
               };
@@ -431,15 +438,13 @@ export default function ShiftsPage() {
             })
             .join(", ");
           errorMessage = `Validation error: ${issues}`;
-        } else if (errorData.message) {
-          errorMessage = errorData.message;
         }
 
         toast.error(errorMessage);
+      } else {
+        console.error("Failed to create shift:", error);
+        toast.error("Failed to create shift. Please try again.");
       }
-    } catch (error) {
-      console.error("Failed to create shift:", error);
-      toast.error("Failed to create shift. Please try again.");
     }
   }
 
@@ -450,7 +455,7 @@ export default function ShiftsPage() {
     setDeleteDialog({
       isOpen: true,
       shiftId,
-      shiftName: `${shift.template?.name ?? shift.type.replace("_", " ")} - ${shift.event.name}`,
+      shiftName: `${getShiftLabel(shift)} - ${shift.environment.name}`,
       isLoading: false,
     });
   }
@@ -461,30 +466,26 @@ export default function ShiftsPage() {
     setDeleteDialog((prev) => ({ ...prev, isLoading: true }));
 
     try {
-      const res = await fetch(`/api/shifts/${deleteDialog.shiftId}`, {
+      await apiFetch(`/api/shifts/${deleteDialog.shiftId}`, {
         method: "DELETE",
       });
-
-      if (res.ok) {
-        toast.success("Shift deleted successfully");
-        if (selectedEventId) {
-          invalidateEventCache(selectedEventId, "shifts", "assignments");
-        }
-        setDeleteDialog({
-          isOpen: false,
-          shiftId: null,
-          shiftName: "",
-          isLoading: false,
-        });
-      } else {
-        const errorData = await res.json();
-        const errorMessage = errorData.error || "Failed to delete shift";
-        toast.error(errorMessage);
-        setDeleteDialog((prev) => ({ ...prev, isLoading: false }));
+      toast.success("Shift deleted successfully");
+      if (selectedEnvironmentId) {
+        invalidateEventCache(selectedEnvironmentId, "shifts", "assignments");
       }
+      setDeleteDialog({
+        isOpen: false,
+        shiftId: null,
+        shiftName: "",
+        isLoading: false,
+      });
     } catch (error) {
-      console.error("Failed to delete shift:", error);
-      toast.error("Failed to delete shift. Please try again.");
+      if (error instanceof ApiRequestError) {
+        toast.error(error.message || "Failed to delete shift");
+      } else {
+        console.error("Failed to delete shift:", error);
+        toast.error("Failed to delete shift. Please try again.");
+      }
       setDeleteDialog((prev) => ({ ...prev, isLoading: false }));
     }
   }
@@ -500,7 +501,7 @@ export default function ShiftsPage() {
       return;
     }
     const link = document.createElement("a");
-    link.download = `schedule-${selectedEvent?.name ?? "export"}.png`;
+    link.download = `schedule-${selectedEnvironment?.name ?? "export"}.png`;
     link.href = dataUrl;
     link.click();
   }
@@ -529,8 +530,8 @@ export default function ShiftsPage() {
           .map(
             (s: any) => `
           <tr>
-            <td>${s.template?.name || s.type || "—"}</td>
-            <td>${format(new Date(s.startTime), "HH:mm")} – ${format(new Date(s.endTime), "HH:mm")}</td>
+            <td>${getShiftLabel(s)}</td>
+            <td>${formatTime(s.startTime)} – ${formatTime(s.endTime)}</td>
             <td>${s.assignments?.map((a: any) => a.teamMember?.alias).join(", ") || "—"}</td>
             <td>${s.assignments?.length || 0}/${s.capacity}</td>
           </tr>
@@ -539,7 +540,7 @@ export default function ShiftsPage() {
           .join("");
 
         return `
-        <h2>${format(new Date(day), "EEEE, d MMMM yyyy")}</h2>
+        <h2>${formatLongDate(day)}</h2>
         <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%">
           <thead><tr><th>Shift</th><th>Time</th><th>Assigned</th><th>Capacity</th></tr></thead>
           <tbody>${rows}</tbody>
@@ -553,7 +554,7 @@ export default function ShiftsPage() {
       printWindow.document.write(`
       <html><head><title>Schedule Export</title>
       <style>body{font-family:sans-serif;padding:20px}table{margin-bottom:20px}th{background:#f3f4f6}</style>
-      </head><body><h1>Schedule: ${selectedEvent?.name ?? "Export"}</h1>${html}</body></html>
+      </head><body><h1>Schedule: ${selectedEnvironment?.name ?? "Export"}</h1>${html}</body></html>
     `);
       printWindow.document.close();
       printWindow.print();
@@ -590,19 +591,6 @@ export default function ShiftsPage() {
     );
   }
 
-  const getShiftTypeColor = (type: ShiftType) => {
-    switch (type) {
-      case "MOBILE_TEAM":
-        return "bg-blue-500";
-      case "STATIONARY":
-        return "bg-success-500";
-      case "SUPER":
-        return "bg-accent-500";
-      default:
-        return "bg-gray-400";
-    }
-  };
-
   return (
     <>
       <ConfirmDialog
@@ -625,6 +613,23 @@ export default function ShiftsPage() {
         variant="destructive"
         isLoading={deleteDialog.isLoading}
       />
+      <ConfirmDialog
+        isOpen={pendingTransitionStatus !== null}
+        onClose={() => setPendingTransitionStatus(null)}
+        onConfirm={confirmTransition}
+        title={
+          pendingTransitionStatus
+            ? STATUS_ACTION_LABELS[pendingTransitionStatus]?.label || pendingTransitionStatus
+            : ""
+        }
+        message={
+          pendingTransitionStatus
+            ? `Are you sure you want to ${(STATUS_ACTION_LABELS[pendingTransitionStatus]?.label || pendingTransitionStatus).toLowerCase()}? This will change the trade workflow state.`
+            : ""
+        }
+        confirmText="Confirm"
+        variant="default"
+      />
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -632,22 +637,22 @@ export default function ShiftsPage() {
               Shift Configuration
             </h1>
             <p className="text-gray-500 font-medium">
-              Define and manage event shift requirements
+              Define and manage trade shift requirements
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-3 min-w-0">
-              {!selectedEventId && (
+              {!selectedEnvironmentId && (
                 <span className="text-sm text-amber-600 bg-amber-50 px-4 py-2 rounded-lg shrink-0">
-                  Select an event (header or menu)
+                  Select a trade (header or menu)
                 </span>
               )}
-              {selectedEvent && (
+              {selectedEnvironment && (
                 <span
                   className="text-sm font-bold text-gray-700 truncate max-w-[280px]"
-                  title={selectedEvent.name}
+                  title={selectedEnvironment.name}
                 >
-                  {selectedEvent.name}
+                  {selectedEnvironment.name}
                 </span>
               )}
               <div className="bg-gray-100 rounded-xl p-1 flex shrink-0">
@@ -707,10 +712,10 @@ export default function ShiftsPage() {
                   </Button>
                 </Popover>
               </div>
-              {selectedEvent &&
+              {selectedEnvironment &&
                 (() => {
-                  const nextStatus = getNextStatus(selectedEvent.status);
-                  const prevStatus = getPreviousStatus(selectedEvent.status);
+                  const nextStatus = getNextStatus(selectedEnvironment.status);
+                  const prevStatus = getPreviousStatus(selectedEnvironment.status);
                   const action = nextStatus
                     ? STATUS_ACTION_LABELS[nextStatus]
                     : null;
@@ -719,7 +724,7 @@ export default function ShiftsPage() {
                   return (
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-gray-100 text-gray-600 capitalize">
-                        {selectedEvent.status.replace(/_/g, " ").toLowerCase()}
+                        {selectedEnvironment.status.replace(/_/g, " ").toLowerCase()}
                       </span>
                       {action && nextStatus && (
                         <Button
@@ -766,15 +771,18 @@ export default function ShiftsPage() {
         {viewMode === "calendar" ? (
           <div className="space-y-2">
             {/* Template palette — above canvas, horizontal */}
-            <TemplatePalette
-              eventId={selectedEventId ?? undefined}
-              layout="horizontal"
-            />
+            <div className="flex items-center gap-2">
+              <TemplatePalette
+                environmentId={selectedEnvironmentId ?? undefined}
+                layout="horizontal"
+              />
+              {!shiftMutationLocked && <AddMarkerPill />}
+            </div>
 
             {/* Canvas row: canvas + optional shift details panel */}
             <div
               className="flex flex-col lg:flex-row gap-0 rounded-xl shadow-sm overflow-hidden"
-              data-event-status={selectedEvent?.status}
+              data-event-status={selectedEnvironment?.status}
               style={{
                 backgroundColor: "var(--status-bg)",
                 transition: "background-color 500ms",
@@ -782,42 +790,45 @@ export default function ShiftsPage() {
             >
               {/* Canvas container */}
               <div ref={calendarRef} className="flex-1 min-w-0 relative">
-                {!selectedEvent ? (
+                {!selectedEnvironment ? (
                   <div className="p-12 text-center text-gray-400">
                     <Calendar className="w-12 h-12 mx-auto mb-4 opacity-50" />
                     <p className="font-medium">
-                      Select an event to view the calendar
+                      Select a trade to view the calendar
                     </p>
                   </div>
                 ) : (
                   <LaneCalendarCanvas
                     ref={canvasRef}
                     shifts={shifts}
+                    markers={markers}
                     lanes={derivedLanes}
                     eventStart={eventStartDate}
                     eventEnd={eventEndDate}
-                    eventId={selectedEventId}
+                    environmentId={selectedEnvironmentId}
                     onShiftSelected={setSelectedShiftId}
                     onShiftCreated={handleShiftCreated}
                     onShiftUpdated={handleShiftUpdated}
                     shiftMutationLocked={shiftMutationLocked}
+                    topRightOverlay={
+                      hasSwapRequests &&
+                      selectedEnvironmentId &&
+                      selectedEnvironment &&
+                      canShowSwapPanel(
+                        selectedEnvironment.status as import("@prisma/client").EnvironmentStatus,
+                      ) ? (
+                        <Pill
+                          tone="amber"
+                          onClick={() => setSwapDrawerOpen(true)}
+                          className="lg:hidden"
+                        >
+                          ⇄ {swapCount} swaps pending{" "}
+                          <span className="text-[10px]">↑</span>
+                        </Pill>
+                      ) : undefined
+                    }
                   />
                 )}
-                {/* Mobile swap badge — hidden on desktop via lg:hidden */}
-                {hasSwapRequests &&
-                  selectedEventId &&
-                  selectedEvent &&
-                  canShowSwapPanel(
-                    selectedEvent.status as import("@prisma/client").EventStatus,
-                  ) && (
-                    <button
-                      onClick={() => setSwapDrawerOpen(true)}
-                      className="lg:hidden absolute top-3 right-3 z-20 flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-800 rounded-full px-3 py-1.5 text-xs font-bold shadow-sm"
-                    >
-                      ⇄ {swapCount} swaps pending{" "}
-                      <span className="text-[10px]">↑</span>
-                    </button>
-                  )}
               </div>
 
               {/* Shift properties panel — beside canvas when shift is selected */}
@@ -825,20 +836,20 @@ export default function ShiftsPage() {
                 <div className="w-full lg:w-80 lg:flex-shrink-0 border-l border-gray-200 overflow-y-auto bg-[var(--glass-bg)] backdrop-blur-[var(--glass-blur)]">
                   <ShiftPropertiesPanel
                     shiftId={selectedShiftId}
-                    eventStatus={selectedEvent?.status}
+                    eventStatus={selectedEnvironment?.status}
                     onClose={() => setSelectedShiftId(null)}
                     onUpdated={handleShiftUpdated}
                   />
                 </div>
               )}
               {/* Swap Requests panel — shown in calendar view when no shift is selected */}
-              {!selectedShiftId && !showForm && selectedEventId && (
+              {!selectedShiftId && !showForm && selectedEnvironmentId && (
                 <div
                   className={cn(
                     "hidden lg:flex flex-shrink-0 bg-[var(--glass-bg)] backdrop-blur-[var(--glass-blur)] transition-[width,padding] duration-300 ease-in-out",
-                    selectedEvent &&
+                    selectedEnvironment &&
                       canShowSwapPanel(
-                        selectedEvent.status as import("@prisma/client").EventStatus,
+                        selectedEnvironment.status as import("@prisma/client").EnvironmentStatus,
                       ) &&
                       hasSwapRequests
                       ? "w-80 p-4 overflow-y-auto border-l border-gray-200"
@@ -846,10 +857,10 @@ export default function ShiftsPage() {
                   )}
                 >
                   <SwapRequestsPanel
-                    eventId={selectedEventId}
+                    environmentId={selectedEnvironmentId}
                     eventStatus={
-                      selectedEvent?.status as
-                        | import("@prisma/client").EventStatus
+                      selectedEnvironment?.status as
+                        | import("@prisma/client").EnvironmentStatus
                         | undefined
                     }
                     onHasRequests={(has, count) => {
@@ -862,9 +873,9 @@ export default function ShiftsPage() {
               )}
               {/* Create shift form panel — when showForm in calendar view */}
               {showForm &&
-                selectedEvent &&
+                selectedEnvironment &&
                 canMutateShifts(
-                  selectedEvent.status as import("@prisma/client").EventStatus,
+                  selectedEnvironment.status as import("@prisma/client").EnvironmentStatus,
                 ) && (
                   <div className="w-96 flex-shrink-0 border-l border-gray-200 overflow-y-auto bg-white p-6">
                     <h2 className="text-xl font-black text-gray-900 mb-6 flex items-center gap-2">
@@ -876,8 +887,8 @@ export default function ShiftsPage() {
                       aria-label="Create new shift form"
                     >
                       <div className="text-sm font-medium text-gray-700 bg-gray-50 px-4 py-3 rounded-lg">
-                        Event:{" "}
-                        <span className="font-bold">{selectedEvent.name}</span>
+                        Trade:{" "}
+                        <span className="font-bold">{selectedEnvironment.name}</span>
                       </div>
                       {eventTemplates && eventTemplates.length > 0 ? (
                         <Select
@@ -895,23 +906,7 @@ export default function ShiftsPage() {
                             </option>
                           ))}
                         </Select>
-                      ) : (
-                        <Select
-                          label="Shift Type"
-                          value={formData.type}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              type: e.target.value as ShiftType,
-                            })
-                          }
-                          className="bg-gray-50 border-gray-100 font-medium"
-                        >
-                          <option value="MOBILE_TEAM">Mobile Team</option>
-                          <option value="STATIONARY">Stationary</option>
-                          <option value="SUPER">SUPER</option>
-                        </Select>
-                      )}
+                      ) : null}
                       <DateTimePicker
                         label="Start Date & Time"
                         value={formData.startTime}
@@ -993,7 +988,7 @@ export default function ShiftsPage() {
             </div>
 
             {/* Shift stats bar — below canvas */}
-            {selectedEvent && shifts.length > 0 && (
+            {selectedEnvironment && shifts.length > 0 && (
               <div className="flex flex-wrap items-center gap-4 px-4 py-2 bg-white rounded-lg border border-gray-100 text-xs text-gray-600">
                 <span className="text-gray-400 font-medium uppercase tracking-widest text-[10px]">
                   Coverage
@@ -1056,10 +1051,10 @@ export default function ShiftsPage() {
                 </div>
                 <div className="max-h-[60vh] overflow-y-auto px-4 pb-6">
                   <SwapRequestsPanel
-                    eventId={selectedEventId}
+                    environmentId={selectedEnvironmentId}
                     eventStatus={
-                      selectedEvent?.status as
-                        | import("@prisma/client").EventStatus
+                      selectedEnvironment?.status as
+                        | import("@prisma/client").EnvironmentStatus
                         | undefined
                     }
                     onRefresh={() => {
@@ -1084,10 +1079,8 @@ export default function ShiftsPage() {
                     >
                       <div className="flex flex-col md:flex-row">
                         <div
-                          className={cn(
-                            "w-2 md:w-3 shrink-0",
-                            getShiftTypeColor(shift.type),
-                          )}
+                          className="w-2 md:w-3 shrink-0"
+                          style={{ backgroundColor: info.color }}
                         />
                         <div className="flex-1 p-6">
                           <div className="flex items-start justify-between mb-4">
@@ -1099,7 +1092,7 @@ export default function ShiftsPage() {
                               </div>
                               <p className="text-sm text-gray-400 font-bold uppercase tracking-tighter flex items-center gap-1.5">
                                 <Tag className="w-3.5 h-3.5" />{" "}
-                                {shift.event.name}
+                                {shift.environment.name}
                               </p>
                             </div>
                             <div className="flex items-center gap-3">
@@ -1111,11 +1104,6 @@ export default function ShiftsPage() {
                                 Capacity
                               </p>
                             </div> */}
-                              {/* <ShiftCardActions
-                              shiftId={shift.id}
-                              onDelete={() => handleDeleteShift(shift.id)}
-                            />
-                             */}
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1237,14 +1225,14 @@ export default function ShiftsPage() {
                     className="space-y-5"
                     aria-label="Create new shift form"
                   >
-                    {selectedEvent ? (
+                    {selectedEnvironment ? (
                       <div className="text-sm font-medium text-gray-700 bg-gray-50 px-4 py-3 rounded-lg">
-                        Event:{" "}
-                        <span className="font-bold">{selectedEvent.name}</span>
+                        Trade:{" "}
+                        <span className="font-bold">{selectedEnvironment.name}</span>
                       </div>
                     ) : (
                       <div className="text-sm text-amber-600 bg-amber-50 px-4 py-3 rounded-lg">
-                        Select an event from the header first
+                        Select a trade from the header first
                       </div>
                     )}
 
@@ -1264,23 +1252,7 @@ export default function ShiftsPage() {
                           </option>
                         ))}
                       </Select>
-                    ) : (
-                      <Select
-                        label="Shift Type"
-                        value={formData.type}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            type: e.target.value as ShiftType,
-                          })
-                        }
-                        className="bg-gray-50 border-gray-100 font-medium"
-                      >
-                        <option value="MOBILE_TEAM">Mobile Team</option>
-                        <option value="STATIONARY">Stationary</option>
-                        <option value="SUPER">SUPER</option>
-                      </Select>
-                    )}
+                    ) : null}
 
                     <div className="grid grid-cols-1 gap-4">
                       <DateTimePicker
@@ -1424,15 +1396,15 @@ export default function ShiftsPage() {
                 <div className="space-y-6">
                   {/* Swap Requests — shown when no form is open, only in ASSIGNING and FINALIZED */}
                   {!showForm &&
-                    selectedEventId &&
-                    selectedEvent &&
+                    selectedEnvironmentId &&
+                    selectedEnvironment &&
                     canShowSwapPanel(
-                      selectedEvent.status as import("@prisma/client").EventStatus,
+                      selectedEnvironment.status as import("@prisma/client").EnvironmentStatus,
                     ) && (
                       <SwapRequestsPanel
-                        eventId={selectedEventId}
+                        environmentId={selectedEnvironmentId}
                         eventStatus={
-                          selectedEvent.status as import("@prisma/client").EventStatus
+                          selectedEnvironment.status as import("@prisma/client").EnvironmentStatus
                         }
                         onRefresh={refetchShifts}
                       />
@@ -1445,7 +1417,7 @@ export default function ShiftsPage() {
                       Configurable Slots
                     </h3>
                     <p className="text-sm text-primary-100 leading-relaxed opacity-90">
-                      Each shift defines its type, required capacity, and
+                      Each shift defines its template, required capacity, and
                       desirability. The algorithm uses the score to prioritize
                       popular or difficult slots.
                     </p>
@@ -1462,10 +1434,9 @@ export default function ShiftsPage() {
                           { name: string; color: string; count: number }
                         >();
                         for (const s of shifts) {
-                          const name =
-                            s.template?.name ?? s.type.replace(/_/g, " ");
+                          const name = getShiftLabel(s);
                           const color = s.template?.color ?? "#6b7280";
-                          const key = s.templateId ?? s.type;
+                          const key = s.templateId ?? "unassigned";
                           const entry = counts.get(key);
                           if (entry) {
                             entry.count++;

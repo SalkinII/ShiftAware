@@ -1,5 +1,6 @@
 import { TeamMember, Shift, Assignment } from "@prisma/client";
 import { AssignmentState, ConstraintViolation } from "./types";
+import { getShiftLabel } from "@/lib/domain/shift-label";
 
 export function validateShiftOverlap(
   shift1: Shift,
@@ -25,33 +26,14 @@ export function validateShiftOverlap(
 export function validateMinimumShifts(
   memberId: string,
   state: AssignmentState,
-  coreShifts: Shift[],
-  minShifts: number = 2,
+  minShifts: number,
 ): ConstraintViolation | null {
-  const memberShiftIds = state.memberShifts.get(memberId) || [];
+  const count = (state.memberShifts.get(memberId) || []).length;
 
-  // If no core shifts defined, check total shifts
-  if (coreShifts.length === 0) {
-    if (memberShiftIds.length < minShifts) {
-      return {
-        type: "MINIMUM_SHIFTS",
-        message: `Member has ${memberShiftIds.length} shifts, minimum is ${minShifts}`,
-        severity: "hard",
-      };
-    }
-    return null;
-  }
-
-  // Otherwise check core shifts specifically
-  const coreShiftIds = new Set(coreShifts.map((s) => s.id));
-  const coreShiftCount = memberShiftIds.filter((id) =>
-    coreShiftIds.has(id),
-  ).length;
-
-  if (coreShiftCount < minShifts) {
+  if (count < minShifts) {
     return {
       type: "MINIMUM_SHIFTS",
-      message: `Member has ${coreShiftCount} core shifts, minimum is ${minShifts}`,
+      message: `Member has ${count} shifts, minimum is ${minShifts}`,
       severity: "hard",
     };
   }
@@ -136,7 +118,10 @@ export function validateNoOverlaps(
   allShifts: Map<string, Shift>,
   minRestMs: number = 15 * 60 * 1000,
 ): ConstraintViolation | null {
-  const memberShiftIds = state.memberShifts.get(memberId) || [];
+  const memberShiftIds = [
+    ...(state.memberShifts.get(memberId) || []),
+    ...(state.crossEventShifts?.get(memberId) || []),
+  ];
 
   for (const existingShiftId of memberShiftIds) {
     const existingShift = allShifts.get(existingShiftId);
@@ -157,6 +142,7 @@ export function validateNoOverlaps(
           ? "Shift overlaps with existing assignment"
           : `Insufficient rest period between shifts (required: ${Math.round(minRestMs / 3600000)}h)`,
         severity: "hard",
+        conflictingShiftId: existingShiftId,
       };
     }
   }
@@ -167,7 +153,7 @@ export function validateNoOverlaps(
 export function validateRestPeriod(
   memberId: string,
   state: AssignmentState,
-  allShifts: Map<string, Shift>,
+  allShifts: Map<string, Shift & { template?: { name: string } | null }>,
   minRestMs: number,
 ): ConstraintViolation[] {
   const memberShiftIds = state.memberShifts.get(memberId) || [];
@@ -175,7 +161,7 @@ export function validateRestPeriod(
 
   const shifts = memberShiftIds
     .map((id) => allShifts.get(id))
-    .filter((s): s is Shift => s !== undefined)
+    .filter((s): s is NonNullable<typeof s> => s !== undefined)
     .sort(
       (a, b) =>
         new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
@@ -193,7 +179,7 @@ export function validateRestPeriod(
         d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
       violations.push({
         type: "REST_PERIOD",
-        message: `${s1.type} (ends ${fmt(new Date(s1.endTime))}) → ${s2.type} (starts ${fmt(new Date(s2.startTime))}): ${Math.round(gap / 3600000)}h gap, ${Math.round(minRestMs / 3600000)}h required`,
+        message: `${getShiftLabel(s1)} (ends ${fmt(new Date(s1.endTime))}) → ${getShiftLabel(s2)} (starts ${fmt(new Date(s2.startTime))}): ${Math.round(gap / 3600000)}h gap, ${Math.round(minRestMs / 3600000)}h required`,
         severity: "hard",
       });
     }

@@ -1,41 +1,34 @@
-import { isAuthenticated } from "@/lib/auth";
+import { withAccess } from "@/lib/api/withAccess";
 import { prisma } from "@/lib/db";
+import { lockEnvironmentForBookingWrite } from "@/lib/repositories/environment-lock";
 import {
   AuditAction,
   EntityType,
   Prisma,
   AuditLog,
-  ExperienceLevel,
   Role,
-  ShiftType,
-  ShiftPriority,
   AssignmentType,
 } from "@prisma/client";
 import {
   createErrorResponse,
   createSuccessResponse,
-  createUnauthorizedResponse,
   createNotFoundResponse,
   createConflictResponse,
 } from "@/lib/api-errors";
-
 // Type definitions for rollback data
 type TeamMemberBeforeAfter = {
   alias?: string;
   avatarId?: string;
-  experienceLevel?: ExperienceLevel | string;
   genderRole?: string;
   capabilities?: Role[] | string[];
   isActive?: boolean;
 };
 
 type ShiftBeforeAfter = {
-  eventId?: string;
-  type?: ShiftType | string;
+  environmentId?: string;
   startTime?: string | Date;
   endTime?: string | Date;
   durationMinutes?: number;
-  priority?: ShiftPriority | string;
   desirabilityScore?: number;
   capacity?: number;
   requiredRoles?: Array<{ role: Role | string; count: number }>;
@@ -59,30 +52,9 @@ type PreferenceBeforeAfter = {
 };
 
 // Type guard helpers
-function isValidExperienceLevel(value: unknown): value is ExperienceLevel {
-  return (
-    typeof value === "string" &&
-    Object.values(ExperienceLevel).includes(value as ExperienceLevel)
-  );
-}
-
 function isValidRole(value: unknown): value is Role {
   return (
     typeof value === "string" && Object.values(Role).includes(value as Role)
-  );
-}
-
-function isValidShiftType(value: unknown): value is ShiftType {
-  return (
-    typeof value === "string" &&
-    Object.values(ShiftType).includes(value as ShiftType)
-  );
-}
-
-function isValidShiftPriority(value: unknown): value is ShiftPriority {
-  return (
-    typeof value === "string" &&
-    Object.values(ShiftPriority).includes(value as ShiftPriority)
   );
 }
 
@@ -93,122 +65,112 @@ function isValidAssignmentType(value: unknown): value is AssignmentType {
   );
 }
 
-export async function POST(request: Request) {
-  try {
-    const authenticated = await isAuthenticated();
-    if (!authenticated) {
-      return createUnauthorizedResponse();
+export const POST = withAccess("global", () => "global", async (request: Request) => {
+  const body = await request.json();
+  const { auditLogId } = body;
+
+  if (!auditLogId) {
+    return createErrorResponse(
+      new Error("auditLogId is required"),
+      "Missing audit log ID",
+      400,
+    );
+  }
+
+  // Fetch audit log entry
+  const auditLog = await prisma.auditLog.findUnique({
+    where: { id: auditLogId },
+  });
+
+  if (!auditLog) {
+    return createNotFoundResponse("Audit log entry");
+  }
+
+  // Prevent rolling back rollback entries (entries with reason containing "Rollback of")
+  if (auditLog.reason && auditLog.reason.includes("Rollback of")) {
+    return createConflictResponse(
+      "Cannot rollback a rollback action. Please rollback the original action instead.",
+    );
+  }
+
+  // Check if rollback is possible
+  const rollbackableActions: AuditAction[] = [
+    AuditAction.CREATE,
+    AuditAction.UPDATE,
+    AuditAction.DELETE,
+    AuditAction.MANUAL_SWAP,
+    AuditAction.PREFERENCE_SUBMIT, // Treated as CREATE for preferences
+  ];
+
+  if (!rollbackableActions.includes(auditLog.action)) {
+    return createConflictResponse(
+      `Cannot rollback ${auditLog.action} actions`,
+    );
+  }
+
+  // Check for subsequent changes (warn but allow)
+  const subsequentChanges = await prisma.auditLog.count({
+    where: {
+      entityType: auditLog.entityType,
+      entityId: auditLog.entityId,
+      createdAt: { gt: auditLog.createdAt },
+    },
+  });
+
+  // Execute rollback in transaction
+  const result = await prisma.$transaction(async (tx) => {
+    let rollbackResult: {
+      success: boolean;
+      message: string;
+      action: AuditAction;
+    };
+
+    switch (auditLog.entityType) {
+      case EntityType.TEAM_MEMBER:
+        rollbackResult = await rollbackTeamMember(tx, auditLog);
+        break;
+      case EntityType.SHIFT:
+        rollbackResult = await rollbackShift(tx, auditLog);
+        break;
+      case EntityType.ASSIGNMENT:
+        rollbackResult = await rollbackAssignment(tx, auditLog);
+        break;
+      case EntityType.PREFERENCE:
+        rollbackResult = await rollbackPreference(tx, auditLog);
+        break;
+      default:
+        throw new Error(`Unsupported entity type: ${auditLog.entityType}`);
     }
 
-    const body = await request.json();
-    const { auditLogId } = body;
-
-    if (!auditLogId) {
-      return createErrorResponse(
-        new Error("auditLogId is required"),
-        "Missing audit log ID",
-        400,
-      );
-    }
-
-    // Fetch audit log entry
-    const auditLog = await prisma.auditLog.findUnique({
-      where: { id: auditLogId },
-    });
-
-    if (!auditLog) {
-      return createNotFoundResponse("Audit log entry");
-    }
-
-    // Prevent rolling back rollback entries (entries with reason containing "Rollback of")
-    if (auditLog.reason && auditLog.reason.includes("Rollback of")) {
-      return createConflictResponse(
-        "Cannot rollback a rollback action. Please rollback the original action instead.",
-      );
-    }
-
-    // Check if rollback is possible
-    const rollbackableActions: AuditAction[] = [
-      AuditAction.CREATE,
-      AuditAction.UPDATE,
-      AuditAction.DELETE,
-      AuditAction.MANUAL_SWAP,
-      AuditAction.PREFERENCE_SUBMIT, // Treated as CREATE for preferences
-    ];
-
-    if (!rollbackableActions.includes(auditLog.action)) {
-      return createConflictResponse(
-        `Cannot rollback ${auditLog.action} actions`,
-      );
-    }
-
-    // Check for subsequent changes (warn but allow)
-    const subsequentChanges = await prisma.auditLog.count({
-      where: {
+    // Create audit log entry for rollback
+    await tx.auditLog.create({
+      data: {
+        userId: auditLog.userId,
+        action: AuditAction.UPDATE, // Use UPDATE to represent rollback
         entityType: auditLog.entityType,
         entityId: auditLog.entityId,
-        createdAt: { gt: auditLog.createdAt },
+        before: auditLog.after ? (auditLog.after as object) : undefined, // Current state
+        after: auditLog.before ? (auditLog.before as object) : undefined, // Rolled back state
+        reason: `Rollback of ${auditLog.action} action from ${auditLog.createdAt.toISOString()}`,
+        ipAddress: request.headers.get("x-forwarded-for") || undefined,
       },
     });
 
-    // Execute rollback in transaction
-    const result = await prisma.$transaction(async (tx) => {
-      let rollbackResult: {
-        success: boolean;
-        message: string;
-        action: AuditAction;
-      };
+    return {
+      ...rollbackResult,
+      subsequentChanges,
+    };
+  });
 
-      switch (auditLog.entityType) {
-        case EntityType.TEAM_MEMBER:
-          rollbackResult = await rollbackTeamMember(tx, auditLog);
-          break;
-        case EntityType.SHIFT:
-          rollbackResult = await rollbackShift(tx, auditLog);
-          break;
-        case EntityType.ASSIGNMENT:
-          rollbackResult = await rollbackAssignment(tx, auditLog);
-          break;
-        case EntityType.PREFERENCE:
-          rollbackResult = await rollbackPreference(tx, auditLog);
-          break;
-        default:
-          throw new Error(`Unsupported entity type: ${auditLog.entityType}`);
-      }
-
-      // Create audit log entry for rollback
-      await tx.auditLog.create({
-        data: {
-          userId: auditLog.userId,
-          action: AuditAction.UPDATE, // Use UPDATE to represent rollback
-          entityType: auditLog.entityType,
-          entityId: auditLog.entityId,
-          before: auditLog.after ? (auditLog.after as object) : undefined, // Current state
-          after: auditLog.before ? (auditLog.before as object) : undefined, // Rolled back state
-          reason: `Rollback of ${auditLog.action} action from ${auditLog.createdAt.toISOString()}`,
-          ipAddress: request.headers.get("x-forwarded-for") || undefined,
-        },
-      });
-
-      return {
-        ...rollbackResult,
-        subsequentChanges,
-      };
-    });
-
-    return createSuccessResponse({
-      success: true,
-      message: result.message,
-      rolledBackAction: auditLog.action,
-      entityType: auditLog.entityType,
-      entityId: auditLog.entityId,
-      subsequentChanges: result.subsequentChanges,
-    });
-  } catch (error) {
-    console.error("Rollback error:", error);
-    return createErrorResponse(error, "Failed to rollback action");
-  }
-}
+  return createSuccessResponse({
+    success: true,
+    message: result.message,
+    rolledBackAction: auditLog.action,
+    entityType: auditLog.entityType,
+    entityId: auditLog.entityId,
+    subsequentChanges: result.subsequentChanges,
+  });
+});
 
 // Rollback functions for each entity type
 
@@ -258,11 +220,6 @@ async function rollbackTeamMember(
         data: {
           alias: before.alias,
           avatarId: before.avatarId,
-          experienceLevel:
-            before.experienceLevel &&
-            isValidExperienceLevel(before.experienceLevel)
-              ? before.experienceLevel
-              : undefined,
           // genderRole removed from schema — now a dynamic attribute
           capabilities: before.capabilities
             ? (before.capabilities.filter((r): r is Role =>
@@ -350,7 +307,7 @@ async function rollbackShift(
       });
       return {
         success: true,
-        message: `Rolled back shift creation: ${createdShift.type}`,
+        message: `Rolled back shift creation: ${createdShift.id}`,
         action: AuditAction.DELETE,
       };
 
@@ -374,7 +331,7 @@ async function rollbackShift(
         const { requiredRoles: beforeRoles, ...beforeShiftData } = before;
 
         // Validate we have the required fields
-        if (!beforeShiftData.eventId || !beforeShiftData.type) {
+        if (!beforeShiftData.environmentId) {
           throw new Error(
             "Cannot rollback: shift was deleted and missing data to recreate it",
           );
@@ -393,10 +350,7 @@ async function rollbackShift(
         // Recreate the shift
         const recreatedShift = await tx.shift.create({
           data: {
-            eventId: beforeShiftData.eventId,
-            type: isValidShiftType(beforeShiftData.type)
-              ? beforeShiftData.type
-              : ShiftType.STATIONARY,
+            environmentId: beforeShiftData.environmentId,
             startTime:
               beforeShiftData.startTime instanceof Date
                 ? beforeShiftData.startTime
@@ -406,9 +360,6 @@ async function rollbackShift(
                 ? beforeShiftData.endTime
                 : new Date(beforeShiftData.endTime),
             durationMinutes: beforeShiftData.durationMinutes,
-            priority: isValidShiftPriority(beforeShiftData.priority)
-              ? beforeShiftData.priority
-              : ShiftPriority.CORE,
             desirabilityScore: beforeShiftData.desirabilityScore ?? 3,
             capacity: beforeShiftData.capacity,
           },
@@ -429,7 +380,7 @@ async function rollbackShift(
 
         return {
           success: true,
-          message: `Rolled back shift deletion: ${recreatedShift.type}`,
+          message: `Rolled back shift deletion: ${recreatedShift.id}`,
           action: AuditAction.CREATE,
         };
       }
@@ -439,8 +390,6 @@ async function rollbackShift(
       await tx.shift.update({
         where: { id: auditLog.entityId },
         data: {
-          ...(shiftData.type &&
-            isValidShiftType(shiftData.type) && { type: shiftData.type }),
           ...(shiftData.startTime && {
             startTime:
               shiftData.startTime instanceof Date
@@ -456,10 +405,6 @@ async function rollbackShift(
           ...(shiftData.durationMinutes !== undefined && {
             durationMinutes: shiftData.durationMinutes,
           }),
-          ...(shiftData.priority &&
-            isValidShiftPriority(shiftData.priority) && {
-              priority: shiftData.priority,
-            }),
           ...(shiftData.desirabilityScore !== undefined && {
             desirabilityScore: shiftData.desirabilityScore,
           }),
@@ -489,7 +434,7 @@ async function rollbackShift(
 
       return {
         success: true,
-        message: `Rolled back shift update: ${existingShift.type}`,
+        message: `Rolled back shift update: ${existingShift.id}`,
         action: AuditAction.UPDATE,
       };
 
@@ -503,8 +448,7 @@ async function rollbackShift(
 
       // Validate required fields
       if (
-        !deleteBeforeShiftData.eventId ||
-        !deleteBeforeShiftData.type ||
+        !deleteBeforeShiftData.environmentId ||
         !deleteBeforeShiftData.startTime ||
         !deleteBeforeShiftData.endTime ||
         !deleteBeforeShiftData.durationMinutes ||
@@ -516,10 +460,7 @@ async function rollbackShift(
       // Recreate shift (IDs are auto-generated, so we can't reuse the original ID)
       const recreatedShiftDelete = await tx.shift.create({
         data: {
-          eventId: deleteBeforeShiftData.eventId,
-          type: isValidShiftType(deleteBeforeShiftData.type)
-            ? deleteBeforeShiftData.type
-            : ShiftType.STATIONARY,
+          environmentId: deleteBeforeShiftData.environmentId,
           startTime:
             deleteBeforeShiftData.startTime instanceof Date
               ? deleteBeforeShiftData.startTime
@@ -529,9 +470,6 @@ async function rollbackShift(
               ? deleteBeforeShiftData.endTime
               : new Date(deleteBeforeShiftData.endTime),
           durationMinutes: deleteBeforeShiftData.durationMinutes,
-          priority: isValidShiftPriority(deleteBeforeShiftData.priority)
-            ? deleteBeforeShiftData.priority
-            : ShiftPriority.CORE,
           desirabilityScore: deleteBeforeShiftData.desirabilityScore ?? 3,
           capacity: deleteBeforeShiftData.capacity,
         },
@@ -552,7 +490,7 @@ async function rollbackShift(
 
       return {
         success: true,
-        message: `Rolled back shift deletion: ${recreatedShiftDelete.type}`,
+        message: `Rolled back shift deletion: ${recreatedShiftDelete.id}`,
         action: AuditAction.CREATE,
       };
 
@@ -569,6 +507,10 @@ async function rollbackAssignment(
 ): Promise<{ success: boolean; message: string; action: AuditAction }> {
   const before = auditLog.before as unknown as AssignmentBeforeAfter | null;
   const after = auditLog.after as unknown as AssignmentBeforeAfter | null;
+
+  // Lock the trade whose bookings the rollback writes, before reading or writing them
+  const environmentId = await environmentOfAssignmentRollback(tx, auditLog, before);
+  if (environmentId) await lockEnvironmentForBookingWrite(tx, environmentId);
 
   switch (auditLog.action) {
     case AuditAction.CREATE:
@@ -674,6 +616,25 @@ async function rollbackAssignment(
         `Unsupported action for assignment rollback: ${auditLog.action}`,
       );
   }
+}
+
+// The trade of the booking a rollback writes: the existing booking's for a CREATE or UPDATE,
+// the recorded shift's for a DELETE. Null when neither exists; the rollback then reports that itself.
+async function environmentOfAssignmentRollback(
+  tx: Prisma.TransactionClient,
+  auditLog: AuditLog,
+  before: AssignmentBeforeAfter | null,
+): Promise<string | null> {
+  if (auditLog.action === AuditAction.DELETE) {
+    if (!before?.shiftId) return null;
+    const shift = await tx.shift.findUnique({ where: { id: before.shiftId }, select: { environmentId: true } });
+    return shift?.environmentId ?? null;
+  }
+  const row = await tx.assignment.findUnique({
+    where: { id: auditLog.entityId },
+    select: { shift: { select: { environmentId: true } } },
+  });
+  return row?.shift.environmentId ?? null;
 }
 
 async function rollbackPreference(

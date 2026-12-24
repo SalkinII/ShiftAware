@@ -1,22 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Activity, Users, Zap } from "lucide-react";
+import { Activity, Users, UserCog, Zap } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
-import { useEventContext } from "@/lib/hooks/useEventContext";
+import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { DistributionSettings } from "./components/DistributionSettings";
 import { MemberListByEvent } from "./components/MemberListByEvent";
-import { AvailabilityHeatmap } from "@/components/features/AvailabilityHeatmap/AvailabilityHeatmap";
+import { MemberManagement } from "./components/MemberManagement";
+import { DistributionControlCenter } from "./components/distribution/DistributionControlCenter";
 
-type TabType = "members" | "allocation" | "heatmap";
+type TabType = "directory" | "members" | "allocation" | "heatmap";
 
 export default function TeamPage() {
-  const [activeTab, setActiveTab] = useState<TabType>("members");
-  const { selectedEventId, selectedEvent } = useEventContext(true);
+  const [activeTab, setActiveTab] = useState<TabType>("directory");
+  const { selectedEnvironmentId, selectedEnvironment } = useEnvironmentContext();
 
   const tabs = [
-    { id: "members" as TabType, label: "Team Members", icon: Users },
+    { id: "directory" as TabType, label: "Member Directory", icon: UserCog },
+    { id: "members" as TabType, label: "Trade Members", icon: Users },
     {
       id: "allocation" as TabType,
       label: "Allocation & Distribution",
@@ -62,18 +64,25 @@ export default function TeamPage() {
 
       {/* Tab Content */}
       <div className="py-6">
+        {activeTab === "directory" && <MemberManagement />}
+
         {activeTab === "members" && (
           <Card className="p-6">
-            {selectedEventId ? (
+            {selectedEnvironmentId ? (
               <MemberListByEvent
-                eventId={selectedEventId}
-                eventName={selectedEvent?.name || ""}
+                environmentId={selectedEnvironmentId}
+                eventName={selectedEnvironment?.name || ""}
+                tradeWindow={
+                  selectedEnvironment
+                    ? { start: selectedEnvironment.startDate, end: selectedEnvironment.endDate }
+                    : undefined
+                }
               />
             ) : (
               <div className="text-center py-8 text-gray-500">
-                <p className="font-medium">No event selected</p>
+                <p className="font-medium">No trade selected</p>
                 <p className="text-sm mt-1">
-                  Choose an event using the selector in the header (desktop) or
+                  Choose a trade using the selector in the header (desktop) or
                   the menu sidebar (mobile).
                 </p>
               </div>
@@ -82,15 +91,20 @@ export default function TeamPage() {
         )}
 
         {activeTab === "allocation" && <DistributionSettings />}
+
         {activeTab === "heatmap" && (
-          selectedEventId ? (
-            <AvailabilityHeatmap eventId={selectedEventId} />
+          selectedEnvironmentId ? (
+            <DistributionControlCenter
+              environmentId={selectedEnvironmentId}
+              eventStatus={selectedEnvironment?.status ?? ""}
+              eventName={selectedEnvironment?.name ?? ""}
+            />
           ) : (
             <Card className="p-6">
               <div className="text-center py-8 text-gray-500">
-                <p className="font-medium">No event selected</p>
+                <p className="font-medium">No trade selected</p>
                 <p className="text-sm mt-1">
-                  Choose an event using the selector in the header (desktop) or
+                  Choose a trade using the selector in the header (desktop) or
                   the menu sidebar (mobile).
                 </p>
               </div>

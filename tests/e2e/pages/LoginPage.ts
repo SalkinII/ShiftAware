@@ -25,7 +25,7 @@ export class LoginPage {
     // Wait for navigation after clicking submit
     // Use Promise.all to wait for both the click and navigation
     await Promise.all([
-      this.page.waitForURL(/\/dashboard/, { timeout: 15000 }),
+      this.page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 15000 }),
       this.submitButton.click(),
     ]).catch(async (error) => {
       // If navigation fails, check if we're still on login page (error case)
@@ -43,7 +43,7 @@ export class LoginPage {
       throw error;
     });
 
-    // Ensure dashboard is actually loaded (not just URL change)
+    // Ensure the landing page is actually loaded (not just URL change)
     await this.page
       .waitForLoadState("domcontentloaded", { timeout: 10000 })
       .catch(() => {
@@ -52,11 +52,7 @@ export class LoginPage {
   }
 
   async isLoggedIn(): Promise<boolean> {
-    // Check if redirected away from login page
-    const url = this.page.url();
-    return (
-      !url.includes("/login") &&
-      (url.includes("/dashboard") || url.includes("/admin"))
-    );
+    // Check if redirected away from login page; the landing page depends on the grant
+    return !this.page.url().includes("/login");
   }
 }

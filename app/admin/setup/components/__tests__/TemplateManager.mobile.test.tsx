@@ -5,15 +5,19 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
-vi.mock("@/lib/hooks/useEventContext", () => ({
-  useEventContext: () => ({
-    selectedEventId: "event-1",
-    selectedEvent: { id: "event-1", name: "Test Event" },
+vi.mock("@/lib/contexts/EnvironmentContext", () => ({
+  useEnvironmentContext: () => ({
+    selectedEnvironmentId: "event-1",
+    selectedEnvironment: { id: "event-1", name: "Test Event" },
   }),
 }));
 
 vi.mock("@/components/ui/Toast", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
+}));
+
+vi.mock("@/lib/auth-client", () => ({
+  useAuthSummary: () => ({ roles: [], festivalAdminIds: ["fest-1"] }),
 }));
 
 vi.mock("@/lib/api-errors", () => ({
@@ -43,10 +47,8 @@ vi.mock("@/components/ui/Input", () => ({
 const mockGlobalTemplate = {
   id: "tmpl-1",
   name: "Morning Shift",
-  type: "MOBILE_TEAM",
   durationMinutes: 480,
   startTime: "08:00",
-  priority: "CORE",
   capacity: 5,
 };
 
@@ -56,7 +58,7 @@ beforeEach(() => {
     if (urlStr.includes("includeGlobal=false")) {
       return { ok: true, json: async () => ({ data: [] }) } as any;
     }
-    if (urlStr.includes("/api/events/")) {
+    if (urlStr.includes("/api/environments/")) {
       return {
         ok: true,
         json: async () => ({ data: { assigned: [], eventSpecific: [] } }),
@@ -71,7 +73,7 @@ import { TemplateManager } from "../TemplateManager";
 
 describe("TemplateManager – mobile layout", () => {
   it("global template metadata row has flex-wrap so it does not overflow narrow cards", async () => {
-    render(<TemplateManager />);
+    render(<TemplateManager festivalId="fest-1" />);
     await waitFor(() => screen.getByText("Morning Shift"));
 
     // The span containing "08:00" is inside the metadata div
@@ -81,7 +83,7 @@ describe("TemplateManager – mobile layout", () => {
   });
 
   it("global template middle block has min-w-0 so it can shrink below content width", async () => {
-    render(<TemplateManager />);
+    render(<TemplateManager festivalId="fest-1" />);
     await waitFor(() => screen.getByText("Morning Shift"));
 
     const nameEl = screen.getByText("Morning Shift");
@@ -90,7 +92,7 @@ describe("TemplateManager – mobile layout", () => {
   });
 
   it("edit form grid uses sm:grid-cols-3 for responsive stacking on narrow screens", async () => {
-    render(<TemplateManager />);
+    render(<TemplateManager festivalId="fest-1" />);
     // Open the new template form (wait for async loadTemplates to finish)
     const newBtn = await waitFor(() =>
       screen.getByRole("button", { name: /new template/i }),

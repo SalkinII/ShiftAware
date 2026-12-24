@@ -1,9 +1,6 @@
 import { z } from "zod";
-import { ExperienceLevel, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { RESERVED_EMOJIS, isReservedEmoji } from "@/lib/constants/emojis";
-
-// Re-export for backwards compatibility
-export const RESERVED_AVATAR_EMOJIS = RESERVED_EMOJIS;
 
 export const teamMemberSchema = z.object({
   alias: z.string().min(1).max(50),
@@ -13,10 +10,6 @@ export const teamMemberSchema = z.object({
     .refine((val) => !isReservedEmoji(val), {
       message: `Avatar emoji cannot be one of: ${RESERVED_EMOJIS.join(", ")} (reserved for system use)`,
     }),
-  experienceLevel: z
-    .nativeEnum(ExperienceLevel)
-    .optional()
-    .default(ExperienceLevel.INTERMEDIATE),
   capabilities: z.array(z.nativeEnum(Role)).min(1),
   isActive: z.boolean().optional().default(true),
 });

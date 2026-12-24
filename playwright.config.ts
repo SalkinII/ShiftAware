@@ -6,6 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
  */
 import * as dotenv from "dotenv";
 dotenv.config({ path: ".env.local" });
+// Next.js reads .env too, so the tests must see the same ADMIN_PASSWORD as the dev server
+dotenv.config({ path: ".env" });
 
 /**
  * See https://playwright.dev/docs/test-configuration.

@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/db";
 import { BaseRepository, RepositoryError } from "./base.repository";
+import { publicEnvironment } from "./public-environment";
 import { Role, type Prisma } from "@prisma/client";
 
 export class ShiftRepository extends BaseRepository {
   private readonly fullIncludes = {
-    event: true,
+    environment: { select: publicEnvironment },
     requiredRoles: true,
     template: { select: { id: true, name: true, color: true } },
     assignments: {
@@ -111,7 +112,7 @@ export class ShiftRepository extends BaseRepository {
           data: shiftData,
           include: {
             requiredRoles: true,
-            event: true,
+            environment: { select: publicEnvironment },
           },
         });
 
@@ -128,7 +129,7 @@ export class ShiftRepository extends BaseRepository {
           // Refetch to include new roles
           return tx.shift.findUniqueOrThrow({
             where: { id },
-            include: { requiredRoles: true, event: true },
+            include: { requiredRoles: true, environment: { select: publicEnvironment } },
           });
         }
 
@@ -180,15 +181,15 @@ export class ShiftRepository extends BaseRepository {
     }
   }
 
-  async findByEvent(eventId: string) {
+  async findByEvent(environmentId: string) {
     try {
       return await prisma.shift.findMany({
-        where: { eventId },
+        where: { environmentId },
         include: this.fullIncludes,
         orderBy: { startTime: "asc" },
       });
     } catch (error) {
-      throw this.handlePrismaError(error, "Failed to fetch shifts for event");
+      throw this.handlePrismaError(error, "Failed to fetch shifts for trade");
     }
   }
 
@@ -209,7 +210,7 @@ export class ShiftRepository extends BaseRepository {
       const shift = await prisma.shift.findUnique({
         where: { id },
         include: {
-          event: true,
+          environment: { select: publicEnvironment },
           template: { select: { id: true, name: true, color: true } },
           requiredRoles: true,
           preferences: {
@@ -230,6 +231,39 @@ export class ShiftRepository extends BaseRepository {
     } catch (error) {
       if (error instanceof RepositoryError) throw error;
       throw this.handlePrismaError(error, "Failed to fetch shift");
+    }
+  }
+
+  async findAllWithAssignments(environmentId?: string) {
+    try {
+      return await prisma.shift.findMany({
+        where: environmentId ? { environmentId } : undefined,
+        include: {
+          assignments: { include: { teamMember: true } },
+          requiredRoles: true,
+          template: { select: { name: true } },
+        },
+      });
+    } catch (error) {
+      throw this.handlePrismaError(error, "Failed to fetch shifts");
+    }
+  }
+
+  async findByEnvironmentWithDetails(environmentId: string) {
+    try {
+      return await prisma.shift.findMany({
+        where: { environmentId },
+        include: {
+          preferences: { include: { teamMember: true } },
+          assignments: { include: { teamMember: true } },
+          requiredRoles: true,
+          template: { select: { id: true, name: true } },
+          environment: { select: { id: true, startDate: true, endDate: true } },
+        },
+        orderBy: { startTime: "asc" },
+      });
+    } catch (error) {
+      throw this.handlePrismaError(error, "Failed to fetch shifts");
     }
   }
 }

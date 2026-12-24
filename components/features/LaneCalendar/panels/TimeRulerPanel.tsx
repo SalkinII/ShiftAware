@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { Panel } from "@xyflow/react";
 import { format, addHours, differenceInHours, startOfDay } from "date-fns";
+import { enGB } from "date-fns/locale";
 import {
   PIXELS_PER_HOUR,
   RULER_HEIGHT,
@@ -67,7 +68,7 @@ function TimeRulerPanelComponent({
 
     ticks.push({
       x: xBase,
-      label: showLabel ? format(time, "HH:mm") : undefined,
+      label: showLabel ? format(time, "HH:mm", { locale: enGB }) : undefined,
       height: TICK_HEIGHT_HOUR,
     });
 
@@ -113,6 +114,7 @@ function TimeRulerPanelComponent({
       label: format(
         dayMidnight,
         zoom > ZOOM_MINIMAL ? "EEE dd.MM.yyyy" : "dd.MM.yy",
+        { locale: enGB },
       ),
     });
   }

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
+import { TemporalInput } from "@/components/ui/TemporalInput";
 import { X } from "lucide-react";
 import { getShiftDisplayInfo } from "@/lib/utils/shift-display";
 import { Button } from "@/components/ui/Button";
@@ -11,12 +12,15 @@ import { ColorStripe } from "@/components/ui/ColorStripe";
 import { AvatarStack } from "@/components/ui/AvatarStack";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
+import { invalidateCache } from "@/lib/cache/invalidateCache";
 import {
   canManuallyAssign,
   canMutateShifts,
-} from "@/lib/services/event-status-permissions";
-import type { EventStatus } from "@prisma/client";
+} from "@/lib/domain/event-status";
+import type { EnvironmentStatus } from "@prisma/client";
 import { ProfileDetailCard } from "@/components/features/Identity/ProfileDetailCard";
+import { PoolSearch } from "@/components/features/Team/PoolSearch";
 
 interface ShiftPropertiesPanelProps {
   shiftId: string;
@@ -49,18 +53,16 @@ export function ShiftPropertiesPanel({
   } | null>(null);
 
   const canManualAssign = eventStatus
-    ? canManuallyAssign(eventStatus as EventStatus)
+    ? canManuallyAssign(eventStatus as EnvironmentStatus)
     : false;
   const canEditShift = eventStatus
-    ? canMutateShifts(eventStatus as EventStatus)
+    ? canMutateShifts(eventStatus as EnvironmentStatus)
     : false;
 
   async function fetchShift() {
     setLoading(true);
-    const res = await fetch(`/api/shifts/${shiftId}`);
-    if (res.ok) {
-      const json = await res.json();
-      const data = json.data || json;
+    try {
+      const data = await apiGet<any>(`/api/shifts/${shiftId}`);
 
       // Enrich each assigned member with their attributes
       if (data.assignments?.length) {
@@ -68,13 +70,11 @@ export function ShiftPropertiesPanel({
           data.assignments.map(async (assignment: any) => {
             if (!assignment.teamMember?.id) return assignment;
             try {
-              const attrRes = await fetch(
-                `/api/members/${assignment.teamMember.id}/attributes`,
+              const attrData = await apiGet<any>(
+                `/api/members/${assignment.teamMember.id}/attributes?environmentId=${data.environmentId}`,
               );
-              if (!attrRes.ok) return assignment;
-              const attrJson = await attrRes.json();
               const attrs: Array<{ name: string; value: string }> = (
-                attrJson.data || attrJson
+                attrData || []
               ).map((a: any) => ({
                 name: a.definition?.name ?? a.name ?? "",
                 value: typeof a.value === "string" ? a.value : String(a.value),
@@ -96,8 +96,11 @@ export function ShiftPropertiesPanel({
       setEndTime(format(new Date(data.endTime), "yyyy-MM-dd'T'HH:mm"));
       setCapacity(data.capacity);
       setDesirabilityScore(data.desirabilityScore ?? 3);
+    } catch {
+      // Leave shift unset; the panel renders "Shift not found"
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   useEffect(() => {
@@ -105,15 +108,13 @@ export function ShiftPropertiesPanel({
   }, [shiftId]);
 
   useEffect(() => {
-    if (!shift?.eventId) return;
-    fetch(`/api/members?eventId=${shift.eventId}`)
-      .then((r) => r.json())
-      .then((json) => {
-        const members = json.data || json;
+    if (!shift?.environmentId) return;
+    apiGet<any[]>(`/api/members?environmentId=${shift.environmentId}`)
+      .then((members) => {
         const assignedIds = new Set(
           (shift.assignments || []).map((a: any) => a.teamMemberId),
         );
-        setAvailableMembers(members.filter((m: any) => !assignedIds.has(m.id)));
+        setAvailableMembers((members || []).filter((m: any) => !assignedIds.has(m.id)));
       })
       .catch(() => setAvailableMembers([]));
   }, [shift]);
@@ -126,95 +127,124 @@ export function ShiftPropertiesPanel({
       (end.getTime() - start.getTime()) / 60000,
     );
 
-    const res = await fetch(`/api/shifts/${shiftId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: shiftId,
-        startTime: start.toISOString(),
-        endTime: end.toISOString(),
-        durationMinutes,
-        capacity,
-        desirabilityScore,
-      }),
-    });
-
-    setSaving(false);
-    if (res.ok) {
+    try {
+      await apiFetch(`/api/shifts/${shiftId}`, {
+        method: "PUT",
+        body: {
+          id: shiftId,
+          startTime: start.toISOString(),
+          endTime: end.toISOString(),
+          durationMinutes,
+          capacity,
+          desirabilityScore,
+        },
+      });
       toast.success("Shift updated");
-      window.dispatchEvent(
-        new CustomEvent("shiftaware:cache-invalidate", {
-          detail: { keys: ["shifts", "shifts:*"] },
-        }),
-      );
+      invalidateCache("shifts", "shifts:*");
       onUpdated();
-    } else {
-      if (res.status === 403) {
-        toast.error("Shifts can't be edited in the current event state");
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 403) {
+        toast.error("Shifts can't be edited in the current trade state");
       } else {
         toast.error("Failed to update shift");
       }
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleRemoveAssignment = async (assignmentId: string) => {
     if (!confirm("Remove this assignment?")) return;
-    const res = await fetch(`/api/assignments?id=${assignmentId}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
+    try {
+      await apiFetch(`/api/assignments?id=${assignmentId}`, {
+        method: "DELETE",
+      });
       toast.success("Assignment removed");
       fetchShift();
       onUpdated();
-    } else {
+    } catch {
       toast.error("Failed to remove assignment");
     }
   };
 
-  const handleAddAssignment = async () => {
-    if (!selectedMemberToAdd || !shift) return;
-    const res = await fetch("/api/assignments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        eventId: shift.eventId,
-        assignments: [
-          {
-            shiftId: shiftId,
-            teamMemberId: selectedMemberToAdd,
-            role: "TEAM_MEMBER",
-            assignmentType: "MANUAL",
-          },
-        ],
-      }),
-    });
-    if (res.ok) {
-      toast.success("Member assigned");
-      setSelectedMemberToAdd("");
-      fetchShift();
-      onUpdated();
-    } else {
-      const json = await res.json().catch(() => ({}));
-      toast.error(json.message || json.error || "Failed to assign member");
+  const bookMember = async (memberId: string, alias: string) => {
+    if (!shift) return;
+    let created: any[] = [];
+    try {
+      const createdData = await apiFetch<{ assignments?: any[] }>("/api/assignments", {
+        method: "POST",
+        body: {
+          environmentId: shift.environmentId,
+          assignments: [
+            {
+              shiftId: shiftId,
+              teamMemberId: memberId,
+              role: "TEAM_MEMBER",
+              assignmentType: "MANUAL",
+            },
+          ],
+        },
+      });
+      // Route envelope: { data: { assignments: [{ ...assignment, registered }] } }
+      created = createdData?.assignments ?? [];
+    } catch (err) {
+      toast.error(
+        err instanceof ApiRequestError
+          ? err.message || "Failed to assign member"
+          : "Failed to assign member",
+      );
+      return;
     }
+    const registered = created.some((a: any) => a.registered === true);
+
+    let missingAnswers = false;
+    if (registered) {
+      try {
+        const checkData = await apiGet<any>(
+          `/api/environments/${shift.environmentId}/members/${memberId}/missing-attributes`,
+        );
+        const missing = checkData?.missing;
+        missingAnswers = Array.isArray(missing) && missing.length > 0;
+      } catch {
+        // A failed check never blocks or reports on the booking.
+      }
+    }
+
+    if (registered) {
+      const message = `${alias} added to ${shift.environment?.name ?? "this trade"}`;
+      if (missingAnswers) {
+        toast.warning(`${message} (required questions not answered yet)`);
+      } else {
+        toast.success(message);
+      }
+    } else {
+      toast.success("Member assigned");
+    }
+    setSelectedMemberToAdd("");
+    fetchShift();
+    onUpdated();
+  };
+
+  const handleAddAssignment = async () => {
+    if (!selectedMemberToAdd) return;
+    const alias =
+      availableMembers.find((m: any) => m.id === selectedMemberToAdd)?.alias ??
+      "Member";
+    await bookMember(selectedMemberToAdd, alias);
   };
 
   const handleDelete = async () => {
     if (!confirm("Delete this shift?")) return;
 
-    const res = await fetch(`/api/shifts/${shiftId}`, { method: "DELETE" });
-    if (res.ok) {
+    try {
+      await apiFetch(`/api/shifts/${shiftId}`, { method: "DELETE" });
       toast.success("Shift deleted");
-      window.dispatchEvent(
-        new CustomEvent("shiftaware:cache-invalidate", {
-          detail: { keys: ["shifts", "shifts:*"] },
-        }),
-      );
+      invalidateCache("shifts", "shifts:*");
       onClose();
       onUpdated();
-    } else {
-      if (res.status === 403) {
-        toast.error("Shifts can't be deleted in the current event state");
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 403) {
+        toast.error("Shifts can't be deleted in the current trade state");
       } else {
         toast.error("Failed to delete shift");
       }
@@ -296,20 +326,22 @@ export function ShiftPropertiesPanel({
             <SectionLabel className="mb-2">Edit Times</SectionLabel>
             <label className="block text-xs text-gray-600">
               Start
-              <input
+              <TemporalInput
                 type="datetime-local"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="mt-1 block w-full border rounded px-2 py-1 text-sm"
+                className="mt-1 block w-full border rounded px-2 py-1 text-sm text-gray-900"
+                overlayClassName="left-2"
               />
             </label>
             <label className="block text-xs text-gray-600">
               End
-              <input
+              <TemporalInput
                 type="datetime-local"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="mt-1 block w-full border rounded px-2 py-1 text-sm"
+                className="mt-1 block w-full border rounded px-2 py-1 text-sm text-gray-900"
+                overlayClassName="left-2"
               />
             </label>
             <label className="block text-xs text-gray-600">
@@ -454,9 +486,10 @@ export function ShiftPropertiesPanel({
 
           {/* Add Member Button */}
           {canManualAssign &&
-            availableMembers.length > 0 &&
             (shift?.assignments?.length || 0) < (shift?.capacity || 0) && (
-              <div className="mt-2">
+              <div className="mt-2 space-y-3">
+                {availableMembers.length > 0 && (
+                <div>
                 <select
                   value={selectedMemberToAdd}
                   onChange={(e) => setSelectedMemberToAdd(e.target.value)}
@@ -483,6 +516,16 @@ export function ShiftPropertiesPanel({
                     }
                   </Button>
                 )}
+                </div>
+                )}
+                <PoolSearch
+                  environmentId={shift.environmentId}
+                  excludeIds={[
+                    ...availableMembers.map((m: any) => m.id),
+                    ...(shift.assignments || []).map((a: any) => a.teamMemberId),
+                  ]}
+                  onPick={(m) => bookMember(m.id, m.alias)}
+                />
               </div>
             )}
         </div>

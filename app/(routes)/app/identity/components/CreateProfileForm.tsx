@@ -4,94 +4,71 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { EmojiPicker } from "@/components/ui/EmojiPicker";
+import { AttributeValueField } from "@/components/features/Identity/AttributeValueField";
+import { apiGet } from "@/lib/api/client";
 interface CreateProfileFormProps {
   onSubmit: (profileData: ProfileData) => void;
-  defaultEventId?: string;
+  // The trade the new profile is registered into
+  environmentId: string;
+  tradeWindow?: { start: string; end: string };
 }
 
 export interface ProfileData {
   alias: string;
   avatarId: string;
   capabilities: string[];
-  eventId?: string;
+  environmentId: string;
   attributes?: Record<string, any>;
 }
 
-interface Event {
-  id: string;
-  name: string;
-}
+type FormState = Omit<ProfileData, "environmentId">;
 
 interface AttributeDefinition {
   id: string;
   name: string;
   label: string;
-  type: "BOOLEAN" | "SELECT" | "MULTISELECT" | "TEXT";
+  type: "BOOLEAN" | "SELECT" | "MULTISELECT" | "TEXT" | "TIME_CONSTRAINT";
   required: boolean;
   options?: string[];
 }
 
 export function CreateProfileForm({
   onSubmit,
-  defaultEventId,
+  environmentId,
+  tradeWindow,
 }: CreateProfileFormProps) {
-  const [formData, setFormData] = useState<ProfileData>({
+  const [formData, setFormData] = useState<FormState>({
     alias: "",
     avatarId: "😊",
     capabilities: ["TEAM_MEMBER"],
     attributes: {},
-    eventId: defaultEventId,
   });
 
-  const [events, setEvents] = useState<Event[]>([]);
   const [attributeDefinitions, setAttributeDefinitions] = useState<
     AttributeDefinition[]
   >([]);
   const [loadingAttributes, setLoadingAttributes] = useState(false);
 
   useEffect(() => {
-    fetchEvents();
-  }, []);
-
-  useEffect(() => {
-    if (formData.eventId) {
-      fetchEventAttributes(formData.eventId);
-    } else {
-      setAttributeDefinitions([]);
-      setFormData((prev) => ({ ...prev, attributes: {} }));
-    }
-  }, [formData.eventId]);
-
-  async function fetchEvents() {
-    try {
-      const res = await fetch("/api/events");
-      if (res.ok) {
-        const data = await res.json();
-        setEvents(data.data || []);
+    async function fetchEventAttributes() {
+      setLoadingAttributes(true);
+      try {
+        const data = await apiGet<AttributeDefinition[]>(`/api/environments/${environmentId}/attributes`);
+        setAttributeDefinitions(data || []);
+      } catch (error) {
+        console.error("Failed to fetch attribute definitions:", error);
+      } finally {
+        setLoadingAttributes(false);
       }
-    } catch (error) {
-      console.error("Failed to fetch events:", error);
     }
-  }
 
-  async function fetchEventAttributes(eventId: string) {
-    setLoadingAttributes(true);
-    try {
-      const res = await fetch(`/api/events/${eventId}/attributes`);
-      if (res.ok) {
-        const data = await res.json();
-        setAttributeDefinitions(data.data || []);
-      }
-    } catch (error) {
-      console.error("Failed to fetch attribute definitions:", error);
-    } finally {
-      setLoadingAttributes(false);
-    }
-  }
+    setFormData((prev) => ({ ...prev, attributes: {} }));
+    fetchEventAttributes();
+  }, [environmentId]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(formData);
+    onSubmit({ ...formData, environmentId });
   };
 
   const handleAttributeChange = (key: string, value: any) => {
@@ -130,34 +107,10 @@ export function CreateProfileForm({
         onChange={(emoji) => setFormData({ ...formData, avatarId: emoji })}
       />
 
-      <div>
-        <label
-          htmlFor="eventId"
-          className="block text-sm font-medium text-gray-700 mb-2"
-        >
-          Register for Event
-        </label>
-        <select
-          id="eventId"
-          value={formData.eventId || ""}
-          onChange={(e) =>
-            setFormData({ ...formData, eventId: e.target.value || undefined })
-          }
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-        >
-          <option value="">Select an event (optional)</option>
-          {events.map((event) => (
-            <option key={event.id} value={event.id}>
-              {event.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {formData.eventId && attributeDefinitions.length > 0 && (
+      {attributeDefinitions.length > 0 && (
         <div className="space-y-4 pt-4 border-t border-gray-200">
           <h3 className="text-sm font-semibold text-gray-900">
-            Event-Specific Attributes
+            Trade-Specific Attributes
           </h3>
           {loadingAttributes ? (
             <div className="text-sm text-gray-500">Loading attributes...</div>
@@ -170,66 +123,12 @@ export function CreateProfileForm({
                     <span className="text-red-500 ml-1">*</span>
                   )}
                 </label>
-                {attr.type === "BOOLEAN" && (
-                  <input
-                    type="checkbox"
-                    checked={formData.attributes?.[attr.name] || false}
-                    onChange={(e) =>
-                      handleAttributeChange(attr.name, e.target.checked)
-                    }
-                    className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                  />
-                )}
-                {attr.type === "TEXT" && (
-                  <Input
-                    value={formData.attributes?.[attr.name] || ""}
-                    onChange={(e) =>
-                      handleAttributeChange(attr.name, e.target.value)
-                    }
-                    required={attr.required}
-                  />
-                )}
-                {attr.type === "SELECT" && (
-                  <select
-                    value={formData.attributes?.[attr.name] || ""}
-                    onChange={(e) =>
-                      handleAttributeChange(attr.name, e.target.value)
-                    }
-                    required={attr.required}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  >
-                    <option value="">Select...</option>
-                    {attr.options?.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {attr.type === "MULTISELECT" && (
-                  <div className="space-y-2">
-                    {attr.options?.map((opt) => (
-                      <label key={opt} className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={(
-                            formData.attributes?.[attr.name] || []
-                          ).includes(opt)}
-                          onChange={(e) => {
-                            const current =
-                              formData.attributes?.[attr.name] || [];
-                            const updated = e.target.checked
-                              ? [...current, opt]
-                              : current.filter((v: string) => v !== opt);
-                            handleAttributeChange(attr.name, updated);
-                          }}
-                          className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
-                        />
-                        <span className="text-sm">{opt}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
+                <AttributeValueField
+                  attr={attr}
+                  value={formData.attributes?.[attr.name]}
+                  onChange={(v) => handleAttributeChange(attr.name, v)}
+                  tradeWindow={tradeWindow}
+                />
               </div>
             ))
           )}

@@ -1,16 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { LogOut, Menu, X } from "lucide-react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { isAdminClient } from "@/lib/auth-client";
-import { EventSelector } from "@/components/ui/EventSelector";
+import { useAuthSummary } from "@/lib/auth-client";
+import { MemberEnvironmentSwitcher } from "@/components/layout/MemberEnvironmentSwitcher";
 import {
-  useEventContext,
-  formatEventDateRange,
-} from "@/lib/hooks/useEventContext";
+  useEnvironmentContext,
+  formatEnvironmentDateRange,
+} from "@/lib/contexts/EnvironmentContext";
 import { useMemberContext } from "@/lib/hooks/useMemberContext";
+import { apiFetch } from "@/lib/api/client";
 import {
   EMOJI_ADMIN,
   EMOJI_DEFAULT_USER,
@@ -26,20 +27,13 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const { isAdmin } = useAuthSummary();
 
   const { selectedMember } = useMemberContext();
-  const isAdminRoute = pathname?.startsWith("/admin");
   const {
-    selectedEventId,
-    events,
-    setSelectedEventId,
+    environments,
     loading: eventsLoading,
-  } = useEventContext(isAdminRoute);
-
-  useEffect(() => {
-    setIsAdmin(isAdminClient());
-  }, []);
+  } = useEnvironmentContext();
 
   // Role-based defaults: Admin=🐻, User=🦥
   const displayAlias = alias ?? (isAdmin ? "Admin" : "Team Member");
@@ -53,13 +47,11 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
 
   const handleLogout = async () => {
     try {
-      const res = await fetch("/api/auth/logout", { method: "POST" });
-      if (res.ok) {
-        localStorage.removeItem("selectedMemberId");
-        localStorage.removeItem("selectedEventId");
-        localStorage.removeItem("adminSelectedEventId");
-        router.push("/login");
-      }
+      await apiFetch("/api/auth/logout", { method: "POST" });
+      localStorage.removeItem("selectedMemberId");
+      localStorage.removeItem("selectedEnvironmentId");
+      localStorage.removeItem("adminSelectedEnvironmentId");
+      router.push("/login");
     } catch (error) {
       console.error("Logout failed:", error);
     }
@@ -91,15 +83,10 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
           </h1>
         </div>
 
-        {/* Center: Event Selector (admin only) */}
-        {isAdminRoute && !eventsLoading && (
+        {/* Center: environment switcher */}
+        {!eventsLoading && (
           <div className="hidden md:flex items-center">
-            <EventSelector
-              events={events}
-              selectedEventId={selectedEventId}
-              onSelect={setSelectedEventId}
-              placeholder="Select event..."
-            />
+            <MemberEnvironmentSwitcher />
           </div>
         )}
 
@@ -154,9 +141,7 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
       <MobileSidebar
         isOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
-        events={events}
-        selectedEventId={selectedEventId}
-        onSelectEvent={setSelectedEventId}
+        environments={environments}
       />
     </>
   );
@@ -166,24 +151,16 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
 function MobileSidebar({
   isOpen,
   onClose,
-  events,
-  selectedEventId,
-  onSelectEvent,
+  environments,
 }: {
   isOpen: boolean;
   onClose: () => void;
-  events: any[];
-  selectedEventId: string | null;
-  onSelectEvent: (id: string) => void;
+  environments: any[];
 }) {
   const pathname = usePathname();
-  const [isAdmin, setIsAdmin] = useState(false);
-  const { selectedEvent: event, loading: eventLoading } =
-    useEventContext(false);
-
-  useEffect(() => {
-    setIsAdmin(isAdminClient());
-  }, []);
+  const { isAdmin } = useAuthSummary();
+  const { selectedEnvironment: event, loading: eventLoading } =
+    useEnvironmentContext();
 
   // Determine if we're in admin section
   const isInAdminSection = pathname.startsWith("/admin");
@@ -251,22 +228,14 @@ function MobileSidebar({
           </div>
         </div>
 
-        {/* Event selector — admin only */}
-        {isInAdminSection && events.length > 0 && (
+        {/* Environment switcher */}
+        {environments.length > 0 && (
           <div>
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-4 mb-3">
-              Active Event
+              Active trade
             </p>
             <div className="px-4">
-              <EventSelector
-                events={events}
-                selectedEventId={selectedEventId}
-                onSelect={(id) => {
-                  if (id) onSelectEvent(id);
-                }}
-                placeholder="Select event..."
-                className="w-full"
-              />
+              <MemberEnvironmentSwitcher />
             </div>
           </div>
         )}
@@ -308,7 +277,7 @@ function MobileSidebar({
           }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider opacity-80 mb-1">
-            {isInAdminSection ? "Admin Mode" : "Current Event"}
+            {isInAdminSection ? "Admin Mode" : "Current Trade"}
           </p>
           {isInAdminSection ? (
             eventLoading ? (
@@ -317,7 +286,7 @@ function MobileSidebar({
               <p className="text-sm font-semibold truncate">{event.name}</p>
             ) : (
               <p className="text-sm font-semibold truncate opacity-70">
-                No event
+                No trade
               </p>
             )
           ) : eventLoading ? (
@@ -330,13 +299,13 @@ function MobileSidebar({
                   {event.status.toLowerCase().replace("_", " ")}
                 </span>
                 <span className="text-[10px] opacity-80 italic">
-                  {formatEventDateRange(event.startDate, event.endDate)}
+                  {formatEnvironmentDateRange(event.startDate, event.endDate)}
                 </span>
               </div>
             </>
           ) : (
             <p className="text-sm font-semibold truncate opacity-70">
-              No event
+              No trade
             </p>
           )}
         </div>

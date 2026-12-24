@@ -1,10 +1,6 @@
 import { TeamMember, Shift } from "@prisma/client";
 import { AssignmentState, AssignmentScore, AlgorithmWeights } from "./types";
-
-const DEFAULT_WEIGHTS: AlgorithmWeights = {
-  preferenceMatch: 0.7,
-  workloadFairness: 0.3,
-};
+import { DEFAULT_WEIGHTS } from "./weights";
 
 /**
  * Calculates preference score for a member-shift assignment.

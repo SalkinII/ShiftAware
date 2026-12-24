@@ -8,11 +8,9 @@ import { MyShiftsList } from "@/app/(routes)/app/calendar/components/MyShiftsLis
 
 const baseShift = {
   id: "shift-1",
-  type: "MOBILE_TEAM",
   template: { id: "tmpl-1", name: "Mobile" },
   startTime: "2026-06-21T08:00:00.000Z",
   endTime: "2026-06-21T16:00:00.000Z",
-  priority: "CORE",
   capacity: 4,
   assignments: [
     {
@@ -22,14 +20,17 @@ const baseShift = {
       teamMember: { id: "user-1", alias: "Bear", avatarId: "🐻" },
     },
   ],
-  event: { name: "Test Event", id: "event-1" },
+  environment: { name: "Test Event", id: "event-1" },
 };
 
 const baseProps = {
   shifts: [baseShift],
   userId: "user-1",
+  teamMemberId: "user-1",
+  eventStatus: "PUBLISHED",
   preferences: [],
   onVoteWant: vi.fn(),
+  onVoteNeutral: vi.fn(),
   onVoteDontWant: vi.fn(),
   onRequestSwap: vi.fn(),
   onCancelSwap: vi.fn(),
