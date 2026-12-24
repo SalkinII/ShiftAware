@@ -58,6 +58,11 @@ Setting surfaces now carry a level badge (`components/ui/ScopeBadge.tsx`: Global
 
 `SystemConfig` remains dead storage; leaving it is intentional until a settings need appears.
 
+Follow-up (2026-12-24): `docs/superpowers/specs/2026-12-24-ui-level-cues-spec.md` (A7–A9) adds the
+Festival badge to the existing festival editor, the Global/Trade badge and trade name to the Member
+Directory, the Trade badge to Trade Members, and the Trade badge + trade name to the Availability
+Heatmap.
+
 ## 3. Route guard and scoping — fixed and known limits
 
 Applied in A4 (with tests):
@@ -99,4 +104,4 @@ Known limits kept by design (recorded as OE-0002):
 ## 5. Verification
 
 `npm run typecheck`, `npm run lint` (0 errors), `npm run test` (161 files, 963 tests), `npm run build`
-passed on the branch.
+passed on the branch. After the level-cue follow-up: 161 files, 968 tests.

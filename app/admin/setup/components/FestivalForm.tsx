@@ -238,6 +238,12 @@ function FestivalEditForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-lg font-semibold text-gray-900">
+          Editing: {festival.name}
+        </h2>
+        <ScopeBadge level="festival" />
+      </div>
       <Input
         label="Festival name"
         value={fields.name}

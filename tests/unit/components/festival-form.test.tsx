@@ -91,4 +91,13 @@ describe("FestivalForm", () => {
 
     expect((await screen.findByRole("alert")).textContent).toBe("Trades outside the new dates: Bar, Gate");
   });
+
+  it("shows the Festival level badge when editing an existing festival", async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [starlight] }) }) as any;
+
+    const { container } = render(<FestivalForm selectedFestivalId="fest-1" onSelect={vi.fn()} />);
+
+    expect(await screen.findByRole("heading", { name: "Editing: Starlight" })).toBeTruthy();
+    expect(container.querySelector('[data-scope="festival"]')?.textContent).toBe("Festival");
+  });
 });

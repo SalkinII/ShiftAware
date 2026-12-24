@@ -54,4 +54,10 @@ describe("MemberListByEvent – mobile layout", () => {
     const header = createBtn.parentElement!.parentElement!;
     expect(header.className).toContain("flex-wrap");
   });
+
+  it("shows the Trade scope badge in the header", async () => {
+    const { container } = render(<MemberListByEvent environmentId="evt-1" eventName="Test Event" />);
+    await screen.findByRole("button", { name: /Create New Member/i });
+    expect(container.querySelector('[data-scope="trade"]')?.textContent).toBe("Trade");
+  });
 });

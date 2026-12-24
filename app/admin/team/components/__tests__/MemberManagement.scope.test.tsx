@@ -13,7 +13,10 @@ vi.mock("@/components/features/Identity/ProfileDetailCard", () => ({
 }));
 
 const auth = { roles: ["envAdmin"] as string[], loading: false };
-const env = { selectedEnvironmentId: "env-a" as string | null };
+const env: { selectedEnvironmentId: string | null; selectedEnvironment: { name: string } | null } = {
+  selectedEnvironmentId: "env-a",
+  selectedEnvironment: null,
+};
 
 vi.mock("@/lib/auth-client", () => ({ useAuthSummary: () => auth }));
 vi.mock("@/lib/contexts/EnvironmentContext", () => ({ useEnvironmentContext: () => env }));
@@ -61,8 +64,27 @@ describe("MemberManagement scope", () => {
   it("asks for a trade when a non-global admin has none selected", async () => {
     auth.roles = ["envAdmin"];
     env.selectedEnvironmentId = null;
+    env.selectedEnvironment = null;
     render(<MemberManagement />);
     expect(await screen.findByText("Select a trade in the header")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the Global scope badge for the global admin", async () => {
+    auth.roles = ["global"];
+    env.selectedEnvironmentId = "env-a";
+    env.selectedEnvironment = { name: "Bar" };
+    const { container } = render(<MemberManagement />);
+    expect(container.querySelector('[data-scope="global"]')?.textContent).toBe("Global");
+    expect(screen.queryByText("Bar")).not.toBeInTheDocument();
+  });
+
+  it("shows the Trade scope badge and selected trade name for a trade admin", async () => {
+    auth.roles = ["envAdmin"];
+    env.selectedEnvironmentId = "env-a";
+    env.selectedEnvironment = { name: "Bar" };
+    const { container } = render(<MemberManagement />);
+    expect(container.querySelector('[data-scope="trade"]')?.textContent).toBe("Trade");
+    expect(screen.getByText("Bar")).toBeTruthy();
   });
 });

@@ -5,6 +5,7 @@ import { DistributionHeatmap } from "./DistributionHeatmap";
 import { AnalysisTable } from "./AnalysisTable";
 import { useAllocationPreview } from "./hooks/useAllocationPreview";
 import { canRunAlgorithm } from "@/lib/domain/event-status";
+import { ScopeBadge } from "@/components/ui/ScopeBadge";
 import type { EnvironmentStatus } from "@prisma/client";
 
 interface Props {
@@ -54,6 +55,13 @@ export function DistributionControlCenter({
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-lg font-bold text-gray-900">Availability Heatmap</h3>
+        <ScopeBadge level="trade" />
+        <span className="text-sm font-bold text-gray-700 bg-gray-50 px-3 py-1 rounded-lg">
+          {eventName}
+        </span>
+      </div>
       <div className="flex gap-2 flex-wrap items-center">
         {preview ? (
           <>

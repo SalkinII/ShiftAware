@@ -195,6 +195,13 @@ describe("DistributionControlCenter – preview and commit flow", () => {
     expect(screen.getByTestId("has-preview")).toHaveTextContent("no");
   });
 
+  it("shows the Availability Heatmap heading, Trade badge and trade name", () => {
+    const { container } = renderCenter();
+    expect(screen.getByRole("heading", { name: "Availability Heatmap" })).toBeInTheDocument();
+    expect(container.querySelector('[data-scope="trade"]')?.textContent).toBe("Trade");
+    expect(screen.getByText("Test Event")).toBeInTheDocument();
+  });
+
   it("does not use window.confirm when committing", async () => {
     const confirmSpy = vi.spyOn(window, "confirm");
     fetchMock

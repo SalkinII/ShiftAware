@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { ProfileDetailCard } from "@/components/features/Identity/ProfileDetailCard";
+import { ScopeBadge } from "@/components/ui/ScopeBadge";
 import { PoolSearch } from "@/components/features/Team/PoolSearch";
 import { AttributePromptModal } from "@/components/features/Identity/AttributePromptModal";
 import {
@@ -242,9 +243,12 @@ export function MemberListByEvent({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-lg font-bold text-gray-900">
-            Team Members for {eventName}
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-lg font-bold text-gray-900">
+              Team Members for {eventName}
+            </h3>
+            <ScopeBadge level="trade" />
+          </div>
           <p className="text-sm text-gray-500">
             {members.length} members registered
           </p>

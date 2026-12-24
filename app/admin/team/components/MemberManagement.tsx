@@ -17,6 +17,7 @@ import autoTable from "jspdf-autotable";
 import { useAuthSummary } from "@/lib/auth-client";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { ProfileDetailCard } from "@/components/features/Identity/ProfileDetailCard";
+import { ScopeBadge } from "@/components/ui/ScopeBadge";
 
 interface TeamMember {
   id: string;
@@ -29,7 +30,7 @@ interface TeamMember {
 export function MemberManagement() {
   const toast = useToast();
   const auth = useAuthSummary();
-  const { selectedEnvironmentId } = useEnvironmentContext();
+  const { selectedEnvironmentId, selectedEnvironment } = useEnvironmentContext();
   const isGlobal = auth.roles.includes("global");
   const [profileCardMember, setProfileCardMember] = useState<TeamMember | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -318,11 +319,21 @@ export function MemberManagement() {
       <div className="space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
-              Team Members
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
+                Team Members
+              </h1>
+              <ScopeBadge level={isGlobal ? "global" : "trade"} />
+              {!isGlobal && selectedEnvironment && (
+                <span className="text-sm font-bold text-gray-700 bg-gray-50 px-3 py-1 rounded-lg">
+                  {selectedEnvironment.name}
+                </span>
+              )}
+            </div>
             <p className="text-gray-500 font-medium">
-              Manage and organize your event staff
+              {isGlobal
+                ? "Manage global member profiles shared across every festival and trade"
+                : `Manage members registered in ${selectedEnvironment?.name ?? "the selected trade"}`}
             </p>
           </div>
           <div className="flex items-center gap-3">
