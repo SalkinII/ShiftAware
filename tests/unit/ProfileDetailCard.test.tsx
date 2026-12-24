@@ -55,4 +55,35 @@ describe("ProfileDetailCard", () => {
     expect(screen.getByText("Fox")).toBeTruthy();
     expect(screen.getByText("🦊")).toBeTruthy();
   });
+
+  it("renders member attributes returned with nested definition metadata", () => {
+    renderWithToast(
+      <ProfileDetailCard
+        member={{
+          alias: "Bear",
+          avatarId: "🐻",
+          attributes: [
+            { definition: { name: "can_drive" }, value: "\"yes\"" },
+            { definition: { name: "gender" }, value: "[\"FINTA\",\"M\"]" },
+          ],
+        }}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText("Can Drive")).toBeTruthy();
+    expect(screen.getByText("yes")).toBeTruthy();
+    expect(screen.getByText("Gender")).toBeTruthy();
+    expect(screen.getByText("FINTA, M")).toBeTruthy();
+  });
+
+  it("does not crash on an attribute with no name", () => {
+    renderWithToast(
+      <ProfileDetailCard
+        member={{ alias: "Otter", attributes: [{ value: "x" }] }}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText("Attribute")).toBeTruthy();
+    expect(screen.getByText("x")).toBeTruthy();
+  });
 });

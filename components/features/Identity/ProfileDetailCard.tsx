@@ -9,12 +9,37 @@ import { EmojiPicker } from "@/components/ui/EmojiPicker";
 import { useToast } from "@/components/ui/Toast";
 import { apiFetch, ApiRequestError } from "@/lib/api/client";
 import { AttributeValueField } from "./AttributeValueField";
+interface RawAttribute {
+  name?: string;
+  value?: unknown;
+  definition?: { name?: string; label?: string } | null;
+}
+
 interface ProfileMember {
   id?: string;
   alias: string;
   avatarId?: string;
   capabilities?: string[];
-  attributes?: { name: string; value: string }[];
+  attributes?: RawAttribute[];
+}
+
+function attributeName(attr: RawAttribute): string {
+  return attr.name || attr.definition?.name || attr.definition?.label || "";
+}
+
+function formatAttributeValue(value: unknown): string {
+  let parsed = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return value;
+    }
+  }
+  if (parsed === null || parsed === undefined) return "";
+  if (Array.isArray(parsed)) return parsed.map(String).join(", ");
+  if (typeof parsed === "object") return JSON.stringify(parsed);
+  return String(parsed);
 }
 
 interface AttributeDefinition {
@@ -41,32 +66,38 @@ function AttributeList({
   attributes,
   definitions = [],
 }: {
-  attributes: { name: string; value: string }[];
+  attributes: RawAttribute[];
   definitions?: AttributeDefinition[];
 }) {
   return (
     <div className="space-y-1">
-      {attributes.map((attr) => {
-        const def = definitions.find((d) => d.name === attr.name);
+      {attributes.map((attr, index) => {
+        const name = attributeName(attr);
+        const label = humanize(name || "attribute");
+        const def = definitions.find((d) => d.name === name);
         if (def?.type === "TIME_CONSTRAINT") {
+          const rawValue =
+            typeof attr.value === "string"
+              ? attr.value
+              : JSON.stringify(attr.value ?? "");
           return (
-            <div key={attr.name} className="px-3 py-1.5 bg-gray-50 rounded-lg">
+            <div key={`${name || "attribute"}-${index}`} className="px-3 py-1.5 bg-gray-50 rounded-lg">
               <span className="text-xs font-medium text-gray-600 block mb-1">
-                {humanize(attr.name)}
+                {label}
               </span>
-              <AttributeValueField attr={def} value={attr.value} readOnly />
+              <AttributeValueField attr={def} value={rawValue} readOnly />
             </div>
           );
         }
         return (
           <div
-            key={attr.name}
+            key={`${name || "attribute"}-${index}`}
             className="flex justify-between items-center px-3 py-1.5 bg-gray-50 rounded-lg"
           >
             <span className="text-xs font-medium text-gray-600">
-              {humanize(attr.name)}
+              {label}
             </span>
-            <span className="text-xs font-bold text-gray-900">{attr.value}</span>
+            <span className="text-xs font-bold text-gray-900">{formatAttributeValue(attr.value)}</span>
           </div>
         );
       })}
@@ -98,11 +129,13 @@ export function ProfileDetailCard({
     setDraft(member);
     const attrs: Record<string, unknown> = {};
     for (const a of member.attributes || []) {
+      const name = attributeName(a);
+      if (!name) continue;
       try {
         const v = typeof a.value === "string" ? JSON.parse(a.value) : a.value;
-        attrs[a.name] = v;
+        attrs[name] = v;
       } catch {
-        attrs[a.name] = a.value;
+        attrs[name] = a.value;
       }
     }
     setAttributeValues(attrs);
