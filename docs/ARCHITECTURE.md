@@ -1,7 +1,7 @@
 # ShiftAware Architecture Guide
 
 > Comprehensive reference for system architecture, data flow, and the route → domain → repository pattern.
-> Last updated: 2026-07-27 (v2.5 Sub-project A structural refactor)
+> Last updated: 2026-12-24 (A2–A5 architecture refurbish; see `docs/superpowers/specs/2026-12-24-arch-refurbish-end-state.md` and its baseline)
 
 ---
 
