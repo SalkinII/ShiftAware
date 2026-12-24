@@ -98,11 +98,25 @@ describe("/api/environments/[id]/attribute-requirements", () => {
 
   it("DELETE as admin removes the requirement", async () => {
     auth.isAdmin.mockResolvedValue(true);
+    env.findById.mockResolvedValue({ id: "env-1", festivalId: "fest-1" });
+    defs.findByIdInFestival.mockResolvedValue({ id: "d-1" });
     const { DELETE } = await import("@/app/api/environments/[id]/attribute-requirements/route");
 
     const res = await DELETE(new Request(url, { method: "DELETE", body: JSON.stringify({ definitionId: "d-1" }) }), context);
 
     expect(res.status).toBe(200);
     expect(meta.removeAttributeRequirement).toHaveBeenCalledWith("env-1", "d-1");
+  });
+
+  it("DELETE refuses a question from another festival", async () => {
+    auth.isAdmin.mockResolvedValue(true);
+    env.findById.mockResolvedValue({ id: "env-1", festivalId: "fest-1" });
+    defs.findByIdInFestival.mockResolvedValue(null);
+    const { DELETE } = await import("@/app/api/environments/[id]/attribute-requirements/route");
+
+    const res = await DELETE(new Request(url, { method: "DELETE", body: JSON.stringify({ definitionId: "d-9" }) }), context);
+
+    expect(res.status).toBe(404);
+    expect(meta.removeAttributeRequirement).not.toHaveBeenCalled();
   });
 });

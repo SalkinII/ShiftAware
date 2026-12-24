@@ -1,12 +1,6 @@
-/**
- * Invalidate identity-related cache (global, not event-scoped).
- */
+import { invalidateCache } from "./invalidateCache";
+
+/** Invalidate identity-related cache (global, not environment-scoped). */
 export function invalidateIdentity() {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(
-      new CustomEvent("shiftaware:cache-invalidate", {
-        detail: { keys: ["identity", "identity:*", "members", "members:*"] },
-      }),
-    );
-  }
+  invalidateCache("identity", "identity:*", "members", "members:*");
 }

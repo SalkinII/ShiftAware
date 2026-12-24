@@ -108,6 +108,10 @@ export const DELETE = withAccess("member", preferenceTradeFromQuery, async (requ
     select: { environmentId: true },
   });
   if (shift) {
+    const registration = await prisma.environmentRegistration.findUnique({
+      where: { memberId_environmentId: { memberId: teamMemberId, environmentId: shift.environmentId } },
+    });
+    if (!registration) throw new ForbiddenError("This profile is not registered in this trade");
     await assertEventStatusAllows(shift.environmentId, "PREFERENCE_MUTATE");
   }
 

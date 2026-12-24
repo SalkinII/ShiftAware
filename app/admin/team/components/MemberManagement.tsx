@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { invalidateCache } from "@/lib/cache/invalidateCache";
 import { useKeyboardShortcuts } from "@/lib/hooks/useKeyboardShortcuts";
 import { Download, Search, UserCircle2, UserX, UserCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -9,8 +10,8 @@ import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useCache } from "@/lib/cache/useCache";
-import { unwrapApiResponse } from "@/lib/api-errors";
-import { Role } from "@prisma/client";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
+import type { Role } from "@prisma/client";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useAuthSummary } from "@/lib/auth-client";
@@ -68,10 +69,7 @@ export function MemberManagement() {
       const url = isGlobal
         ? "/api/members?includeInactive=true"
         : `/api/members?environmentId=${encodeURIComponent(selectedEnvironmentId ?? "")}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("Failed to fetch members");
-      const data = await res.json();
-      return unwrapApiResponse<TeamMember[]>(data);
+      return await apiGet<TeamMember[]>(url);
     },
   });
 
@@ -116,67 +114,41 @@ export function MemberManagement() {
     setDeleteDialog((prev) => ({ ...prev, isLoading: true }));
 
     try {
-      const res = await fetch(`/api/members/${deleteDialog.memberId}`, {
-        method: "DELETE",
+      await apiFetch(`/api/members/${deleteDialog.memberId}`, { method: "DELETE" });
+      toast.success("Member deactivated successfully");
+      invalidateCache("members", "members*", "preferences", "preferences*", "assignments", "assignments*");
+      setDeleteDialog({
+        isOpen: false,
+        memberId: null,
+        memberName: "",
+        isLoading: false,
       });
-
-      if (res.ok) {
-        toast.success("Member deactivated successfully");
-        window.dispatchEvent(
-          new CustomEvent("shiftaware:cache-invalidate", {
-            detail: {
-              keys: [
-                "members",
-                "members*",
-                "preferences",
-                "preferences*",
-                "assignments",
-                "assignments*",
-              ],
-            },
-          }),
-        );
-        setDeleteDialog({
-          isOpen: false,
-          memberId: null,
-          memberName: "",
-          isLoading: false,
-        });
-      } else {
-        const errorData = await res.json();
-        const errorMessage = errorData.error || "Failed to deactivate member";
-        toast.error(errorMessage);
-        setDeleteDialog((prev) => ({ ...prev, isLoading: false }));
-      }
     } catch (error) {
-      console.error("Failed to deactivate member:", error);
-      toast.error("Failed to deactivate member. Please try again.");
+      if (error instanceof ApiRequestError) {
+        toast.error(error.message || "Failed to deactivate member");
+      } else {
+        console.error("Failed to deactivate member:", error);
+        toast.error("Failed to deactivate member. Please try again.");
+      }
       setDeleteDialog((prev) => ({ ...prev, isLoading: false }));
     }
   }
 
   async function handleReactivateMember(memberId: string) {
     try {
-      const res = await fetch(`/api/members/${memberId}`, {
+      await apiFetch(`/api/members/${memberId}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: true }),
+        body: { isActive: true },
       });
-
-      if (res.ok) {
-        toast.success("Member reactivated successfully");
-        window.dispatchEvent(
-          new CustomEvent("shiftaware:cache-invalidate", {
-            detail: { keys: ["members", "members*"] },
-          }),
-        );
-      } else {
-        const errorData = await res.json();
-        toast.error(errorData.error || "Failed to reactivate member");
-      }
+      toast.success("Member reactivated successfully");
+      invalidateCache("members", "members*");
     } catch (error) {
-      console.error("Failed to reactivate member:", error);
-      toast.error("Failed to reactivate member. Please try again.");
+      if (error instanceof ApiRequestError) {
+        toast.error(error.message || "Failed to reactivate member");
+      } else {
+        console.error("Failed to reactivate member:", error);
+        toast.error("Failed to reactivate member. Please try again.");
+      }
     }
   }
 
@@ -198,40 +170,24 @@ export function MemberManagement() {
     setPermanentDeleteDialog((prev) => ({ ...prev, isLoading: true }));
 
     try {
-      const res = await fetch(
+      await apiFetch(
         `/api/members/${permanentDeleteDialog.memberId}/permanent`,
         { method: "DELETE" },
       );
-
-      if (res.ok) {
-        toast.success("Member permanently deleted");
-        window.dispatchEvent(
-          new CustomEvent("shiftaware:cache-invalidate", {
-            detail: {
-              keys: [
-                "members",
-                "members*",
-                "assignments",
-                "assignments*",
-                "preferences",
-                "preferences*",
-              ],
-            },
-          }),
-        );
-        setPermanentDeleteDialog({
-          isOpen: false,
-          memberId: null,
-          memberName: "",
-          isLoading: false,
-        });
+      toast.success("Member permanently deleted");
+      invalidateCache("members", "members*", "assignments", "assignments*", "preferences", "preferences*");
+      setPermanentDeleteDialog({
+        isOpen: false,
+        memberId: null,
+        memberName: "",
+        isLoading: false,
+      });
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
+        toast.error(error.message || "Failed to permanently delete member");
       } else {
-        const errorData = await res.json();
-        toast.error(errorData.error || "Failed to permanently delete member");
-        setPermanentDeleteDialog((prev) => ({ ...prev, isLoading: false }));
+        toast.error("Failed to permanently delete member. Please try again.");
       }
-    } catch {
-      toast.error("Failed to permanently delete member. Please try again.");
       setPermanentDeleteDialog((prev) => ({ ...prev, isLoading: false }));
     }
   }

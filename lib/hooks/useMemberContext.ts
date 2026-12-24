@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiGet, ApiRequestError } from "@/lib/api/client";
 import { invalidateIdentity } from "@/lib/cache/invalidateIdentity";
 
 interface Member {
@@ -47,19 +47,19 @@ export function useMemberContext(): MemberContextState {
     }
 
     try {
-      const res = await fetch(`/api/members/${id}`);
-      if (res.ok) {
-        const data = await res.json();
-        const member = unwrapApiResponse<Member>(data);
-        setSelectedMember(member);
-      } else if (res.status === 404) {
-        // Member was permanently deleted — clear stale localStorage entry
-        setSelectedMemberIdState(null);
-        setSelectedMember(null);
-        localStorage.removeItem(STORAGE_KEY);
-      }
+      const member = await apiGet<Member>(`/api/members/${id}`);
+      setSelectedMember(member);
     } catch (error) {
-      console.error("Failed to load member:", error);
+      if (error instanceof ApiRequestError) {
+        if (error.status === 404) {
+          // Member was permanently deleted — clear stale localStorage entry
+          setSelectedMemberIdState(null);
+          setSelectedMember(null);
+          localStorage.removeItem(STORAGE_KEY);
+        }
+      } else {
+        console.error("Failed to load member:", error);
+      }
     }
   }, [selectedMemberId]);
 

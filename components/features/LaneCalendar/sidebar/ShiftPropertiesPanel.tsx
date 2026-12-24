@@ -11,6 +11,8 @@ import { ColorStripe } from "@/components/ui/ColorStripe";
 import { AvatarStack } from "@/components/ui/AvatarStack";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
+import { invalidateCache } from "@/lib/cache/invalidateCache";
 import {
   canManuallyAssign,
   canMutateShifts,
@@ -58,10 +60,8 @@ export function ShiftPropertiesPanel({
 
   async function fetchShift() {
     setLoading(true);
-    const res = await fetch(`/api/shifts/${shiftId}`);
-    if (res.ok) {
-      const json = await res.json();
-      const data = json.data || json;
+    try {
+      const data = await apiGet<any>(`/api/shifts/${shiftId}`);
 
       // Enrich each assigned member with their attributes
       if (data.assignments?.length) {
@@ -69,13 +69,11 @@ export function ShiftPropertiesPanel({
           data.assignments.map(async (assignment: any) => {
             if (!assignment.teamMember?.id) return assignment;
             try {
-              const attrRes = await fetch(
+              const attrData = await apiGet<any>(
                 `/api/members/${assignment.teamMember.id}/attributes?environmentId=${data.environmentId}`,
               );
-              if (!attrRes.ok) return assignment;
-              const attrJson = await attrRes.json();
               const attrs: Array<{ name: string; value: string }> = (
-                attrJson.data || attrJson
+                attrData || []
               ).map((a: any) => ({
                 name: a.definition?.name ?? a.name ?? "",
                 value: typeof a.value === "string" ? a.value : String(a.value),
@@ -97,8 +95,11 @@ export function ShiftPropertiesPanel({
       setEndTime(format(new Date(data.endTime), "yyyy-MM-dd'T'HH:mm"));
       setCapacity(data.capacity);
       setDesirabilityScore(data.desirabilityScore ?? 3);
+    } catch {
+      // Leave shift unset; the panel renders "Shift not found"
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   useEffect(() => {
@@ -107,14 +108,12 @@ export function ShiftPropertiesPanel({
 
   useEffect(() => {
     if (!shift?.environmentId) return;
-    fetch(`/api/members?environmentId=${shift.environmentId}`)
-      .then((r) => r.json())
-      .then((json) => {
-        const members = json.data || json;
+    apiGet<any[]>(`/api/members?environmentId=${shift.environmentId}`)
+      .then((members) => {
         const assignedIds = new Set(
           (shift.assignments || []).map((a: any) => a.teamMemberId),
         );
-        setAvailableMembers(members.filter((m: any) => !assignedIds.has(m.id)));
+        setAvailableMembers((members || []).filter((m: any) => !assignedIds.has(m.id)));
       })
       .catch(() => setAvailableMembers([]));
   }, [shift]);
@@ -127,89 +126,84 @@ export function ShiftPropertiesPanel({
       (end.getTime() - start.getTime()) / 60000,
     );
 
-    const res = await fetch(`/api/shifts/${shiftId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: shiftId,
-        startTime: start.toISOString(),
-        endTime: end.toISOString(),
-        durationMinutes,
-        capacity,
-        desirabilityScore,
-      }),
-    });
-
-    setSaving(false);
-    if (res.ok) {
+    try {
+      await apiFetch(`/api/shifts/${shiftId}`, {
+        method: "PUT",
+        body: {
+          id: shiftId,
+          startTime: start.toISOString(),
+          endTime: end.toISOString(),
+          durationMinutes,
+          capacity,
+          desirabilityScore,
+        },
+      });
       toast.success("Shift updated");
-      window.dispatchEvent(
-        new CustomEvent("shiftaware:cache-invalidate", {
-          detail: { keys: ["shifts", "shifts:*"] },
-        }),
-      );
+      invalidateCache("shifts", "shifts:*");
       onUpdated();
-    } else {
-      if (res.status === 403) {
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 403) {
         toast.error("Shifts can't be edited in the current trade state");
       } else {
         toast.error("Failed to update shift");
       }
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleRemoveAssignment = async (assignmentId: string) => {
     if (!confirm("Remove this assignment?")) return;
-    const res = await fetch(`/api/assignments?id=${assignmentId}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
+    try {
+      await apiFetch(`/api/assignments?id=${assignmentId}`, {
+        method: "DELETE",
+      });
       toast.success("Assignment removed");
       fetchShift();
       onUpdated();
-    } else {
+    } catch {
       toast.error("Failed to remove assignment");
     }
   };
 
   const bookMember = async (memberId: string, alias: string) => {
     if (!shift) return;
-    const res = await fetch("/api/assignments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        environmentId: shift.environmentId,
-        assignments: [
-          {
-            shiftId: shiftId,
-            teamMemberId: memberId,
-            role: "TEAM_MEMBER",
-            assignmentType: "MANUAL",
-          },
-        ],
-      }),
-    });
-    if (!res.ok) {
-      const json = await res.json().catch(() => ({}));
-      toast.error(json.message || json.error || "Failed to assign member");
+    let created: any[] = [];
+    try {
+      const createdData = await apiFetch<{ assignments?: any[] }>("/api/assignments", {
+        method: "POST",
+        body: {
+          environmentId: shift.environmentId,
+          assignments: [
+            {
+              shiftId: shiftId,
+              teamMemberId: memberId,
+              role: "TEAM_MEMBER",
+              assignmentType: "MANUAL",
+            },
+          ],
+        },
+      });
+      // Route envelope: { data: { assignments: [{ ...assignment, registered }] } }
+      created = createdData?.assignments ?? [];
+    } catch (err) {
+      toast.error(
+        err instanceof ApiRequestError
+          ? err.message || "Failed to assign member"
+          : "Failed to assign member",
+      );
       return;
     }
-    const json = await res.json().catch(() => ({}));
-    // Route envelope: { data: { assignments: [{ ...assignment, registered }] } }
-    const created: any[] = json.data?.assignments ?? [];
     const registered = created.some((a: any) => a.registered === true);
 
     let missingAnswers = false;
     if (registered) {
       try {
-        const checkRes = await fetch(
+        const checkData = await apiGet<any>(
           `/api/environments/${shift.environmentId}/members/${memberId}/missing-attributes`,
         );
-        if (checkRes.ok) {
-          const checkJson = await checkRes.json();
-          const missing = (checkJson.data || checkJson)?.missing;
-          missingAnswers = Array.isArray(missing) && missing.length > 0;
-        }
+        const missing = checkData?.missing;
+        missingAnswers = Array.isArray(missing) && missing.length > 0;
       } catch {
         // A failed check never blocks or reports on the booking.
       }
@@ -241,18 +235,14 @@ export function ShiftPropertiesPanel({
   const handleDelete = async () => {
     if (!confirm("Delete this shift?")) return;
 
-    const res = await fetch(`/api/shifts/${shiftId}`, { method: "DELETE" });
-    if (res.ok) {
+    try {
+      await apiFetch(`/api/shifts/${shiftId}`, { method: "DELETE" });
       toast.success("Shift deleted");
-      window.dispatchEvent(
-        new CustomEvent("shiftaware:cache-invalidate", {
-          detail: { keys: ["shifts", "shifts:*"] },
-        }),
-      );
+      invalidateCache("shifts", "shifts:*");
       onClose();
       onUpdated();
-    } else {
-      if (res.status === 403) {
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 403) {
         toast.error("Shifts can't be deleted in the current trade state");
       } else {
         toast.error("Failed to delete shift");

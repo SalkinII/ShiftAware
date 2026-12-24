@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PasswordSetting } from "@/components/ui/PasswordSetting";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { useAuthSummary } from "@/lib/auth-client";
 
 export interface FestivalListItem {
@@ -31,14 +31,11 @@ interface FestivalFormProps {
 const emptyFields: FestivalFields = { name: "", startDate: "", endDate: "" };
 
 async function fetchFestivals(): Promise<FestivalListItem[]> {
-  const res = await fetch("/api/festivals");
-  if (!res.ok) return [];
-  return unwrapApiResponse<FestivalListItem[]>(await res.json()) ?? [];
-}
-
-async function readError(res: Response): Promise<string> {
-  const body = await res.json().catch(() => ({}));
-  return body.message ?? body.error ?? "Failed to save festival";
+  try {
+    return (await apiGet<FestivalListItem[]>("/api/festivals")) ?? [];
+  } catch {
+    return [];
+  }
 }
 
 /** The festival bar: picker, "New festival" for the global admin, and the selected festival's fields. */
@@ -133,17 +130,17 @@ function FestivalCreateForm({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch("/api/festivals", {
+      const created = await apiFetch<{ id: string }>("/api/festivals", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(fields),
+        body: fields,
       });
-      if (res.ok) {
-        const created = unwrapApiResponse<{ id: string }>(await res.json());
-        await onCreated(created.id);
-      } else {
-        setError(await readError(res));
-      }
+      await onCreated(created.id);
+    } catch (err) {
+      setError(
+        err instanceof ApiRequestError
+          ? err.message || "Failed to save festival"
+          : "Failed to save festival",
+      );
     } finally {
       setSaving(false);
     }
@@ -217,18 +214,19 @@ function FestivalEditForm({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/festivals/${festival.id}`, {
+      await apiFetch(`/api/festivals/${festival.id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...fields, ...(adminPassword ? { adminPassword } : {}) }),
+        body: { ...fields, ...(adminPassword ? { adminPassword } : {}) },
       });
-      if (res.ok) {
-        setAdminPassword("");
-        setSavedCount((n) => n + 1);
-        await onSaved();
-      } else {
-        setError(await readError(res));
-      }
+      setAdminPassword("");
+      setSavedCount((n) => n + 1);
+      await onSaved();
+    } catch (err) {
+      setError(
+        err instanceof ApiRequestError
+          ? err.message || "Failed to save festival"
+          : "Failed to save festival",
+      );
     } finally {
       setSaving(false);
     }

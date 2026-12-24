@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { ProfileDetailCard } from "@/components/features/Identity/ProfileDetailCard";
 import { PoolSearch } from "@/components/features/Team/PoolSearch";
 import { AttributePromptModal } from "@/components/features/Identity/AttributePromptModal";
@@ -73,12 +73,9 @@ export function MemberListByEvent({
     setLoading(true);
     (async () => {
       try {
-        const res = await fetch(`/api/members?environmentId=${environmentId}`);
+        const data = await apiGet<Member[]>(`/api/members?environmentId=${environmentId}`);
         if (cancelled) return;
-        if (res.ok) {
-          const data = await res.json();
-          setMembers(unwrapApiResponse<Member[]>(data) || []);
-        }
+        setMembers(data || []);
       } catch (error) {
         if (!cancelled) console.error("Failed to load members:", error);
       } finally {
@@ -94,12 +91,9 @@ export function MemberListByEvent({
     let cancelled = false;
     (async function loadAttributeDefinitions() {
       try {
-        const res = await fetch(`/api/environments/${environmentId}/attributes`);
+        const data = await apiGet<any[]>(`/api/environments/${environmentId}/attributes`);
         if (cancelled) return;
-        if (res.ok) {
-          const data = await res.json();
-          setAttributeDefinitions(data.data || []);
-        }
+        setAttributeDefinitions(data || []);
       } catch (error) {
         if (!cancelled)
           console.error("Failed to load attribute definitions:", error);
@@ -114,11 +108,8 @@ export function MemberListByEvent({
     setLoading(true);
     try {
       // Load registered members
-      const res = await fetch(`/api/members?environmentId=${environmentId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setMembers(unwrapApiResponse<Member[]>(data) || []);
-      }
+      const data = await apiGet<Member[]>(`/api/members?environmentId=${environmentId}`);
+      setMembers(data || []);
     } catch (error) {
       console.error("Failed to load members:", error);
     } finally {
@@ -128,26 +119,23 @@ export function MemberListByEvent({
 
   async function handleAddMember(memberId: string, memberAlias: string) {
     try {
-      const res = await fetch(`/api/environments/${environmentId}/registrations`, {
+      await apiFetch(`/api/environments/${environmentId}/registrations`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId }),
+        body: { memberId },
       });
-
-      if (res.ok) {
-        toast.success("Member added to trade");
-        setShowAddPicker(false);
-        if (attributeDefinitions.length > 0) {
-          setPendingAttributeMember({ memberId, alias: memberAlias });
-        } else {
-          loadMembers();
-        }
+      toast.success("Member added to trade");
+      setShowAddPicker(false);
+      if (attributeDefinitions.length > 0) {
+        setPendingAttributeMember({ memberId, alias: memberAlias });
       } else {
-        const error = await res.json();
-        toast.error(error.message || "Failed to add member");
+        loadMembers();
       }
-    } catch (_err) {
-      toast.error("Failed to add member");
+    } catch (error) {
+      toast.error(
+        error instanceof ApiRequestError
+          ? error.message || "Failed to add member"
+          : "Failed to add member",
+      );
     }
   }
 
@@ -161,10 +149,9 @@ export function MemberListByEvent({
     try {
       await Promise.all(
         Object.entries(attributeValues).map(([key, value]) =>
-          fetch(`/api/members/${pendingAttributeMember.memberId}/attributes`, {
+          apiFetch(`/api/members/${pendingAttributeMember.memberId}/attributes`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ environmentId, key, value }),
+            body: { environmentId, key, value },
           }),
         ),
       );
@@ -187,42 +174,31 @@ export function MemberListByEvent({
     setPendingRemoveId(null);
 
     try {
-      const res = await fetch(
+      await apiFetch(
         `/api/environments/${environmentId}/registrations/${memberId}`,
         {
           method: "DELETE",
         },
       );
-
-      if (res.ok) {
-        toast.success("Member removed from trade");
-        loadMembers();
-      } else {
-        const error = await res.json();
-        toast.error(error.message || "Failed to remove member");
-      }
-    } catch {
-      toast.error("Failed to remove member");
+      toast.success("Member removed from trade");
+      loadMembers();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiRequestError
+          ? error.message || "Failed to remove member"
+          : "Failed to remove member",
+      );
     }
   }
 
   async function handleCreateMember(profileData: ProfileData) {
     try {
       // Create the member
-      const res = await fetch("/api/members", {
+      const data = await apiFetch<{ id: string }>("/api/members", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(profileData),
+        body: profileData,
       });
-
-      if (!res.ok) {
-        const error = await res.json();
-        toast.error(error.error || "Failed to create member");
-        return;
-      }
-
-      const data = await res.json();
-      const newMemberId = data.data.id;
+      const newMemberId = data.id;
 
       // POST /api/members already registers the member in profileData.environmentId
 
@@ -233,10 +209,9 @@ export function MemberListByEvent({
       ) {
         await Promise.all(
           Object.entries(profileData.attributes).map(([key, value]) =>
-            fetch(`/api/members/${newMemberId}/attributes`, {
+            apiFetch(`/api/members/${newMemberId}/attributes`, {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ environmentId, key, value }),
+              body: { environmentId, key, value },
             }),
           ),
         );
@@ -246,8 +221,12 @@ export function MemberListByEvent({
       setShowCreateForm(false);
       loadMembers();
     } catch (error) {
-      console.error("Failed to create member:", error);
-      toast.error("Failed to create member. Please try again.");
+      if (error instanceof ApiRequestError) {
+        toast.error(error.message || "Failed to create member");
+      } else {
+        console.error("Failed to create member:", error);
+        toast.error("Failed to create member. Please try again.");
+      }
     }
   }
 

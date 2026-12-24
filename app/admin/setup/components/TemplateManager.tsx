@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 
 import { useToast } from "@/components/ui/Toast";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { cn } from "@/lib/utils";
 
@@ -45,25 +45,18 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
     try {
       // Load the festival's template library; without a festival there is no library to show
       if (festivalId) {
-        const globalRes = await fetch(`/api/shifts/templates?festivalId=${festivalId}`);
-        if (globalRes.ok) {
-          const data = await globalRes.json();
-          setGlobalTemplates(unwrapApiResponse<ShiftTemplate[]>(data) || []);
-        }
+        const data = await apiGet<ShiftTemplate[]>(`/api/shifts/templates?festivalId=${festivalId}`);
+        setGlobalTemplates(data || []);
       } else {
         setGlobalTemplates([]);
       }
 
       // Load assigned templates for this environment
-      const assignedRes = selectedEnvironmentId
-        ? await fetch(`/api/environments/${selectedEnvironmentId}/templates`)
-        : undefined;
-      if (assignedRes?.ok) {
-        const data = await assignedRes.json();
-        const response = unwrapApiResponse<{
-          assigned: any[];
-          eventSpecific: any[];
-        }>(data);
+      if (selectedEnvironmentId) {
+        const response = await apiGet<{
+          assigned?: any[];
+          eventSpecific?: any[];
+        }>(`/api/environments/${selectedEnvironmentId}/templates`);
         const assignedList = response?.assigned || [];
         setAssignedTemplateIds(
           new Set(assignedList.map((a: any) => a.id || a.templateId)),
@@ -85,32 +78,37 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
     try {
       if (isCurrentlyAssigned) {
         // Unassign
-        const res = await fetch(
-          `/api/environments/${selectedEnvironmentId}/templates/${templateId}`,
-          {
-            method: "DELETE",
-          },
-        );
-        if (res.ok) {
+        try {
+          await apiFetch(
+            `/api/environments/${selectedEnvironmentId}/templates/${templateId}`,
+            {
+              method: "DELETE",
+            },
+          );
           toast.success("Template unassigned from trade");
           loadTemplates();
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to unassign template");
+        } catch (error) {
+          if (error instanceof ApiRequestError) {
+            toast.error(error.message || "Failed to unassign template");
+          } else {
+            toast.error("Failed to update template assignment");
+          }
         }
       } else {
         // Assign
-        const res = await fetch(`/api/environments/${selectedEnvironmentId}/templates`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ templateId }),
-        });
-        if (res.ok) {
+        try {
+          await apiFetch(`/api/environments/${selectedEnvironmentId}/templates`, {
+            method: "POST",
+            body: { templateId },
+          });
           toast.success("Template assigned to trade");
           loadTemplates();
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to assign template");
+        } catch (error) {
+          if (error instanceof ApiRequestError) {
+            toast.error(error.message || "Failed to assign template");
+          } else {
+            toast.error("Failed to update template assignment");
+          }
         }
       }
     } catch {
@@ -162,24 +160,21 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
 
       const method = editingId === "new" ? "POST" : "PUT";
 
-      const res = await fetch(url, {
+      await apiFetch(url, {
         method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: payload,
       });
-
-      if (res.ok) {
-        toast.success(
-          editingId === "new" ? "Template created" : "Template updated",
-        );
-        loadTemplates();
-        handleCancel();
-      } else {
-        const error = await res.json();
-        toast.error(error.message || "Failed to save template");
-      }
-    } catch {
-      toast.error("Failed to save template");
+      toast.success(
+        editingId === "new" ? "Template created" : "Template updated",
+      );
+      loadTemplates();
+      handleCancel();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiRequestError
+          ? error.message || "Failed to save template"
+          : "Failed to save template",
+      );
     }
   }
 
@@ -187,18 +182,17 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
     if (!confirm("Delete this template?")) return;
 
     try {
-      const res = await fetch(`/api/shifts/templates/${id}`, {
+      await apiFetch(`/api/shifts/templates/${id}`, {
         method: "DELETE",
       });
-      if (res.ok) {
-        toast.success("Template deleted");
-        loadTemplates();
-      } else {
-        const error = await res.json();
-        toast.error(error.message || "Failed to delete template");
-      }
-    } catch {
-      toast.error("Failed to delete template");
+      toast.success("Template deleted");
+      loadTemplates();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiRequestError
+          ? error.message || "Failed to delete template"
+          : "Failed to delete template",
+      );
     }
   }
 

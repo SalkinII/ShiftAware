@@ -11,7 +11,7 @@ import { buildDistributionReport } from "@/lib/domain/distribution-report";
 import { exportDistributionReport } from "@/lib/utils/export";
 import type { ShiftWithRelations, AssignmentState } from "@/lib/algorithm/types";
 import type { AllocationPreview } from "@/lib/domain/allocation";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch } from "@/lib/api/client";
 import { CAN_ASSIGN_REASON_LABELS, CanAssignResult } from "@/lib/algorithm/can-assign";
 import { seedCrossEventConflicts } from "@/lib/algorithm/cross-event-conflicts";
 
@@ -62,11 +62,17 @@ export function DistributionHeatmap({
   const [memberSearch, setMemberSearch] = useState<string>("");
   const [attributeKey, setAttributeKey] = useState<string>("all");
   const [attributeValue, setAttributeValue] = useState<string>("all");
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const refetch = useCallback(() => {
-    fetch(HEATMAP_API(environmentId))
-      .then((r) => r.json())
-      .then((json) => setData(unwrapApiResponse<HeatmapData>(json)));
+    apiFetch<HeatmapData>(HEATMAP_API(environmentId))
+      .then((next) => {
+        setLoadError(null);
+        setData(next);
+      })
+      .catch((err) => {
+        setLoadError(err instanceof Error ? err.message : "Failed to load heatmap");
+      });
   }, [environmentId]);
 
   useEffect(() => {
@@ -97,14 +103,11 @@ export function DistributionHeatmap({
           (a) => a.teamMemberId === memberId && a.shiftId === shiftId,
         );
         if (!assignment) return;
-        await fetch(`/api/assignments?id=${assignment.id}`, {
-          method: "DELETE",
-        });
+        await apiFetch(`/api/assignments?id=${assignment.id}`, { method: "DELETE" });
       } else {
-        await fetch("/api/assignments", {
+        await apiFetch("/api/assignments", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             environmentId,
             assignments: [
               {
@@ -114,7 +117,7 @@ export function DistributionHeatmap({
                 assignmentType: "MANUAL",
               },
             ],
-          }),
+          },
         });
       }
 

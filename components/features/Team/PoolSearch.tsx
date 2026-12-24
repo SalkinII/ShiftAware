@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/Input";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiGet } from "@/lib/api/client";
 
 export interface PoolMember {
   id: string;
@@ -35,19 +35,12 @@ export function PoolSearch({ environmentId, excludeIds, onPick }: PoolSearchProp
     }
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(
+        const results = await apiGet<PoolMember[]>(
           `/api/members?environmentId=${encodeURIComponent(environmentId)}&pool=${encodeURIComponent(term)}`,
         );
         if (current !== requestId.current) return;
-        if (!res.ok) {
-          setFailed(true);
-          setResults(null);
-          return;
-        }
-        const json = await res.json();
-        if (current !== requestId.current) return;
         setFailed(false);
-        setResults(unwrapApiResponse<PoolMember[]>(json) || []);
+        setResults(results || []);
       } catch {
         if (current === requestId.current) {
           setFailed(true);

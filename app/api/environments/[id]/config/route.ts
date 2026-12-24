@@ -11,6 +11,7 @@ import { EnvironmentRepository } from "@/lib/repositories/environment.repository
 import { resolveShiftLimits } from "@/lib/domain/shift-limits";
 import { EnvironmentConfigRepository } from "@/lib/repositories/environment-config.repository";
 import { weightsToStore } from "@/lib/algorithm/weights";
+import { assertEventStatusAllows } from "@/lib/domain/event-status";
 const environmentRepo = new EnvironmentRepository();
 const configRepo = new EnvironmentConfigRepository();
 
@@ -41,6 +42,7 @@ export const GET = withAccess("member", byEnvironmentPath, async (request: NextR
 export const PUT = withAccess("envAdmin", byEnvironmentPath, async (request: NextRequest,
   { params }: { params: Promise<{ id: string }> },) => {
   const { id } = await params;
+  await assertEventStatusAllows(id, "CONFIG_MUTATE");
   const body = await request.json();
   const validated = eventConfigSchema.parse(body);
 

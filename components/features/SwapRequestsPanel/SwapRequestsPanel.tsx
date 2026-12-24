@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
 import type { EnvironmentStatus } from "@prisma/client";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { canShowSwapPanel } from "@/lib/domain/event-status";
 import { cn } from "@/lib/utils";
 import { getShiftLabel } from "@/lib/domain/shift-label";
@@ -75,11 +75,9 @@ export function SwapRequestsPanel({
     onHasRequestsRef.current?.(false);
     setLoading(true);
     setError(null);
-    fetch(`/api/swap-requests?environmentId=${environmentId}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Failed to load");
-        const data = await res.json();
-        const all = unwrapApiResponse<SwapRequest[]>(data) || [];
+    apiGet<SwapRequest[]>(`/api/swap-requests?environmentId=${environmentId}`)
+      .then((data) => {
+        const all = data || [];
         const filtered = all.filter(
           (r) =>
             r.status === "PENDING" ||
@@ -103,21 +101,19 @@ export function SwapRequestsPanel({
   async function handleAction(id: string, status: "APPROVED" | "DECLINED") {
     setActing(id);
     try {
-      const res = await fetch(`/api/swap-requests/${id}`, {
+      await apiFetch(`/api/swap-requests/${id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: { status },
       });
-      if (res.ok) {
-        toast.success(status === "APPROVED" ? "Swap approved" : "Swap declined");
-        fetchRequests();
-        onRefresh?.();
-      } else {
-        const err = await res.json();
-        toast.error(err.message || "Action failed");
-      }
-    } catch {
-      toast.error("Action failed");
+      toast.success(status === "APPROVED" ? "Swap approved" : "Swap declined");
+      fetchRequests();
+      onRefresh?.();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiRequestError
+          ? err.message || "Action failed"
+          : "Action failed",
+      );
     } finally {
       setActing(null);
     }

@@ -20,6 +20,7 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import { toPng } from "html-to-image";
+import { apiFetch } from "@/lib/api/client";
 import "@xyflow/react/dist/style.css";
 
 import { type LaneConfig, UNASSIGNED_LANE_ID } from "@/lib/types/lane";
@@ -247,28 +248,31 @@ function LaneCalendarCanvasInner(
         templateId: lane.templateId!,
         order: i,
       }));
-      fetch(`/api/environments/${environmentId}/templates/reorder`, {
+      apiFetch(`/api/environments/${environmentId}/templates/reorder`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ order }),
-      }).then(() => {
-        // Trigger parent to refetch templates (updates lanes prop from DB)
-        onShiftUpdated?.();
-      });
+        body: { order },
+      })
+        .then(() => {
+          // Trigger parent to refetch templates (updates lanes prop from DB)
+          onShiftUpdated?.();
+        })
+        .catch((err) => {
+          console.error("Failed to reorder templates:", err);
+          onShiftUpdated?.();
+        });
     }
   }
 
   const handleMarkerSave = useCallback(async (markerId: string, text: string) => {
-    await fetch(`/api/markers/${markerId}`, {
+    await apiFetch(`/api/markers/${markerId}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: { text },
     });
     onShiftUpdated?.();
   }, [onShiftUpdated]);
 
   const handleMarkerDelete = useCallback(async (markerId: string) => {
-    await fetch(`/api/markers/${markerId}`, { method: "DELETE" });
+    await apiFetch(`/api/markers/${markerId}`, { method: "DELETE" });
     onShiftUpdated?.();
   }, [onShiftUpdated]);
 

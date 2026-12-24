@@ -2,6 +2,7 @@
  * Client-side auth summary. The session cookie is httpOnly, so the browser asks the server.
  */
 import { useEffect, useState } from "react";
+import { apiGet } from "@/lib/api/client";
 
 export type AuthSummary = {
   authenticated: boolean;
@@ -24,8 +25,7 @@ const SIGNED_OUT: AuthSummary = {
 /** Asks /api/auth/check. A failed request counts as signed out. */
 export async function fetchAuthSummary(): Promise<AuthSummary> {
   try {
-    const res = await fetch("/api/auth/check", { cache: "no-store" });
-    return (await res.json()) as AuthSummary;
+    return await apiGet<AuthSummary>("/api/auth/check", { cache: "no-store" });
   } catch {
     return SIGNED_OUT;
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiGet } from "@/lib/api/client";
 
 interface AnalysisMember {
   id: string;
@@ -29,9 +29,11 @@ export function AnalysisTable({
   const [violationsOnly, setViolationsOnly] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/environments/${environmentId}/distribution/analysis`)
-      .then((r) => r.json())
-      .then((json) => setData(unwrapApiResponse(json)));
+    apiGet<{ members: AnalysisMember[] }>(
+      `/api/environments/${environmentId}/distribution/analysis`,
+    )
+      .then((result) => setData(result))
+      .catch(console.error);
   }, [environmentId]);
 
   if (!data) return <div className="text-sm text-gray-400">Loading analysis...</div>;

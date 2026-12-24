@@ -2,22 +2,14 @@
 
 import { useCallback, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch, ApiRequestError } from "@/lib/api/client";
+import { invalidateCache } from "@/lib/cache/invalidateCache";
 import type {
   AllocationPreview,
   AllocationScope,
 } from "@/lib/domain/allocation";
 
 const ASSIGNMENTS_API = "/api/assignments";
-
-async function readErrorMessage(res: Response, fallback: string): Promise<string> {
-  try {
-    const json = await res.json();
-    return json?.message || json?.error || fallback;
-  } catch {
-    return fallback;
-  }
-}
 
 export function useAllocationPreview(environmentId: string) {
   const toast = useToast();
@@ -30,23 +22,22 @@ export function useAllocationPreview(environmentId: string) {
       setIsBusy(true);
       setError(null);
       try {
-        const res = await fetch(ASSIGNMENTS_API, {
+        const previewResult = await apiFetch<AllocationPreview>(ASSIGNMENTS_API, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             environmentId,
             dryRun: true,
             ...(scope ? { scope } : {}),
-          }),
+          },
         });
-        if (!res.ok) {
-          const message = await readErrorMessage(res, "Failed to preview");
+        setPreview(previewResult);
+      } catch (err) {
+        if (err instanceof ApiRequestError) {
+          const message = err.message || "Failed to preview";
           setError(message);
           toast.error(message);
           return;
         }
-        setPreview(unwrapApiResponse<AllocationPreview>(await res.json()));
-      } catch {
         const message = "Failed to preview algorithm results";
         setError(message);
         toast.error(message);
@@ -67,32 +58,27 @@ export function useAllocationPreview(environmentId: string) {
     setIsBusy(true);
     setError(null);
     try {
-      const res = await fetch(ASSIGNMENTS_API, {
+      await apiFetch(ASSIGNMENTS_API, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           environmentId,
           dryRun: false,
           seed: preview.seed,
           inputHash: preview.inputHash,
           scope: preview.scope ?? undefined,
-        }),
+        },
       });
-      if (!res.ok) {
-        const message = await readErrorMessage(res, "Failed to commit");
+      setPreview(null);
+      invalidateCache("assignments", "shifts");
+      return true;
+    } catch (err) {
+      if (err instanceof ApiRequestError) {
+        const message = err.message || "Failed to commit";
         setError(message);
         toast.error(message);
         setPreview(null);
         return false;
       }
-      setPreview(null);
-      window.dispatchEvent(
-        new CustomEvent("shiftaware:cache-invalidate", {
-          detail: { keys: ["assignments", "shifts"] },
-        }),
-      );
-      return true;
-    } catch {
       const message = "Failed to commit assignments";
       setError(message);
       toast.error(message);

@@ -7,7 +7,7 @@ import React, {
   useEffect,
   useCallback,
 } from "react";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiGet } from "@/lib/api/client";
 import { formatDayOfMonth, formatMonth } from "@/lib/utils/date-format";
 
 export interface EnvironmentSummary {
@@ -79,14 +79,10 @@ export function EnvironmentContextProvider({
 
   const refreshEnvironments = useCallback(async (): Promise<void> => {
     try {
-      const res = await fetch("/api/environments");
-      if (res.ok) {
-        const data = await res.json();
-        const environmentsList = unwrapApiResponse<EnvironmentSummary[]>(data) || [];
-        setEnvironments(environmentsList);
-      }
+      const environmentsList = (await apiGet<EnvironmentSummary[]>("/api/environments")) || [];
+      setEnvironments(environmentsList);
     } catch (error) {
-      console.error("Failed to load events:", error);
+      console.error("Failed to load environments:", error);
     }
   }, []);
 

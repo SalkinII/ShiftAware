@@ -8,9 +8,10 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { format } from "date-fns";
 import { Download, Search, RefreshCw, RotateCcw } from "lucide-react";
-import { AuditAction, EntityType } from "@prisma/client";
+import { AuditAction, EntityType } from "@/lib/constants/audit";
 import { cn } from "@/lib/utils";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch } from "@/lib/api/client";
+import { invalidateCache } from "@/lib/cache/invalidateCache";
 
 interface AuditLog {
   id: string;
@@ -76,28 +77,24 @@ export default function AuditLogPage() {
       params.append("limit", limit.toString());
       params.append("offset", reset ? "0" : offset.toString());
 
-      const res = await fetch(`/api/audit?${params}`);
-      if (res.ok) {
-        const json = await res.json();
-        const data = unwrapApiResponse<{
-          logs: AuditLog[];
-          total: number;
-          hasMore: boolean;
-        }>(json);
-        // Defensive: ensure logs is always an array
-        const safeLogs = Array.isArray(data.logs) ? data.logs : [];
-        if (reset) {
-          setLogs(safeLogs);
-          setOffset(0);
-        } else {
-          setLogs((prev) => {
-            const safePrev = Array.isArray(prev) ? prev : [];
-            return [...safePrev, ...safeLogs];
-          });
-        }
-        setTotal(data.total ?? 0);
-        setHasMore(data.hasMore ?? false);
+      const data = await apiFetch<{
+        logs: AuditLog[];
+        total: number;
+        hasMore: boolean;
+      }>(`/api/audit?${params}`);
+      // Defensive: ensure logs is always an array
+      const safeLogs = Array.isArray(data.logs) ? data.logs : [];
+      if (reset) {
+        setLogs(safeLogs);
+        setOffset(0);
+      } else {
+        setLogs((prev) => {
+          const safePrev = Array.isArray(prev) ? prev : [];
+          return [...safePrev, ...safeLogs];
+        });
       }
+      setTotal(data.total ?? 0);
+      setHasMore(data.hasMore ?? false);
     } catch (error) {
       console.error("Failed to load audit logs:", error);
     } finally {
@@ -204,30 +201,12 @@ export default function AuditLogPage() {
     setRollbackDialog((prev) => ({ ...prev, isLoading: true }));
 
     try {
-      const res = await fetch("/api/audit/rollback", {
+      const data = await apiFetch<{ message?: string }>("/api/audit/rollback", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ auditLogId: rollbackDialog.auditLogId }),
+        body: { auditLogId: rollbackDialog.auditLogId },
       });
 
-      let data;
-      try {
-        data = await res.json();
-      } catch {
-        // Response is not valid JSON
-        throw new Error(
-          `Failed to rollback action: ${res.status} ${res.statusText}`,
-        );
-      }
-
-      if (!res.ok) {
-        // API error responses use either 'error' or 'message' field
-        const errorMessage =
-          data.message || data.error || "Failed to rollback action";
-        throw new Error(errorMessage);
-      }
-
-      toast.success(data.message || "Action rolled back successfully");
+      toast.success(data?.message || "Action rolled back successfully");
 
       // Invalidate cache for the affected entity type
       const cacheKeys: string[] = [];
@@ -246,11 +225,7 @@ export default function AuditLogPage() {
           break;
       }
       if (cacheKeys.length > 0) {
-        window.dispatchEvent(
-          new CustomEvent("shiftaware:cache-invalidate", {
-            detail: { keys: cacheKeys },
-          }),
-        );
+        invalidateCache(...cacheKeys);
       }
 
       // Reload audit logs to show the rollback entry

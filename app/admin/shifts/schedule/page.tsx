@@ -41,11 +41,11 @@ import {
   getShiftsCacheKey,
   invalidateEventCache,
 } from "@/lib/cache/invalidateEventCache";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { deriveLanesFromTemplates } from "@/lib/types/lane";
 import { getShiftDisplayInfo } from "@/lib/utils/shift-display";
 import { getShiftLabel } from "@/lib/domain/shift-label";
-import { Role } from "@prisma/client";
+import type { Role } from "@prisma/client";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
@@ -124,20 +124,21 @@ export default function ShiftsPage() {
     if (!targetStatus || !selectedEnvironmentId) return;
     setPendingTransitionStatus(null);
 
-    const res = await fetch(`/api/environments/${selectedEnvironmentId}/transition`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetStatus }),
-    });
-
-    if (res.ok) {
+    try {
+      await apiFetch(`/api/environments/${selectedEnvironmentId}/transition`, {
+        method: "POST",
+        body: { targetStatus },
+      });
       toast.success(
         `Trade status changed to ${targetStatus.replace(/_/g, " ").toLowerCase()}`,
       );
       refreshEnvironments();
-    } else {
-      const json = await res.json().catch(() => ({}));
-      toast.error(json.error || json.message || "Failed to change status");
+    } catch (err) {
+      toast.error(
+        err instanceof ApiRequestError
+          ? err.message || "Failed to change status"
+          : "Failed to change status",
+      );
     }
   };
 
@@ -187,19 +188,7 @@ export default function ShiftsPage() {
     key: selectedEnvironmentId ? getShiftsCacheKey(selectedEnvironmentId) : "shifts-none",
     fetchFn: async () => {
       if (!selectedEnvironmentId) return [];
-      const res = await fetch(`/api/shifts?environmentId=${selectedEnvironmentId}`);
-      if (!res.ok) {
-        let errorMessage = "Failed to fetch shifts";
-        try {
-          const errorData = await res.json();
-          errorMessage = errorData.message || errorData.error || errorMessage;
-        } catch {
-          errorMessage = `${errorMessage}: ${res.status} ${res.statusText}`;
-        }
-        throw new Error(errorMessage);
-      }
-      const json = await res.json();
-      return unwrapApiResponse<Shift[]>(json);
+      return await apiGet<Shift[]>(`/api/shifts?environmentId=${selectedEnvironmentId}`);
     },
     enabled: !!selectedEnvironmentId,
   });
@@ -211,10 +200,11 @@ export default function ShiftsPage() {
     key: selectedEnvironmentId ? `markers-${selectedEnvironmentId}` : "markers-none",
     fetchFn: async () => {
       if (!selectedEnvironmentId) return [];
-      const res = await fetch(`/api/markers?environmentId=${selectedEnvironmentId}`);
-      if (!res.ok) return [];
-      const json = await res.json();
-      return unwrapApiResponse<MarkerLike[]>(json);
+      try {
+        return await apiGet<MarkerLike[]>(`/api/markers?environmentId=${selectedEnvironmentId}`);
+      } catch {
+        return [];
+      }
     },
     enabled: !!selectedEnvironmentId,
   });
@@ -237,14 +227,15 @@ export default function ShiftsPage() {
       : "event-templates-none",
     fetchFn: async () => {
       if (!selectedEnvironmentId) return [];
-      const res = await fetch(`/api/environments/${selectedEnvironmentId}/templates`);
-      if (!res.ok) return [];
-      const json = await res.json();
-      const result = unwrapApiResponse<{
-        assigned: any[];
-        eventSpecific?: any[];
-      }>(json);
-      return [...(result?.assigned || []), ...(result?.eventSpecific || [])];
+      try {
+        const result = await apiGet<{
+          assigned?: any[];
+          eventSpecific?: any[];
+        }>(`/api/environments/${selectedEnvironmentId}/templates`);
+        return [...(result?.assigned || []), ...(result?.eventSpecific || [])];
+      } catch {
+        return [];
+      }
     },
     enabled: !!selectedEnvironmentId,
   });
@@ -397,39 +388,36 @@ export default function ShiftsPage() {
     };
 
     try {
-      const res = await fetch("/api/shifts", {
+      await apiFetch("/api/shifts", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: payload,
       });
-
-      if (res.ok) {
-        toast.success("Shift created successfully");
-        setShowForm(false);
-        setFormErrors({});
-        // Notify schedule page to refresh
-        window.dispatchEvent(new CustomEvent("shiftaware:refresh-schedule"));
-        if (selectedEnvironmentId) {
-          invalidateEventCache(selectedEnvironmentId, "shifts", "assignments");
-        }
-        // Reset form
-        setFormData({
-          environmentId: selectedEnvironmentId || "",
-          templateId: "",
-          startTime: "",
-          endTime: "",
-          durationMinutes: 360,
-          desirabilityScore: 3,
-          capacity: 2,
-          requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
-        });
-      } else {
-        const errorData = await res.json();
-        let errorMessage = errorData.error || "Failed to create shift";
+      toast.success("Shift created successfully");
+      setShowForm(false);
+      setFormErrors({});
+      // Notify schedule page to refresh
+      window.dispatchEvent(new CustomEvent("shiftaware:refresh-schedule"));
+      if (selectedEnvironmentId) {
+        invalidateEventCache(selectedEnvironmentId, "shifts", "assignments");
+      }
+      // Reset form
+      setFormData({
+        environmentId: selectedEnvironmentId || "",
+        templateId: "",
+        startTime: "",
+        endTime: "",
+        durationMinutes: 360,
+        desirabilityScore: 3,
+        capacity: 2,
+        requiredRoles: [{ role: "TEAM_MEMBER", count: 1 }],
+      });
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
+        let errorMessage = error.message || "Failed to create shift";
 
         // Parse Zod validation errors
-        if (errorData.details && Array.isArray(errorData.details)) {
-          const issues = errorData.details
+        if (error.details && Array.isArray(error.details)) {
+          const issues = error.details
             .map((issue: { path?: string | string[]; message?: string }) => {
               const path = Array.isArray(issue.path)
                 ? issue.path.join(".")
@@ -449,15 +437,13 @@ export default function ShiftsPage() {
             })
             .join(", ");
           errorMessage = `Validation error: ${issues}`;
-        } else if (errorData.message) {
-          errorMessage = errorData.message;
         }
 
         toast.error(errorMessage);
+      } else {
+        console.error("Failed to create shift:", error);
+        toast.error("Failed to create shift. Please try again.");
       }
-    } catch (error) {
-      console.error("Failed to create shift:", error);
-      toast.error("Failed to create shift. Please try again.");
     }
   }
 
@@ -479,30 +465,26 @@ export default function ShiftsPage() {
     setDeleteDialog((prev) => ({ ...prev, isLoading: true }));
 
     try {
-      const res = await fetch(`/api/shifts/${deleteDialog.shiftId}`, {
+      await apiFetch(`/api/shifts/${deleteDialog.shiftId}`, {
         method: "DELETE",
       });
-
-      if (res.ok) {
-        toast.success("Shift deleted successfully");
-        if (selectedEnvironmentId) {
-          invalidateEventCache(selectedEnvironmentId, "shifts", "assignments");
-        }
-        setDeleteDialog({
-          isOpen: false,
-          shiftId: null,
-          shiftName: "",
-          isLoading: false,
-        });
-      } else {
-        const errorData = await res.json();
-        const errorMessage = errorData.error || "Failed to delete shift";
-        toast.error(errorMessage);
-        setDeleteDialog((prev) => ({ ...prev, isLoading: false }));
+      toast.success("Shift deleted successfully");
+      if (selectedEnvironmentId) {
+        invalidateEventCache(selectedEnvironmentId, "shifts", "assignments");
       }
+      setDeleteDialog({
+        isOpen: false,
+        shiftId: null,
+        shiftName: "",
+        isLoading: false,
+      });
     } catch (error) {
-      console.error("Failed to delete shift:", error);
-      toast.error("Failed to delete shift. Please try again.");
+      if (error instanceof ApiRequestError) {
+        toast.error(error.message || "Failed to delete shift");
+      } else {
+        console.error("Failed to delete shift:", error);
+        toast.error("Failed to delete shift. Please try again.");
+      }
       setDeleteDialog((prev) => ({ ...prev, isLoading: false }));
     }
   }

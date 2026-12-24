@@ -35,6 +35,14 @@ export class EnvironmentRegistrationRepository extends BaseRepository {
     }
   }
 
+  async countRegistrationsForMember(memberId: string) {
+    try {
+      return await prisma.environmentRegistration.count({ where: { memberId } });
+    } catch (error) {
+      throw this.handlePrismaError(error, "Failed to count registrations");
+    }
+  }
+
   async findRegistration(environmentId: string, memberId: string) {
     try {
       return await prisma.environmentRegistration.findUnique({

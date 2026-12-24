@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { formatRangeWithYear } from "@/lib/utils/date-format";
 import { useEnvironmentContext, type EnvironmentSummary } from "@/lib/contexts/EnvironmentContext";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 
 export type EntryRoute =
   | { type: "none" }
@@ -39,11 +40,11 @@ export function EnvironmentSelectionStep({
   const [festivalNames, setFestivalNames] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    fetch(`/api/members/${memberId}`)
-      .then((res) => (res.ok ? res.json() : { data: null }))
+    apiGet<{ environmentRegistrations?: { environment: { id: string } | null }[] }>(
+      `/api/members/${memberId}`,
+    )
       .then((body) => {
-        const registrations: { environment: { id: string } | null }[] =
-          body.data?.environmentRegistrations ?? [];
+        const registrations = body?.environmentRegistrations ?? [];
         setRegisteredIds(
           registrations.filter((r) => r.environment).map((r) => r.environment!.id),
         );
@@ -52,11 +53,9 @@ export function EnvironmentSelectionStep({
   }, [memberId]);
 
   useEffect(() => {
-    fetch("/api/festivals")
-      .then((res) => (res.ok ? res.json() : { data: [] }))
-      .then((body) => {
-        const festivals: { id: string; name: string }[] = body.data ?? [];
-        setFestivalNames(Object.fromEntries(festivals.map((f) => [f.id, f.name])));
+    apiGet<{ id: string; name: string }[]>("/api/festivals")
+      .then((festivals) => {
+        setFestivalNames(Object.fromEntries((festivals ?? []).map((f) => [f.id, f.name])));
       })
       .catch(() => setFestivalNames({}));
   }, []);
@@ -82,20 +81,18 @@ export function EnvironmentSelectionStep({
 
   async function register(environmentId: string) {
     try {
-      const res = await fetch(`/api/environments/${environmentId}/registrations`, {
+      await apiFetch(`/api/environments/${environmentId}/registrations`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId }),
+        body: { memberId },
       });
-      if (res.ok) {
-        onEnvironmentSelected(environmentId);
-      } else {
-        const error = await res.json();
-        alert(error.message || "Failed to join trade");
-      }
+      onEnvironmentSelected(environmentId);
     } catch (error) {
-      console.error("Failed to join environment:", error);
-      alert("Failed to join trade");
+      if (error instanceof ApiRequestError) {
+        alert(error.message || "Failed to join trade");
+      } else {
+        console.error("Failed to join environment:", error);
+        alert("Failed to join trade");
+      }
     }
   }
 

@@ -14,7 +14,9 @@ const access = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("@/lib/db", () => ({ prisma: {} }));
+vi.mock("@/lib/db", () => ({
+  prisma: { environment: { findUnique: vi.fn(async () => ({ status: "PLANNING" })) } },
+}));
 vi.mock("@/lib/auth/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/access")>()),
   requireAccess: access.requireAccess,

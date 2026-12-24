@@ -1,3 +1,5 @@
+import { invalidateCache } from "./invalidateCache";
+
 export type CacheScope =
   | "shifts"
   | "assignments"
@@ -5,26 +7,19 @@ export type CacheScope =
   | "preferences"
   | "registrations";
 
-/** Generate cache key for shifts filtered by event */
+/** Cache key for shifts filtered by environment. */
 export function getShiftsCacheKey(environmentId?: string): string {
   return environmentId ? `shifts:event:${environmentId}` : "shifts";
 }
 
 /**
- * Dispatch cache invalidation event for event-scoped data.
- * Components listening on `shiftaware:cache-invalidate` will refetch.
+ * Invalidate environment-scoped cached data.
+ * Components listening on `shiftaware:cache-invalidate` refetch matching keys.
  */
 export function invalidateEventCache(environmentId: string, ...scopes: CacheScope[]) {
   const keys: string[] = [];
   for (const scope of scopes) {
     keys.push(scope, `${scope}:*`, `${scope}:event:${environmentId}`);
   }
-
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(
-      new CustomEvent("shiftaware:cache-invalidate", {
-        detail: { keys },
-      }),
-    );
-  }
+  invalidateCache(...keys);
 }

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { EmojiPicker } from "@/components/ui/EmojiPicker";
 import { useToast } from "@/components/ui/Toast";
+import { apiFetch, ApiRequestError } from "@/lib/api/client";
 import { AttributeValueField } from "./AttributeValueField";
 interface ProfileMember {
   id?: string;
@@ -125,33 +126,29 @@ export function ProfileDetailCard({
     if (!draft?.id || !onUpdate) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/members/${draft.id}`, {
+      await apiFetch(`/api/members/${draft.id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           id: draft.id,
           alias: draft.alias,
           avatarId: draft.avatarId || "👤",
-        }),
+        },
       });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        toast.error(data.message || data.error || "Failed to update member");
-        return;
-      }
       if (environmentId && attributeDefinitions.length > 0) {
         for (const attr of attributeDefinitions) {
           const val = attributeValues[attr.name];
           if (val === undefined) continue;
-          const attrRes = await fetch(`/api/members/${draft.id}/attributes`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ environmentId, key: attr.name, value: val }),
-          });
-          if (!attrRes.ok) {
-            const err = await attrRes.json().catch(() => ({}));
-            toast.error(err.message || "Failed to save attributes");
-            return;
+          try {
+            await apiFetch(`/api/members/${draft.id}/attributes`, {
+              method: "POST",
+              body: { environmentId, key: attr.name, value: val },
+            });
+          } catch (err) {
+            if (err instanceof ApiRequestError) {
+              toast.error(err.message || "Failed to save attributes");
+              return;
+            }
+            throw err;
           }
         }
       }

@@ -17,6 +17,8 @@ import {
   SNAP_PIXELS,
 } from "../utils/constants";
 import { useToast } from "@/components/ui/Toast";
+import { invalidateCache } from "@/lib/cache/invalidateCache";
+import { apiFetch, ApiRequestError } from "@/lib/api/client";
 
 /** Type-safe shape for shift node data attached by useShiftNodes */
 interface ShiftNodeData {
@@ -71,23 +73,22 @@ export function useCanvasActions({
           const startTime = xToTime(snappedX, eventStart);
           const endTime = new Date(startTime.getTime() + (marker.durationMinutes ?? DEFAULT_MARKER_DURATION_MINUTES) * 60000);
 
-          const res = await fetch("/api/markers", {
+          await apiFetch("/api/markers", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+            body: {
               environmentId,
               text: "",
               startTime: startTime.toISOString(),
               endTime: endTime.toISOString(),
-            }),
+            },
           });
-          if (res.ok) {
-            onShiftCreated?.();
-          } else {
-            toast.error("Failed to create note");
-          }
+          onShiftCreated?.();
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : "Failed to create note");
+          if (err instanceof ApiRequestError) {
+            toast.error("Failed to create note");
+          } else {
+            toast.error(err instanceof Error ? err.message : "Failed to create note");
+          }
         }
         return;
       }
@@ -116,10 +117,9 @@ export function useCanvasActions({
           startTime.getTime() + template.durationMinutes * 60000,
         );
 
-        const res = await fetch("/api/shifts", {
+        await apiFetch("/api/shifts", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             environmentId,
             templateId: template.id,
             startTime: startTime.toISOString(),
@@ -130,28 +130,23 @@ export function useCanvasActions({
             requiredRoles: template.requiredRoles || [
               { role: "TEAM_MEMBER", count: template.capacity ?? 0 },
             ],
-          }),
+          },
         });
 
-        if (res.ok) {
-          window.dispatchEvent(
-            new CustomEvent("shiftaware:cache-invalidate", {
-              detail: { keys: ["shifts", "shifts:*"] },
-            }),
-          );
-          onShiftCreated?.();
-        } else {
-          const data = await res.json().catch(() => ({}));
-          if (res.status === 403) {
+        invalidateCache("shifts", "shifts:*");
+        onShiftCreated?.();
+      } catch (err) {
+        if (err instanceof ApiRequestError) {
+          if (err.status === 403) {
             toast.error("Shifts can't be edited in the current trade state");
           } else {
-            toast.error(data.error || "Failed to create shift");
+            toast.error(err.message || "Failed to create shift");
           }
+        } else {
+          toast.error(
+            err instanceof Error ? err.message : "Failed to create shift",
+          );
         }
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : "Failed to create shift",
-        );
       }
     },
     [eventStart, environmentId, lanes, screenToFlowPosition, onShiftCreated, toast],
@@ -190,31 +185,29 @@ export function useCanvasActions({
           new Date(origEnd).getTime() - new Date(origStart).getTime();
         const newEndTime = new Date(newStartTime.getTime() + durationMs);
 
-        const res = await fetch(`/api/shifts/${shiftId}`, {
+        await apiFetch(`/api/shifts/${shiftId}`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             id: shiftId,
             templateId: lane.templateId ?? undefined,
             startTime: newStartTime.toISOString(),
             endTime: newEndTime.toISOString(),
-          }),
+          },
         });
 
-        if (res.ok) {
-          onShiftUpdated?.();
-        } else {
-          const data = await res.json().catch(() => ({}));
-          if (res.status === 403) {
+        onShiftUpdated?.();
+      } catch (err) {
+        if (err instanceof ApiRequestError) {
+          if (err.status === 403) {
             toast.error("Shifts can't be edited in the current trade state");
           } else {
-            toast.error(data.error || "Failed to update shift");
+            toast.error(err.message || "Failed to update shift");
           }
+        } else {
+          toast.error(
+            err instanceof Error ? err.message : "Failed to update shift",
+          );
         }
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : "Failed to update shift",
-        );
       }
     },
     [eventStart, lanes, onShiftUpdated, toast],
@@ -248,15 +241,17 @@ export function useCanvasActions({
         );
 
         try {
-          const res = await fetch(`/api/markers/${markerId}`, {
+          await apiFetch(`/api/markers/${markerId}`, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ startTime: newStartTime.toISOString(), endTime: newEndTime.toISOString() }),
+            body: { startTime: newStartTime.toISOString(), endTime: newEndTime.toISOString() },
           });
-          if (res.ok) onShiftUpdated?.();
-          else toast.error("Failed to resize note");
+          onShiftUpdated?.();
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : "Failed to resize note");
+          if (err instanceof ApiRequestError) {
+            toast.error("Failed to resize note");
+          } else {
+            toast.error(err instanceof Error ? err.message : "Failed to resize note");
+          }
         }
         return;
       }
@@ -295,34 +290,32 @@ export function useCanvasActions({
           newStartTime.getTime() + snappedDuration * 60 * 1000,
         );
 
-        const res = await fetch(`/api/shifts/${shiftId}`, {
+        await apiFetch(`/api/shifts/${shiftId}`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             id: shiftId,
             startTime: newStartTime.toISOString(),
             endTime: newEndTime.toISOString(),
             durationMinutes: snappedDuration,
-          }),
+          },
         });
 
-        if (res.ok) {
-          onShiftUpdated?.();
-        } else {
-          const data = await res.json().catch(() => ({}));
-          if (res.status === 403) {
+        onShiftUpdated?.();
+      } catch (err) {
+        if (err instanceof ApiRequestError) {
+          if (err.status === 403) {
             toast.error("Shifts can't be edited in the current trade state");
-          } else if (data.details && Array.isArray(data.details)) {
-            const detailMsg = data.details
+          } else if (err.details && Array.isArray(err.details)) {
+            const detailMsg = err.details
               .map((d: { message?: string }) => d.message)
               .filter(Boolean)
               .join("; ");
-            toast.error(detailMsg || data.message || "Validation failed");
+            toast.error(detailMsg || err.message || "Validation failed");
           } else {
-            toast.error(data.message || data.error || "Failed to update shift");
+            toast.error(err.message || "Failed to update shift");
           }
+          return;
         }
-      } catch (err) {
         const message =
           err instanceof Error
             ? err.message

@@ -11,6 +11,7 @@ import {
   formatEnvironmentDateRange,
 } from "@/lib/contexts/EnvironmentContext";
 import { useMemberContext } from "@/lib/hooks/useMemberContext";
+import { apiFetch } from "@/lib/api/client";
 import {
   EMOJI_ADMIN,
   EMOJI_DEFAULT_USER,
@@ -46,13 +47,11 @@ export function Header({ alias, avatarEmoji }: HeaderProps) {
 
   const handleLogout = async () => {
     try {
-      const res = await fetch("/api/auth/logout", { method: "POST" });
-      if (res.ok) {
-        localStorage.removeItem("selectedMemberId");
-        localStorage.removeItem("selectedEnvironmentId");
-        localStorage.removeItem("adminSelectedEnvironmentId");
-        router.push("/login");
-      }
+      await apiFetch("/api/auth/logout", { method: "POST" });
+      localStorage.removeItem("selectedMemberId");
+      localStorage.removeItem("selectedEnvironmentId");
+      localStorage.removeItem("adminSelectedEnvironmentId");
+      router.push("/login");
     } catch (error) {
       console.error("Logout failed:", error);
     }

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { resolveShiftLimits } from "@/lib/domain/shift-limits";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import {
   getValidOperators,
   isBalanceModeAvailable,
@@ -70,18 +70,15 @@ export function DistributionSettings() {
 
     (async () => {
       try {
-        const [attrRes, tplRes] = await Promise.all([
-          fetch(`/api/environments/${selectedEnvironmentId}/attributes`, { signal }),
-          fetch(`/api/environments/${selectedEnvironmentId}/templates`, { signal }),
+        const [attrData, tplData] = await Promise.all([
+          apiGet<any[]>(`/api/environments/${selectedEnvironmentId}/attributes`, { signal }).catch(() => null),
+          apiGet<{ assigned?: any[]; eventSpecific?: any[] }>(`/api/environments/${selectedEnvironmentId}/templates`, { signal }).catch(() => null),
         ]);
         if (signal.aborted) return;
-        if (attrRes.ok) {
-          const data = await attrRes.json();
-          setAttributeDefinitions(data.data || []);
+        if (attrData) {
+          setAttributeDefinitions(attrData || []);
         }
-        if (tplRes.ok) {
-          const data = await tplRes.json();
-          const tplData = data.data || {};
+        if (tplData) {
           const all = [
             ...(tplData.assigned || []),
             ...(tplData.eventSpecific || []),
@@ -89,15 +86,11 @@ export function DistributionSettings() {
           setTemplates(all);
         }
 
-        const cfgRes = await fetch(`/api/environments/${selectedEnvironmentId}/config`, {
+        const cfg = await apiGet<any>(`/api/environments/${selectedEnvironmentId}/config`, {
           signal,
-        });
+        }).catch(() => null);
         if (signal.aborted) return;
-        if (cfgRes.ok) {
-          const data = await cfgRes.json();
-          const cfg = unwrapApiResponse<any>(data);
-          if (signal.aborted) return;
-          if (cfg) {
+        if (cfg) {
             const weights = cfg.algorithmWeights || {};
             let fairness = weights._uiFairness ?? 50;
             let preferences = weights._uiPreferences ?? 30;
@@ -125,7 +118,6 @@ export function DistributionSettings() {
                 }),
               ),
             });
-          }
         }
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") return;
@@ -142,11 +134,8 @@ export function DistributionSettings() {
     if (!selectedEnvironmentId) return;
 
     try {
-      const res = await fetch(`/api/environments/${selectedEnvironmentId}/config`);
-      if (res.ok) {
-        const data = await res.json();
-        const cfg = unwrapApiResponse<any>(data);
-        if (cfg) {
+      const cfg = await apiGet<any>(`/api/environments/${selectedEnvironmentId}/config`);
+      if (cfg) {
           // Reverse-map: check for preserved UI values first, fallback to derivation
           const weights = cfg.algorithmWeights || {};
           let fairness = weights._uiFairness ?? 50;
@@ -178,7 +167,6 @@ export function DistributionSettings() {
               }),
             ),
           });
-        }
       }
     } catch (error) {
       console.error("Failed to load config:", error);
@@ -247,10 +235,9 @@ export function DistributionSettings() {
       const fairnessNorm = config.fairnessWeight / total;
       const prefNorm = config.preferenceWeight / total;
 
-      const res = await fetch(`/api/environments/${selectedEnvironmentId}/config`, {
+      await apiFetch(`/api/environments/${selectedEnvironmentId}/config`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           minShiftsPerPerson: config.minShiftsPerPerson,
           algorithmWeights: {
             preferenceMatch: Math.round(prefNorm * 100) / 100,
@@ -266,14 +253,12 @@ export function DistributionSettings() {
             minRestHours: config.minRestHours,
           },
           allocationRules: config.attributeRules,
-        }),
+        },
       });
-
-      if (res.ok) {
-        setMinShiftsError(null);
-        toast.success("Distribution settings saved");
-      } else {
-        const error = await res.json();
+      setMinShiftsError(null);
+      toast.success("Distribution settings saved");
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
         const minIssue = Array.isArray(error.details)
           ? error.details.find(
               (d: { path?: string; message?: string }) =>
@@ -282,9 +267,9 @@ export function DistributionSettings() {
           : undefined;
         setMinShiftsError(minIssue?.message ?? null);
         toast.error(error.message || "Failed to save settings");
+      } else {
+        toast.error("Failed to save settings");
       }
-    } catch {
-      toast.error("Failed to save settings");
     }
   };
 

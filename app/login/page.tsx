@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock, ArrowRight, AlertCircle, Sparkles } from "lucide-react";
 import { EMOJI_APP_LOGO } from "@/lib/constants/emojis";
+import { apiFetch, ApiRequestError } from "@/lib/api/client";
 
 function LoginForm() {
   const [password, setPassword] = useState("");
@@ -34,26 +35,23 @@ function LoginForm() {
     setError("");
 
     try {
-      const res = await fetch("/api/auth/login", {
+      const data = await apiFetch<{ landing: string }>("/api/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: { password },
       });
-
-      if (res.ok) {
-        const data = await res.json();
-        // A deep link the middleware allows wins; otherwise the page for the session's grant
-        router.push(from || data.landing);
-      } else if (res.status === 429) {
-        const data = await res.json();
-        setRetryAfter(data.retryAfter || 60);
-        setError("Too many attempts. Please wait before trying again.");
+      // A deep link the middleware allows wins; otherwise the page for the session's grant
+      router.push(from || data.landing);
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
+        if (error.status === 429) {
+          setRetryAfter(error.retryAfter || 60);
+          setError("Too many attempts. Please wait before trying again.");
+        } else {
+          setError(error.message || "Invalid password");
+        }
       } else {
-        const data = await res.json();
-        setError(data.error || "Invalid password");
+        setError("Something went wrong. Please try again.");
       }
-    } catch {
-      setError("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }

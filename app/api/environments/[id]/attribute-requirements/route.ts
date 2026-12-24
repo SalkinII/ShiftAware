@@ -55,7 +55,12 @@ export const DELETE = withAccess("envAdmin", byEnvironmentPath, async (
   { params }: { params: Promise<{ id: string }> },
 ) => {
   const { id: environmentId } = await params;
+  const environment = await environmentRepo.findById(environmentId);
   const { definitionId } = removeRequirementSchema.parse(await request.json());
+
+  // A requirement may only unlink a question from this environment's own festival
+  const definition = await definitionRepo.findByIdInFestival(environment.festivalId, definitionId);
+  if (!definition) return createNotFoundResponse("Attribute");
 
   await metadataRepo.removeAttributeRequirement(environmentId, definitionId);
 

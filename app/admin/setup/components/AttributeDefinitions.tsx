@@ -10,7 +10,7 @@ import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { useAuthSummary } from "@/lib/auth-client";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 
 type QuestionType = "BOOLEAN" | "SELECT" | "MULTISELECT" | "TEXT" | "TIME_CONSTRAINT";
 
@@ -58,8 +58,8 @@ export function AttributeDefinitions({ festivalId: festivalIdProp }: { festivalI
 
   const loadRequirements = useCallback(async () => {
     try {
-      const res = await fetch(`/api/environments/${selectedEnvironmentId}/attribute-requirements`);
-      if (res.ok) setRequirements(unwrapApiResponse<RequirementRow[]>(await res.json()) ?? []);
+      const data = await apiGet<RequirementRow[]>(`/api/environments/${selectedEnvironmentId}/attribute-requirements`);
+      setRequirements(data ?? []);
     } catch (error) {
       console.error("Failed to load attribute requirements:", error);
     }
@@ -67,8 +67,8 @@ export function AttributeDefinitions({ festivalId: festivalIdProp }: { festivalI
 
   const loadLibrary = useCallback(async () => {
     try {
-      const res = await fetch(`/api/festivals/${festivalId}/attribute-definitions`);
-      if (res.ok) setLibrary(unwrapApiResponse<LibraryQuestion[]>(await res.json()) ?? []);
+      const data = await apiGet<LibraryQuestion[]>(`/api/festivals/${festivalId}/attribute-definitions`);
+      setLibrary(data ?? []);
     } catch (error) {
       console.error("Failed to load the question library:", error);
     }
@@ -87,29 +87,27 @@ export function AttributeDefinitions({ festivalId: festivalIdProp }: { festivalI
   const requirementFor = (questionId: string) => requirements.find((r) => r.id === questionId);
 
   async function saveRequirement(definitionId: string, required: boolean) {
-    const res = await fetch(`/api/environments/${selectedEnvironmentId}/attribute-requirements`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ definitionId, required }),
-    });
-    if (!res.ok) {
+    try {
+      await apiFetch(`/api/environments/${selectedEnvironmentId}/attribute-requirements`, {
+        method: "POST",
+        body: { definitionId, required },
+      });
+      loadRequirements();
+    } catch {
       toast.error("Could not save the question for this trade");
-      return;
     }
-    loadRequirements();
   }
 
   async function removeRequirement(definitionId: string) {
-    const res = await fetch(`/api/environments/${selectedEnvironmentId}/attribute-requirements`, {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ definitionId }),
-    });
-    if (!res.ok) {
+    try {
+      await apiFetch(`/api/environments/${selectedEnvironmentId}/attribute-requirements`, {
+        method: "DELETE",
+        body: { definitionId },
+      });
+      loadRequirements();
+    } catch {
       toast.error("Could not remove the question from this trade");
-      return;
     }
-    loadRequirements();
   }
 
   function handleStartEdit(question: LibraryQuestion) {
@@ -165,24 +163,22 @@ export function AttributeDefinitions({ festivalId: festivalIdProp }: { festivalI
 
       const method = editingId === "new" ? "POST" : "PUT";
 
-      const res = await fetch(url, {
+      await apiFetch(url, {
         method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: payload,
       });
-
-      if (res.ok) {
-        toast.success(editingId === "new" ? "Attribute created" : "Attribute updated");
-        loadLibrary();
-        loadRequirements();
-        handleCancel();
-      } else {
-        const error = await res.json();
+      toast.success(editingId === "new" ? "Attribute created" : "Attribute updated");
+      loadLibrary();
+      loadRequirements();
+      handleCancel();
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
         // A 400 names the field at fault; the form stays open so it can be corrected
-        setFormError(error.details?.[0]?.message ?? error.message ?? "Failed to save attribute");
+        const details = error.details as Array<{ message?: string }> | undefined;
+        setFormError(details?.[0]?.message ?? error.message ?? "Failed to save attribute");
+      } else {
+        setFormError("Failed to save attribute");
       }
-    } catch {
-      setFormError("Failed to save attribute");
     }
   }
 
@@ -196,22 +192,20 @@ export function AttributeDefinitions({ festivalId: festivalIdProp }: { festivalI
     setPendingDeleteId(null);
 
     try {
-      const res = await fetch(
+      await apiFetch(
         `/api/environments/${selectedEnvironmentId}/attributes/${id}`,
         {
           method: "DELETE",
         },
       );
-
-      if (res.ok) {
-        toast.success("Attribute deleted");
-        loadRequirements();
-      } else {
-        const error = await res.json();
-        toast.error(error.message || "Failed to delete attribute");
-      }
-    } catch {
-      toast.error("Failed to delete attribute");
+      toast.success("Question removed from this trade");
+      loadRequirements();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiRequestError
+          ? error.message || "Failed to delete attribute"
+          : "Failed to delete attribute",
+      );
     }
   }
 

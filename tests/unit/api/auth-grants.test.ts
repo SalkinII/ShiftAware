@@ -14,7 +14,9 @@ const jar = vi.hoisted(() => new Map<string, { value: string }>());
 const registration = vi.hoisted(() => ({
   findRegistration: vi.fn(),
   createRegistration: vi.fn(),
+  countRegistrationsForMember: vi.fn(),
 }));
+const members = vi.hoisted(() => ({ findExistingById: vi.fn() }));
 
 vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({
@@ -60,6 +62,12 @@ vi.mock("@/lib/repositories/environment-registration.repository", () => ({
   EnvironmentRegistrationRepository: class {
     findRegistration = registration.findRegistration;
     createRegistration = registration.createRegistration;
+    countRegistrationsForMember = registration.countRegistrationsForMember;
+  },
+}));
+vi.mock("@/lib/repositories/team-member.repository", () => ({
+  TeamMemberRepository: class {
+    findExistingById = members.findExistingById;
   },
 }));
 
@@ -89,6 +97,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   registration.findRegistration.mockReset();
   registration.createRegistration.mockReset();
+  registration.countRegistrationsForMember.mockReset();
+  members.findExistingById.mockReset();
+  members.findExistingById.mockResolvedValue({ id: "member-1" });
+  registration.countRegistrationsForMember.mockResolvedValue(0);
   vi.stubEnv("SESSION_SECRET", "d".repeat(64));
   vi.stubEnv("ADMIN_PASSWORD", "global-admin-pass");
   db.festivals.splice(0, db.festivals.length, {
@@ -148,5 +160,26 @@ describe("POST /api/auth/grants", () => {
 
     expect(registration.createRegistration).toHaveBeenCalledTimes(1);
     expect(registration.createRegistration).toHaveBeenCalledWith("env-bar", "member-1", "REGISTERED");
+  });
+
+  it("a member grant joins only a profile with no trade yet", async () => {
+    registration.findRegistration.mockResolvedValue(null);
+    registration.countRegistrationsForMember.mockResolvedValue(1);
+    await startSession([{ role: "festivalAdmin", scopeId: "fest-1", v: 1 }]);
+
+    const res = await postGrant({ password: "bar-member-pass", memberId: "member-1" });
+
+    expect(res.status).toBe(403);
+    expect(registration.createRegistration).not.toHaveBeenCalled();
+  });
+
+  it("a member grant with an unknown memberId is 404", async () => {
+    members.findExistingById.mockResolvedValue(null);
+    await startSession([{ role: "festivalAdmin", scopeId: "fest-1", v: 1 }]);
+
+    const res = await postGrant({ password: "bar-member-pass", memberId: "missing" });
+
+    expect(res.status).toBe(404);
+    expect(registration.createRegistration).not.toHaveBeenCalled();
   });
 });

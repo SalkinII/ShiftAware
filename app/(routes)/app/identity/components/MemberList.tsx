@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { CheckCircle } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
+import { apiGet } from "@/lib/api/client";
 
 interface TeamMember {
   id: string;
@@ -33,11 +34,8 @@ export function MemberList({ environmentId, onSelectMember }: MemberListProps) {
       return;
     }
     try {
-      const res = await fetch(`/api/members?environmentId=${environmentId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setMembers(data.data || []);
-      }
+      const data = await apiGet<TeamMember[]>(`/api/members?environmentId=${environmentId}`);
+      setMembers(data || []);
     } catch (error) {
       console.error("Failed to fetch members:", error);
     } finally {

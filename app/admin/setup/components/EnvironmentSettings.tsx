@@ -7,7 +7,7 @@ import { PasswordSetting } from "@/components/ui/PasswordSetting";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEnvironmentContext, type EnvironmentSummary } from "@/lib/contexts/EnvironmentContext";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch, ApiRequestError } from "@/lib/api/client";
 import { useAuthSummary } from "@/lib/auth-client";
 
 interface FestivalDates {
@@ -98,29 +98,28 @@ function TradeEditor({
         ...(!isCreating && memberPassword ? { memberPassword } : {}),
       };
 
-      const res = await fetch(trade ? `/api/environments/${trade.id}` : "/api/environments", {
-        method: trade ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (res.ok) {
-        const result = unwrapApiResponse<{ id: string }>(await res.json());
-        toast.success(isCreating ? "Trade created" : "Trade updated");
-        setAdminPassword("");
-        setMemberPassword("");
-        setSavedCount((n) => n + 1);
-        await refreshEnvironments();
-        if (isCreating) {
-          if (result?.id) setSelectedEnvironmentId(result.id);
-          onDone();
-        }
-      } else {
-        const error = await res.json();
-        toast.error(error.message || "Failed to save trade");
+      const result = await apiFetch<{ id: string }>(
+        trade ? `/api/environments/${trade.id}` : "/api/environments",
+        {
+          method: trade ? "PUT" : "POST",
+          body: payload,
+        },
+      );
+      toast.success(isCreating ? "Trade created" : "Trade updated");
+      setAdminPassword("");
+      setMemberPassword("");
+      setSavedCount((n) => n + 1);
+      await refreshEnvironments();
+      if (isCreating) {
+        if (result?.id) setSelectedEnvironmentId(result.id);
+        onDone();
       }
-    } catch {
-      toast.error("Failed to save trade");
+    } catch (error) {
+      toast.error(
+        error instanceof ApiRequestError
+          ? error.message || "Failed to save trade"
+          : "Failed to save trade",
+      );
     } finally {
       setSaving(false);
     }
@@ -131,21 +130,18 @@ function TradeEditor({
     setDeleteDialog((prev) => ({ ...prev, isLoading: true }));
 
     try {
-      const res = await fetch(`/api/environments/${trade.id}`, { method: "DELETE" });
-
-      if (res.ok) {
-        toast.success("Trade deleted");
-        setSelectedEnvironmentId(null);
-        await refreshEnvironments();
-        setDeleteDialog({ isOpen: false, isLoading: false });
-        onDone();
+      await apiFetch(`/api/environments/${trade.id}`, { method: "DELETE" });
+      toast.success("Trade deleted");
+      setSelectedEnvironmentId(null);
+      await refreshEnvironments();
+      setDeleteDialog({ isOpen: false, isLoading: false });
+      onDone();
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
+        toast.error(error.message || "Failed to delete trade");
       } else {
-        const errorData = await res.json();
-        toast.error(errorData.error || "Failed to delete trade");
-        setDeleteDialog((prev) => ({ ...prev, isLoading: false }));
+        toast.error("Failed to delete trade. Please try again.");
       }
-    } catch {
-      toast.error("Failed to delete trade. Please try again.");
       setDeleteDialog((prev) => ({ ...prev, isLoading: false }));
     }
   }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { User, Plus } from "lucide-react";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
@@ -53,12 +54,10 @@ export default function IdentityPage() {
     if (!selectedMemberId) return;
 
     try {
-      const res = await fetch(
-        `/api/environments/${environmentId}/members/${selectedMemberId}/missing-attributes`,
-      );
-      const { missing, answers } = res.ok
-        ? (await res.json()).data
-        : { missing: [], answers: [] };
+      const { missing, answers } = await apiGet<{
+        missing: any[];
+        answers: any[];
+      }>(`/api/environments/${environmentId}/members/${selectedMemberId}/missing-attributes`);
 
       if (missing.length > 0) {
         const initial: Record<string, unknown> = {};
@@ -86,13 +85,14 @@ export default function IdentityPage() {
     environmentId: string,
     values: Record<string, unknown>,
   ) => {
-    for (const [key, value] of Object.entries(values)) {
-      await fetch(`/api/members/${memberId}/attributes`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ environmentId, key, value }),
-      });
-    }
+    await Promise.all(
+      Object.entries(values).map(([key, value]) =>
+        apiFetch(`/api/members/${memberId}/attributes`, {
+          method: "POST",
+          body: { environmentId, key, value },
+        }),
+      ),
+    );
   };
 
   const handleAttributeSubmit = async (attributes: Record<string, unknown>) => {
@@ -113,36 +113,32 @@ export default function IdentityPage() {
 
   const handleCreateProfile = async (profileData: any) => {
     try {
-      const res = await fetch("/api/members", {
+      const data = await apiFetch<{ id: string }>("/api/members", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(profileData),
+        body: profileData,
       });
+      const newMemberId = data.id;
 
-      if (res.ok) {
-        const data = await res.json();
-        const newMemberId = data.data.id;
+      // POST /api/members already registers the profile in its trade; only the answers remain
+      if (profileData.attributes && Object.keys(profileData.attributes).length > 0) {
+        await submitAttributeAnswers(
+          newMemberId,
+          profileData.environmentId,
+          profileData.attributes,
+        );
+      }
 
-        // POST /api/members already registers the profile in its trade; only the answers remain
-        if (profileData.attributes && Object.keys(profileData.attributes).length > 0) {
-          await submitAttributeAnswers(
-            newMemberId,
-            profileData.environmentId,
-            profileData.attributes,
-          );
-        }
-
-        setSelectedMemberId(newMemberId);
-        setShowCreateForm(false);
-        setShowEventSelection(true);
-      } else {
-        const error = await res.json();
+      setSelectedMemberId(newMemberId);
+      setShowCreateForm(false);
+      setShowEventSelection(true);
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
         console.error("Failed to create profile:", error);
         alert(error.message || "Failed to create profile");
+      } else {
+        console.error("Failed to create profile:", error);
+        alert("Failed to create profile");
       }
-    } catch (error) {
-      console.error("Failed to create profile:", error);
-      alert("Failed to create profile");
     }
   };
 

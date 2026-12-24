@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/Toast";
 import { AttributePromptModal } from "@/components/features/Identity/AttributePromptModal";
 import { useEnvironmentContext, type EnvironmentSummary } from "@/lib/contexts/EnvironmentContext";
 import { useMemberContext } from "@/lib/hooks/useMemberContext";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import type { AttributeDefinitionLike } from "@/lib/utils/attribute-check";
 
 interface PendingQuestions {
@@ -27,10 +28,10 @@ export function MemberEnvironmentSwitcher() {
 
   const loadMemberLists = useCallback(async () => {
     if (!selectedMemberId) return;
-    const memberRes = await fetch(`/api/members/${selectedMemberId}`);
-    const memberBody = memberRes.ok ? await memberRes.json() : { data: null };
-    const registrations: { environment: { id: string } | null }[] =
-      memberBody.data?.environmentRegistrations ?? [];
+    const memberBody = await apiGet<{
+      environmentRegistrations?: { environment: { id: string } | null }[];
+    }>(`/api/members/${selectedMemberId}`).catch(() => null);
+    const registrations = memberBody?.environmentRegistrations ?? [];
     setRegisteredIds(registrations.filter((r) => r.environment).map((r) => r.environment!.id));
   }, [selectedMemberId]);
 
@@ -39,11 +40,9 @@ export function MemberEnvironmentSwitcher() {
   }, [loadMemberLists]);
 
   useEffect(() => {
-    fetch("/api/festivals")
-      .then((res) => (res.ok ? res.json() : { data: [] }))
-      .then((body) => {
-        const festivals: { id: string; name: string }[] = body.data ?? [];
-        setFestivalNames(Object.fromEntries(festivals.map((f) => [f.id, f.name])));
+    apiGet<{ id: string; name: string }[]>("/api/festivals")
+      .then((festivals) => {
+        setFestivalNames(Object.fromEntries((festivals ?? []).map((f) => [f.id, f.name])));
       })
       .catch(() => setFestivalNames({}));
   }, []);
@@ -70,14 +69,19 @@ export function MemberEnvironmentSwitcher() {
 
   // Switching into an environment asks first for the questions the member has not answered
   async function enterEnvironment(environmentId: string) {
-    const res = await fetch(
-      `/api/environments/${environmentId}/members/${selectedMemberId}/missing-attributes`,
-    ).catch(() => null);
-    if (!res?.ok) {
+    let missing: AttributeDefinitionLike[];
+    let answers: { definition: { name: string }; value: any }[];
+    try {
+      const data = await apiGet<{
+        missing: AttributeDefinitionLike[];
+        answers: { definition: { name: string }; value: any }[];
+      }>(`/api/environments/${environmentId}/members/${selectedMemberId}/missing-attributes`);
+      missing = data.missing;
+      answers = data.answers;
+    } catch {
       toast.error("Could not check this trade's questions. Try again.");
       return;
     }
-    const { missing, answers } = (await res.json()).data;
     if (missing.length === 0) {
       setSelectedEnvironmentId(environmentId);
       return;
@@ -97,12 +101,12 @@ export function MemberEnvironmentSwitcher() {
     if (!pendingQuestions || !selectedMemberId) return;
     const { environmentId } = pendingQuestions;
     for (const [key, value] of Object.entries(values)) {
-      const res = await fetch(`/api/members/${selectedMemberId}/attributes`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ environmentId, key, value }),
-      }).catch(() => null);
-      if (!res?.ok) {
+      try {
+        await apiFetch(`/api/members/${selectedMemberId}/attributes`, {
+          method: "POST",
+          body: { environmentId, key, value },
+        });
+      } catch {
         toast.error("Could not save your answers. Try again.");
         return;
       }
@@ -113,15 +117,18 @@ export function MemberEnvironmentSwitcher() {
 
   // The grant carries the selected profile into the trade; the server registers it there
   async function joinWithPassword(password: string): Promise<string | null> {
-    const res = await fetch("/api/auth/grants", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password, memberId: selectedMemberId }),
-    }).catch(() => null);
-    if (!res) return "Could not join this trade. Try again.";
-
-    const body: { environmentId?: string; error?: string } = await res.json().catch(() => ({}));
-    if (!res.ok) return body.error ?? "Could not join this trade. Try again.";
+    let body: { environmentId?: string };
+    try {
+      body = await apiFetch<{ environmentId?: string }>("/api/auth/grants", {
+        method: "POST",
+        body: { password, memberId: selectedMemberId },
+      });
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
+        return error.message || "Could not join this trade. Try again.";
+      }
+      return "Could not join this trade. Try again.";
+    }
 
     await refreshEnvironments();
     await loadMemberLists();

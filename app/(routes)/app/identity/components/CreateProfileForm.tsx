@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { EmojiPicker } from "@/components/ui/EmojiPicker";
 import { AttributeValueField } from "@/components/features/Identity/AttributeValueField";
+import { apiGet } from "@/lib/api/client";
 interface CreateProfileFormProps {
   onSubmit: (profileData: ProfileData) => void;
   // The trade the new profile is registered into
@@ -52,11 +53,8 @@ export function CreateProfileForm({
     async function fetchEventAttributes() {
       setLoadingAttributes(true);
       try {
-        const res = await fetch(`/api/environments/${environmentId}/attributes`);
-        if (res.ok) {
-          const data = await res.json();
-          setAttributeDefinitions(data.data || []);
-        }
+        const data = await apiGet<AttributeDefinition[]>(`/api/environments/${environmentId}/attributes`);
+        setAttributeDefinitions(data || []);
       } catch (error) {
         console.error("Failed to fetch attribute definitions:", error);
       } finally {

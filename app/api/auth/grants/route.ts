@@ -4,8 +4,10 @@ import { findGrantsForPassword } from "@/lib/auth/passwords";
 import { addGrant, writeSession } from "@/lib/auth/session";
 import { loginRateLimiter } from "@/lib/rate-limit";
 import { EnvironmentRegistrationRepository } from "@/lib/repositories/environment-registration.repository";
+import { TeamMemberRepository } from "@/lib/repositories/team-member.repository";
 
 const registrationRepo = new EnvironmentRegistrationRepository();
+const memberRepo = new TeamMemberRepository();
 
 function getClientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -38,8 +40,19 @@ export const POST = withAccess("any", () => "session", async (request: Request, 
 
   if (grant.role === "member" && grant.scopeId) {
     if (typeof body.memberId === "string") {
+      const member = await memberRepo.findExistingById(body.memberId);
+      if (!member) {
+        return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+      }
       const existing = await registrationRepo.findRegistration(grant.scopeId, body.memberId);
       if (!existing) {
+        // Same rule as POST /api/environments/[id]/registrations: a member grant joins only a profile with no trade yet
+        if ((await registrationRepo.countRegistrationsForMember(body.memberId)) > 0) {
+          return NextResponse.json(
+            { error: "Only a profile without a trade can be registered by a member" },
+            { status: 403 },
+          );
+        }
         await registrationRepo.createRegistration(grant.scopeId, body.memberId, "REGISTERED");
       }
     }

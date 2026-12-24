@@ -41,6 +41,10 @@ export const DELETE = withAccess("festivalAdmin", byEnvironmentPath, async (requ
 
   const { id: environmentId, attrId } = await params;
 
+  const environment = await environmentRepo.findById(environmentId);
+  const definition = await definitionRepo.findByIdInFestival(environment.festivalId, attrId);
+  if (!definition) return createNotFoundResponse("Attribute");
+
   await metadataRepo.removeAttributeRequirement(environmentId, attrId);
 
   return createSuccessResponse({ deleted: true });

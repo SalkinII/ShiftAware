@@ -24,7 +24,7 @@ import { useCache } from "@/lib/cache/useCache";
 import { invalidateEventCache } from "@/lib/cache/invalidateEventCache";
 import { ShiftPreferencePanel } from "@/components/features/ShiftPropertiesPanel/ShiftPreferencePanel";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import type { LaneCalendarCanvasHandle } from "@/components/features/LaneCalendar/LaneCalendarCanvas";
 import type { MarkerLike } from "@/components/features/LaneCalendar/hooks/useMarkerNodes";
@@ -109,14 +109,15 @@ export default function UserCalendarPage() {
       : "event-templates-none",
     fetchFn: async () => {
       if (!selectedEnvironmentId) return [];
-      const res = await fetch(`/api/environments/${selectedEnvironmentId}/templates`);
-      if (!res.ok) return [];
-      const json = await res.json();
-      const result = unwrapApiResponse<{
-        assigned?: any[];
-        eventSpecific?: any[];
-      }>(json);
-      return [...(result?.assigned ?? []), ...(result?.eventSpecific ?? [])];
+      try {
+        const result = await apiGet<{
+          assigned?: any[];
+          eventSpecific?: any[];
+        }>(`/api/environments/${selectedEnvironmentId}/templates`);
+        return [...(result?.assigned ?? []), ...(result?.eventSpecific ?? [])];
+      } catch {
+        return [];
+      }
     },
     enabled: !!selectedEnvironmentId,
   });
@@ -150,10 +151,7 @@ export default function UserCalendarPage() {
       : "calendar-shifts-none",
     fetchFn: async () => {
       if (!selectedEnvironmentId) return [];
-      const res = await fetch(`/api/shifts?environmentId=${selectedEnvironmentId}`);
-      if (!res.ok) throw new Error("Failed to fetch shifts");
-      const data = await res.json();
-      return unwrapApiResponse<Shift[]>(data);
+      return await apiGet<Shift[]>(`/api/shifts?environmentId=${selectedEnvironmentId}`);
     },
     enabled: !!selectedEnvironmentId,
   });
@@ -162,10 +160,11 @@ export default function UserCalendarPage() {
     key: selectedEnvironmentId ? `markers-${selectedEnvironmentId}` : "markers-none",
     fetchFn: async () => {
       if (!selectedEnvironmentId) return [];
-      const res = await fetch(`/api/markers?environmentId=${selectedEnvironmentId}`);
-      if (!res.ok) return [];
-      const json = await res.json();
-      return unwrapApiResponse<MarkerLike[]>(json);
+      try {
+        return await apiGet<MarkerLike[]>(`/api/markers?environmentId=${selectedEnvironmentId}`);
+      } catch {
+        return [];
+      }
     },
     enabled: !!selectedEnvironmentId,
   });
@@ -263,31 +262,29 @@ export default function UserCalendarPage() {
       return;
     }
 
-    fetch("/api/preferences", {
+    apiFetch("/api/preferences", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: {
         teamMemberId: memberId,
         shiftId,
         wantLevel: "WANT",
-      }),
+      },
     })
-      .then(async (res) => {
-        if (res.ok) {
-          toast.success("Preference saved: Want this shift");
-          if (selectedEnvironmentId) {
-            invalidateEventCache(selectedEnvironmentId, "preferences", "shifts");
-          }
-          refetchShifts();
-          refetchPreferences();
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to save preference");
+      .then(() => {
+        toast.success("Preference saved: Want this shift");
+        if (selectedEnvironmentId) {
+          invalidateEventCache(selectedEnvironmentId, "preferences", "shifts");
         }
+        refetchShifts();
+        refetchPreferences();
       })
       .catch((error) => {
-        console.error("Failed to save preference:", error);
-        toast.error("Failed to save preference");
+        if (error instanceof ApiRequestError) {
+          toast.error(error.message || "Failed to save preference");
+        } else {
+          console.error("Failed to save preference:", error);
+          toast.error("Failed to save preference");
+        }
       });
   }
 
@@ -301,31 +298,29 @@ export default function UserCalendarPage() {
       return;
     }
 
-    fetch("/api/preferences", {
+    apiFetch("/api/preferences", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: {
         teamMemberId: memberId,
         shiftId,
         wantLevel: "DONT_WANT",
-      }),
+      },
     })
-      .then(async (res) => {
-        if (res.ok) {
-          toast.success("Preference saved: Don't want this shift");
-          if (selectedEnvironmentId) {
-            invalidateEventCache(selectedEnvironmentId, "preferences", "shifts");
-          }
-          refetchShifts();
-          refetchPreferences();
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to save preference");
+      .then(() => {
+        toast.success("Preference saved: Don't want this shift");
+        if (selectedEnvironmentId) {
+          invalidateEventCache(selectedEnvironmentId, "preferences", "shifts");
         }
+        refetchShifts();
+        refetchPreferences();
       })
       .catch((error) => {
-        console.error("Failed to save preference:", error);
-        toast.error("Failed to save preference");
+        if (error instanceof ApiRequestError) {
+          toast.error(error.message || "Failed to save preference");
+        } else {
+          console.error("Failed to save preference:", error);
+          toast.error("Failed to save preference");
+        }
       });
   }
 
@@ -339,23 +334,24 @@ export default function UserCalendarPage() {
       return;
     }
 
-    fetch(
+    apiFetch(
       `/api/preferences?teamMemberId=${memberId}&shiftId=${shiftId}`,
       { method: "DELETE" },
     )
-      .then(async (res) => {
-        if (res.ok) {
-          toast.success("Preference removed");
-          if (selectedEnvironmentId) {
-            invalidateEventCache(selectedEnvironmentId, "preferences", "shifts");
-          }
-          refetchPreferences();
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to remove preference");
+      .then(() => {
+        toast.success("Preference removed");
+        if (selectedEnvironmentId) {
+          invalidateEventCache(selectedEnvironmentId, "preferences", "shifts");
         }
+        refetchPreferences();
       })
-      .catch(() => toast.error("Failed to remove preference"));
+      .catch((error) => {
+        toast.error(
+          error instanceof ApiRequestError
+            ? error.message || "Failed to remove preference"
+            : "Failed to remove preference",
+        );
+      });
   }
 
   function handleRequestSwap(assignmentId: string) {
@@ -381,29 +377,26 @@ export default function UserCalendarPage() {
     setSwapFromShift(assignment.shift);
 
     // Fetch available shifts for swap (same event, different from current)
-    fetch(`/api/shifts?environmentId=${assignment.environmentId}`)
-      .then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          const allShifts = unwrapApiResponse<Shift[]>(data) || [];
-          // Filter out shifts user is already assigned to
-          const memberId =
-            typeof window !== "undefined"
-              ? localStorage.getItem("selectedMemberId")
-              : null;
-          const available = allShifts.filter(
-            (s) =>
-              s.id !== assignment.shiftId &&
-              !(s.assignments || []).some((a) => a.teamMember?.id === memberId),
-          );
-          setAvailableShifts(available);
-          setSwapModalOpen(true);
-        } else {
-          toast.error("Failed to load available shifts");
-        }
+    apiGet<Shift[]>(`/api/shifts?environmentId=${assignment.environmentId}`)
+      .then((data) => {
+        const allShifts = data || [];
+        // Filter out shifts user is already assigned to
+        const memberId =
+          typeof window !== "undefined"
+            ? localStorage.getItem("selectedMemberId")
+            : null;
+        const available = allShifts.filter(
+          (s) =>
+            s.id !== assignment.shiftId &&
+            !(s.assignments || []).some((a) => a.teamMember?.id === memberId),
+        );
+        setAvailableShifts(available);
+        setSwapModalOpen(true);
       })
       .catch((error) => {
-        console.error("Failed to fetch shifts:", error);
+        if (!(error instanceof ApiRequestError)) {
+          console.error("Failed to fetch shifts:", error);
+        }
         toast.error("Failed to load available shifts");
       });
   }
@@ -411,29 +404,27 @@ export default function UserCalendarPage() {
   function handleSubmitSwapRequest(toShiftId: string) {
     if (!swapFromAssignmentId) return;
 
-    fetch("/api/swap-requests", {
+    apiFetch("/api/swap-requests", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: {
         fromAssignmentId: swapFromAssignmentId,
         toShiftId,
-      }),
+      },
     })
-      .then(async (res) => {
-        if (res.ok) {
-          toast.success("Swap request submitted");
-          fetchSwapRequests();
-          setSwapModalOpen(false);
-          setSwapFromAssignmentId(null);
-          setSwapFromShift(null);
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to submit swap request");
-        }
+      .then(() => {
+        toast.success("Swap request submitted");
+        fetchSwapRequests();
+        setSwapModalOpen(false);
+        setSwapFromAssignmentId(null);
+        setSwapFromShift(null);
       })
       .catch((error) => {
-        console.error("Failed to submit swap request:", error);
-        toast.error("Failed to submit swap request");
+        if (error instanceof ApiRequestError) {
+          toast.error(error.message || "Failed to submit swap request");
+        } else {
+          console.error("Failed to submit swap request:", error);
+          toast.error("Failed to submit swap request");
+        }
       });
   }
 
@@ -447,27 +438,24 @@ export default function UserCalendarPage() {
 
   function fetchSwapRequests() {
     if (!userId || !selectedEnvironmentId) return;
-    fetch(`/api/swap-requests?memberId=${userId}&environmentId=${selectedEnvironmentId}`)
-      .then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          const requests = unwrapApiResponse<any[]>(data) || [];
-          setSwapRequests(
-            requests
-              .filter(
-                (r): r is typeof r & { status: "PENDING" | "MATCHED" | "DECLINED" | "APPROVED" } =>
-                  r.status === "PENDING" ||
-                  r.status === "MATCHED" ||
-                  r.status === "DECLINED" ||
-                  r.status === "APPROVED",
-              )
-              .map((r) => ({
-                id: r.id,
-                fromAssignmentId: r.fromAssignmentId,
-                status: r.status,
-              })),
-          );
-        }
+    apiGet<any[]>(`/api/swap-requests?memberId=${userId}&environmentId=${selectedEnvironmentId}`)
+      .then((data) => {
+        const requests = data || [];
+        setSwapRequests(
+          requests
+            .filter(
+              (r): r is typeof r & { status: "PENDING" | "MATCHED" | "DECLINED" | "APPROVED" } =>
+                r.status === "PENDING" ||
+                r.status === "MATCHED" ||
+                r.status === "DECLINED" ||
+                r.status === "APPROVED",
+            )
+            .map((r) => ({
+              id: r.id,
+              fromAssignmentId: r.fromAssignmentId,
+              status: r.status,
+            })),
+        );
       })
       .catch(console.error);
   }
@@ -478,17 +466,18 @@ export default function UserCalendarPage() {
   }, [userId, selectedEnvironmentId]);
 
   function handleCancelSwap(swapRequestId: string) {
-    fetch(`/api/swap-requests/${swapRequestId}`, { method: "DELETE" })
-      .then(async (res) => {
-        if (res.ok) {
-          toast.success("Swap request cancelled");
-          fetchSwapRequests();
-        } else {
-          const error = await res.json();
-          toast.error(error.message || "Failed to cancel swap request");
-        }
+    apiFetch(`/api/swap-requests/${swapRequestId}`, { method: "DELETE" })
+      .then(() => {
+        toast.success("Swap request cancelled");
+        fetchSwapRequests();
       })
-      .catch(() => toast.error("Failed to cancel swap request"));
+      .catch((error) => {
+        toast.error(
+          error instanceof ApiRequestError
+            ? error.message || "Failed to cancel swap request"
+            : "Failed to cancel swap request",
+        );
+      });
   }
 
   async function handleExportPng() {
@@ -517,12 +506,14 @@ export default function UserCalendarPage() {
       : "preferences-none",
     fetchFn: async () => {
       if (!userId) return [];
-      const res = await fetch(`/api/preferences?teamMemberId=${userId}`);
-      if (!res.ok) return [];
-      const json = await res.json();
-      const result =
-        unwrapApiResponse<Array<{ shiftId: string; wantLevel?: string }>>(json);
-      return result ?? [];
+      try {
+        const result = await apiGet<Array<{ shiftId: string; wantLevel?: string }>>(
+          `/api/preferences?teamMemberId=${userId}`,
+        );
+        return result ?? [];
+      } catch {
+        return [];
+      }
     },
     enabled: shouldFetchPreferences,
   });

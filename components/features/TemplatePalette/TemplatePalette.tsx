@@ -3,7 +3,7 @@
 import { Clock, GripVertical } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useCache } from "@/lib/cache/useCache";
-import { unwrapApiResponse } from "@/lib/api-errors";
+import { apiGet } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 
@@ -102,10 +102,7 @@ export function TemplatePalette({
       const url = environmentId
         ? `/api/shifts/templates?environmentId=${environmentId}`
         : "/api/shifts/templates";
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("Failed to fetch templates");
-      const json = await res.json();
-      return unwrapApiResponse<ShiftTemplate[]>(json);
+      return await apiGet<ShiftTemplate[]>(url);
     },
     enabled: environmentId ? true : undefined,
   });
