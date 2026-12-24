@@ -36,6 +36,7 @@ nul
 .context/
 agents/
 .claude/
+/factory/
 .worktrees/
 docs/mobile-audit
 .playwright-cli/
