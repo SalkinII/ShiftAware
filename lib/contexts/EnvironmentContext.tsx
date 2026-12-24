@@ -55,6 +55,8 @@ export function EnvironmentContextProvider({
   children,
 }: EnvironmentContextProviderProps) {
   const storageKey = isAdmin ? STORAGE_KEY_ADMIN : STORAGE_KEY_USER;
+  // The selected trade is shared between /app and /admin; both keys are written so older tabs keep working.
+  const otherStorageKey = isAdmin ? STORAGE_KEY_USER : STORAGE_KEY_ADMIN;
 
   const [selectedEnvironmentId, setSelectedEnvironmentIdState] = useState<string | null>(
     null,
@@ -70,11 +72,13 @@ export function EnvironmentContextProvider({
       setSelectedEnvironmentIdState(id);
       if (id) {
         localStorage.setItem(storageKey, id);
+        localStorage.setItem(otherStorageKey, id);
       } else {
         localStorage.removeItem(storageKey);
+        localStorage.removeItem(otherStorageKey);
       }
     },
-    [storageKey],
+    [storageKey, otherStorageKey],
   );
 
   const refreshEnvironments = useCallback(async (): Promise<void> => {
@@ -99,12 +103,12 @@ export function EnvironmentContextProvider({
   // Restore selection after events are loaded
   useEffect(() => {
     if (environments.length > 0 && !selectedEnvironmentId) {
-      const savedId = localStorage.getItem(storageKey);
+      const savedId = localStorage.getItem(storageKey) ?? localStorage.getItem(otherStorageKey);
       if (savedId && environments.some((e) => e.id === savedId)) {
         setSelectedEnvironmentIdState(savedId);
       }
     }
-  }, [environments, storageKey, selectedEnvironmentId]);
+  }, [environments, storageKey, otherStorageKey, selectedEnvironmentId]);
 
   // Update selectedEnvironment when ID or events list changes
   useEffect(() => {

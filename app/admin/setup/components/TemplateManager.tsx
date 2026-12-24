@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
+import { useAuthSummary } from "@/lib/auth-client";
+import { ScopeBadge } from "@/components/ui/ScopeBadge";
 import { cn } from "@/lib/utils";
 
 interface ShiftTemplate {
@@ -23,7 +25,13 @@ interface ShiftTemplate {
 
 export function TemplateManager({ festivalId }: { festivalId?: string | null }) {
   const toast = useToast();
-  const { selectedEnvironmentId } = useEnvironmentContext(); // Admin mode
+  const { selectedEnvironmentId, selectedEnvironment } = useEnvironmentContext(); // Admin mode
+  const auth = useAuthSummary();
+  const roles = auth.roles ?? [];
+  const festivalAdminIds = auth.festivalAdminIds ?? [];
+  // Creating, editing and deleting templates belongs to the festival admin of this festival, or the global admin
+  const canManageLibrary =
+    roles.includes("global") || (festivalId != null && festivalAdminIds.includes(festivalId));
   const [globalTemplates, setGlobalTemplates] = useState<ShiftTemplate[]>([]);
   const [assignedTemplateIds, setAssignedTemplateIds] = useState<Set<string>>(
     new Set(),
@@ -219,7 +227,7 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
             Assign templates from the festival library to this trade, or add new ones to the library
           </p>
         </div>
-        {!editingId && festivalId && (
+        {!editingId && festivalId && canManageLibrary && (
           <Button onClick={handleStartNew}>
             <Plus className="w-4 h-4 mr-2" />
             New Template
@@ -288,13 +296,25 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
         </Card>
       )}
 
-      {/* Global Templates - Assignable */}
+      {/* Festival library, assigned per trade */}
       <div>
-        <h4 className="text-md font-semibold text-gray-900 mb-3">
-          Global Templates
-        </h4>
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <h4 className="text-md font-semibold text-gray-900">
+            Template library
+          </h4>
+          <ScopeBadge level="festival" />
+          {selectedEnvironment && (
+            <>
+              <span className="text-gray-400">→</span>
+              <ScopeBadge level="trade" />
+              <span className="text-sm font-bold text-gray-700 bg-gray-50 px-3 py-1 rounded-lg">
+                {selectedEnvironment.name}
+              </span>
+            </>
+          )}
+        </div>
         <p className="text-sm text-gray-500 mb-4">
-          Check templates to assign them to this trade
+          Checked templates are active in this trade. Editing a template changes it in the festival library.
         </p>
         <div className="space-y-2">
           {globalTemplates.length === 0 ? (
@@ -346,30 +366,32 @@ export function TemplateManager({ festivalId }: { festivalId?: string | null }) 
                       </span>
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleStartEdit(template);
-                      }}
-                      disabled={!!editingId}
-                    >
-                      <Edit className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(template.id);
-                      }}
-                      disabled={!!editingId}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
+                  {canManageLibrary && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleStartEdit(template);
+                        }}
+                        disabled={!!editingId}
+                      >
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(template.id);
+                        }}
+                        disabled={!!editingId}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  )}
                 </Card>
               );
             })

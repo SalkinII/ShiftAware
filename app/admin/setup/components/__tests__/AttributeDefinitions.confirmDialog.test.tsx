@@ -51,6 +51,6 @@ describe("AttributeDefinitions – delete confirmation", () => {
 
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText(/remove it from all team members/i)).toBeInTheDocument();
+    expect(screen.getByText(/stays in the festival library/i)).toBeInTheDocument();
   });
 });

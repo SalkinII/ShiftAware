@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/Input";
 import { PasswordSetting } from "@/components/ui/PasswordSetting";
 import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 import { useAuthSummary } from "@/lib/auth-client";
+import { ScopeBadge } from "@/components/ui/ScopeBadge";
 
 export interface FestivalListItem {
   id: string;
@@ -148,9 +149,12 @@ function FestivalCreateForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <h2 className="text-lg font-semibold text-gray-900">
-        {isFirst ? "Create your first festival" : "New festival"}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 className="text-lg font-semibold text-gray-900">
+          {isFirst ? "Create your first festival" : "New festival"}
+        </h2>
+        <ScopeBadge level="festival" />
+      </div>
       <Input
         label="Festival name"
         placeholder="e.g., Starlight Meadow Festival 2026"

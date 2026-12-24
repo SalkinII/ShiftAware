@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Plus, Trash2, Info } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { ScopeBadge } from "@/components/ui/ScopeBadge";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
@@ -37,7 +38,7 @@ interface DistributionConfig {
 
 export function DistributionSettings() {
   const toast = useToast();
-  const { selectedEnvironmentId } = useEnvironmentContext();
+  const { selectedEnvironmentId, selectedEnvironment } = useEnvironmentContext();
   const [config, setConfig] = useState<DistributionConfig>({
     fairnessWeight: 50,
     preferenceWeight: 50,
@@ -285,11 +286,19 @@ export function DistributionSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-bold text-gray-900 mb-2">
-          Distribution Logic
-        </h3>
+        <div className="flex flex-wrap items-center gap-2 mb-2">
+          <h3 className="text-lg font-bold text-gray-900">
+            Distribution Logic
+          </h3>
+          <ScopeBadge level="trade" />
+          {selectedEnvironment && (
+            <span className="text-sm font-bold text-gray-700 bg-gray-50 px-3 py-1 rounded-lg">
+              {selectedEnvironment.name}
+            </span>
+          )}
+        </div>
         <p className="text-sm text-gray-500">
-          Configure how the algorithm assigns team members to shifts
+          Configure how the algorithm assigns team members to shifts in this trade
         </p>
       </div>
 
@@ -370,12 +379,13 @@ export function DistributionSettings() {
               min="0"
               max="50"
               value={config.minShiftsPerPerson}
-              onChange={(e) =>
+              onChange={(e) => {
+                setMinShiftsError(null);
                 setConfig({
                   ...config,
                   minShiftsPerPerson: Number(e.target.value),
-                })
-              }
+                });
+              }}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
             />
             {minShiftsError && (
@@ -393,7 +403,7 @@ export function DistributionSettings() {
             <input
               id="max-shifts-per-person"
               type="number"
-              min="1"
+              min="0"
               max="50"
               placeholder="Unlimited"
               value={config.maxShiftsPerPerson ?? ""}

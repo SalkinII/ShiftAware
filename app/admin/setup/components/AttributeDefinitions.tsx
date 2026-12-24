@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEnvironmentContext } from "@/lib/contexts/EnvironmentContext";
 import { useAuthSummary } from "@/lib/auth-client";
+import { ScopeBadge } from "@/components/ui/ScopeBadge";
 import { apiFetch, apiGet, ApiRequestError } from "@/lib/api/client";
 
 type QuestionType = "BOOLEAN" | "SELECT" | "MULTISELECT" | "TEXT" | "TIME_CONSTRAINT";
@@ -331,6 +332,16 @@ export function AttributeDefinitions({ festivalId: festivalIdProp }: { festivalI
         </Card>
       )}
 
+      <div className="flex flex-col gap-1 text-sm text-gray-600">
+        <span className="flex flex-wrap items-center gap-2">
+          <ScopeBadge level="festival" /> Questions are shared by every trade in this festival.
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
+          <ScopeBadge level="trade" /> The checkbox and required/optional picker apply to{" "}
+          {selectedEnvironment ? selectedEnvironment.name : "the selected trade"} only.
+        </span>
+      </div>
+
       <div className="space-y-3">
         {library.length === 0 ? (
           <Card className="p-8 text-center">
@@ -426,8 +437,8 @@ export function AttributeDefinitions({ festivalId: festivalIdProp }: { festivalI
         isOpen={pendingDeleteId !== null}
         onClose={() => setPendingDeleteId(null)}
         onConfirm={confirmDelete}
-        title="Delete attribute"
-        message="Delete this attribute? This will remove it from all team members."
+        title="Remove question from this trade"
+        message="Remove this question from this trade? The question stays in the festival library and member answers are kept."
         confirmText="Delete"
         variant="destructive"
       />

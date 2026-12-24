@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEnvironmentContext, type EnvironmentSummary } from "@/lib/contexts/EnvironmentContext";
 import { apiFetch, ApiRequestError } from "@/lib/api/client";
 import { useAuthSummary } from "@/lib/auth-client";
+import { ScopeBadge } from "@/components/ui/ScopeBadge";
 
 interface FestivalDates {
   id: string;
@@ -163,9 +164,12 @@ function TradeEditor({
       />
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900">
-            {trade ? `Editing: ${trade.name}` : "Create New Trade"}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold text-gray-900">
+              {trade ? `Editing: ${trade.name}` : "Create New Trade"}
+            </h2>
+            <ScopeBadge level="trade" />
+          </div>
           {isCreating && (
             <button
               type="button"

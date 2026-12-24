@@ -17,6 +17,10 @@ vi.mock("@/components/ui/Toast", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
 
+vi.mock("@/lib/auth-client", () => ({
+  useAuthSummary: () => ({ roles: [], festivalAdminIds: ["fest-1"] }),
+}));
+
 vi.mock("@/lib/api-errors", () => ({
   unwrapApiResponse: (data: { data?: unknown } | undefined) => (data?.data !== undefined ? data.data : data),
 }));

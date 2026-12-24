@@ -39,13 +39,15 @@ export function MemberEnvironmentSwitcher() {
     loadMemberLists();
   }, [loadMemberLists]);
 
+  const festivalIdsKey = environments.map((e) => e.festivalId).join(",");
+
   useEffect(() => {
     apiGet<{ id: string; name: string }[]>("/api/festivals")
       .then((festivals) => {
         setFestivalNames(Object.fromEntries((festivals ?? []).map((f) => [f.id, f.name])));
       })
       .catch(() => setFestivalNames({}));
-  }, []);
+  }, [festivalIdsKey]);
 
   const pendingEnvironment = environments.find((e) => e.id === pendingQuestions?.environmentId);
 
